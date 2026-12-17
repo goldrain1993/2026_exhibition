@@ -46,6 +46,8 @@ h1{margin:0;font-size:19px;line-height:1.25;font-weight:800}
 
 main{flex:1;position:relative;background:#fff}
 #view{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#awake{font-size:12px;color:#2b8a3e;font-weight:700;white-space:nowrap}
+#nosleep{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none}
 #reopen{position:absolute;left:12px;top:12px;z-index:5;display:none;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 body.collapsed #reopen{display:block}
 </style>
@@ -55,7 +57,7 @@ body.collapsed #reopen{display:block}
   <aside>
     <header>
       <h1>신정중 바이브 코딩 작품 전시회</h1>
-      <p id="sub">작품을 눌러 직접 체험해 보세요 · 총 <b id="count"></b>개 작품</p>
+      <p id="sub">작품을 눌러 직접 체험해 보세요 · 총 <b id="count"></b>개 작품 <span id="awake" title="화면 켜짐 유지"></span></p>
       <div class="row">
         <button class="pill" id="home">↻ 시작화면으로</button>
         <button class="pill" id="fold">◀ 접기</button>
@@ -66,6 +68,7 @@ body.collapsed #reopen{display:block}
   </aside>
   <main>
     <iframe id="view" allow="autoplay; fullscreen; camera; microphone; gamepad; clipboard-write; accelerometer; gyroscope" allowfullscreen></iframe>
+    <video id="nosleep" src="keepawake.mp4" muted loop playsinline preload="auto"></video>
     <button class="pill" id="reopen">☰ 작품 목록</button>
   </main>
 </div>
@@ -193,6 +196,30 @@ $('full').onclick = async () => {
   } catch(e) {}
 };
 select(0);
+
+/* 화면 켜짐 유지: 태블릿의 '화면 자동 꺼짐' 시간과 관계없이 전시 중 화면이 꺼지지 않게 함 */
+let wl = null;
+const awakeEl = $('awake');
+const showAwake = on => { awakeEl.textContent = on ? '· 🔆 화면 켜짐 유지 중' : ''; };
+async function keepAwake(){
+  if (document.visibilityState !== 'visible') return;
+  if ('wakeLock' in navigator) {
+    if (wl) return;
+    try {
+      wl = await navigator.wakeLock.request('screen');
+      showAwake(true);
+      wl.addEventListener('release', () => { wl = null; showAwake(false); });
+      return;
+    } catch (e) { /* 아래 보조 방법으로 */ }
+  }
+  // 보조 방법: 보이지 않는 작은 영상을 반복 재생하면 화면이 꺼지지 않음
+  const v = $('nosleep');
+  if (v.paused) { try { await v.play(); showAwake(true); } catch (e) {} }
+}
+document.addEventListener('visibilitychange', keepAwake);
+addEventListener('pointerdown', keepAwake, true);
+setInterval(keepAwake, 20000);
+keepAwake();
 }
 </script>
 </body>

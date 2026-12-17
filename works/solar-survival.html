@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>테라포밍 생존 시뮬레이션: 태양계 에디션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #040712;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Starfield background for menu */
+        .stars-bg {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at bottom, #0f172a 0%, #040712 100%);
+            z-index: -2;
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--duration) ease-in-out infinite;
+            opacity: var(--opacity);
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: var(--opacity); transform: scale(1); }
+            50% { opacity: 0.2; transform: scale(0.7); }
+        }
+        /* Glass SF Panel */
+        .sf-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 0 24px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .sf-btn {
+            transition: all 0.2s ease;
+        }
+        .sf-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 16px rgba(34, 211, 238, 0.4);
+        }
+        .sf-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        /* Animations for Surface Landscape */
+        @keyframes driftSlow {
+            0% { transform: translateX(-18px); }
+            100% { transform: translateX(18px); }
+        }
+        .animate-cloud-slow {
+            animation: driftSlow 12s ease-in-out infinite alternate;
+        }
+        @keyframes droneHover {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-drone {
+            animation: droneHover 2.8s ease-in-out infinite;
+        }
+        @keyframes birdFly {
+            0% { transform: translateX(-40px) translateY(0px); opacity: 0; }
+            15% { opacity: 0.9; }
+            50% { transform: translateX(260px) translateY(-12px); }
+            85% { opacity: 0.9; }
+            100% { transform: translateX(580px) translateY(6px); opacity: 0; }
+        }
+        .animate-bird {
+            animation: birdFly 14s linear infinite;
+        }
+        @keyframes plasmaPulse {
+            0%, 100% { opacity: 0.55; transform: scaleY(1); }
+            50% { opacity: 0.95; transform: scaleY(1.08); }
+        }
+        .animate-plasma {
+            transform-origin: bottom center;
+            animation: plasmaPulse 3.5s ease-in-out infinite;
+        }
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shakeError 0.4s ease-in-out;
+        }
+        .low-anim * {
+            animation-duration: 0s !important;
+            transition-duration: 0s !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <div id="starfield" class="stars-bg"></div>
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+    <!-- ==================== 0. TITLE START MENU ==================== -->
+    <div id="title-screen" class="relative min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 text-center">
+        <!-- Subtle Hidden Developer Build Circular Button (Top-Left) -->
+        <button onclick="openDevAuth()" title="Dev"
+            class="fixed top-4 left-4 z-40 w-8 h-8 rounded-full bg-slate-900/50 hover:bg-slate-800/90 border border-slate-700/60 hover:border-fuchsia-400/60 text-slate-500 hover:text-fuchsia-300 flex items-center justify-center transition-all cursor-pointer backdrop-blur-sm opacity-60 hover:opacity-100">
+            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+        </button>
+
+        <div id="title-dev-badge" class="hidden mb-4 px-4 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-300 text-xs font-orbitron tracking-widest shadow-[0_0_15px_rgba(232,121,249,0.35)]">
+            DEV MODE UNLOCKED
+        </div>
+        <div class="inline-block px-4 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-orbitron tracking-widest mb-4">
+            TERRAFORMING SURVIVAL
+        </div>
+        <h1 class="text-4xl sm:text-6xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-emerald-300 to-amber-200 bg-clip-text text-transparent mb-4 drop-shadow-[0_0_24px_rgba(56,189,248,0.35)]">
+            테라포밍 생존 시뮬레이션:<br class="sm:hidden"> 태양계 에디션
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base max-w-xl mb-10 leading-relaxed">
+            수·금·지·화·목·토·천·해, 그리고 불가능의 항성 태양까지.<br>
+            황량한 지표면에 착륙해 제2의 지구를 건설하고 살아남으세요.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-4 w-full max-w-md">
+            <button onclick="playBeep(580, 0.08); openPlanetMenu()" class="sf-btn flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-lg cursor-pointer shadow-lg shadow-cyan-500/25">
+                🚀 게임 시작
+            </button>
+            <button onclick="playBeep(440, 0.06); openSettings()" class="sf-btn flex-1 py-4 px-6 rounded-2xl sf-panel border-slate-500/50 text-slate-200 font-bold text-lg cursor-pointer hover:border-cyan-300">
+                ⚙️ 설정
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 1. MENU SCREEN: 9 CELESTIAL BODIES ==================== -->
+    <div id="menu-screen" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+        <div class="w-full max-w-6xl flex justify-between items-center mb-4">
+            <button onclick="goToTitle()" class="sf-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-bold cursor-pointer">
+                ← 타이틀로
+            </button>
+            <span id="menu-dev-badge" class="hidden px-3 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-300 text-[10px] sm:text-xs font-orbitron">
+                DEV MODE UNLOCKED
+            </span>
+        </div>
+        <div class="text-center mb-8 max-w-3xl">
+            <div class="inline-block px-4 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-orbitron tracking-widest mb-3">
+                SOLAR SYSTEM EDITION
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-emerald-300 to-amber-200 bg-clip-text text-transparent mb-3">
+                테라포밍 생존 시뮬레이션
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                수·금·지·화·목·토·천·해 그리고 태양 중 원하는 천체에 착륙하세요!<br>
+                황량한 지표면을 내 손으로 <span class="text-emerald-400 font-bold">푸른 지구처럼 테라포밍(100%)</span>하여 살아남으세요.
+            </p>
+        </div>
+
+        <!-- 9 Cards Grid -->
+        <div id="planet-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full max-w-6xl">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- ==================== 2. IN-GAME SURFACE VIEW ==================== -->
+    <div id="game-screen" class="hidden min-h-screen flex flex-col">
+        <!-- Top HUD -->
+        <header class="sf-panel sticky top-0 z-30 border-b border-cyan-500/30 px-3 sm:px-6 py-2.5">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <span id="ui-planet-name" class="text-base sm:text-xl font-black text-cyan-300">화성</span>
+                    <span id="ui-difficulty-badge" class="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border"></span>
+                    <span id="game-dev-badge" class="hidden px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-300 text-[10px] font-orbitron">
+                        DEV MODE UNLOCKED
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-xs font-orbitron text-amber-300">
+                        DAY <span id="ui-day">1</span>
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm font-bold">
+                    <div class="flex items-center gap-1 bg-slate-900/80 px-2.5 py-1 rounded-xl border border-amber-500/30">
+                        <span>💰</span>
+                        <span class="text-amber-300 font-orbitron" id="ui-credits">150</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-900/80 px-2.5 py-1 rounded-xl border border-rose-500/30">
+                        <span>❤️</span>
+                        <span class="text-rose-300 font-orbitron" id="ui-health">100</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-900/80 px-2.5 py-1 rounded-xl border border-cyan-500/30">
+                        <span>💨</span>
+                        <span class="text-cyan-300 font-orbitron" id="ui-oxygen">100</span>
+                    </div>
+                    <button onclick="returnToMenu()" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs cursor-pointer transition">
+                        메뉴로
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Stage -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
+            <!-- WIDE-SCREEN 1ST-PERSON PLANET SURFACE LANDSCAPE -->
+            <div class="sf-panel rounded-3xl overflow-hidden border border-cyan-500/30 relative shadow-2xl">
+                <!-- Overlay Stage Info -->
+                <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+                    <span id="ui-stage-badge" class="px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur border border-cyan-400/50 text-cyan-200 text-xs font-bold">
+                        🪨 황무지 단계
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur border border-slate-600 text-slate-200 text-xs">
+                        온도: <span id="ui-temp" class="font-bold text-amber-300">-50°C</span>
+                    </span>
+                </div>
+
+                <!-- Equipped Gear Badges on Surface -->
+                <div id="ui-equipment-list" class="absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 pointer-events-none"></div>
+
+                <!-- Surface SVG Canvas (1000 x 400 viewBox) -->
+                <div class="w-full aspect-[16/9] sm:aspect-[21/9] max-h-[420px] bg-slate-950">
+                    <svg id="surface-svg" viewBox="0 0 1000 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+                        <defs>
+                            <!-- Realistic Soil / Rock Grain Noise Filter -->
+                            <filter id="rockNoise" x="0%" y="0%" width="100%" height="100%">
+                                <feTurbulence type="fractalNoise" baseFrequency="0.035 0.09" numOctaves="4" seed="7" result="noise"/>
+                                <feDiffuseLighting in="noise" lighting-color="#ffffff" surfaceScale="1.6" result="light">
+                                    <feDistantLight azimuth="45" elevation="52"/>
+                                </feDiffuseLighting>
+                                <feBlend in="SourceGraphic" in2="light" mode="multiply"/>
+                            </filter>
+                            <filter id="fineGrain" x="0%" y="0%" width="100%" height="100%">
+                                <feTurbulence type="turbulence" baseFrequency="0.08" numOctaves="3" seed="12" result="g"/>
+                                <feColorMatrix type="saturate" values="0" in="g" result="gray"/>
+                                <feComponentTransfer in="gray" result="soft">
+                                    <feFuncA type="linear" slope="0.22"/>
+                                </feComponentTransfer>
+                                <feComposite in="soft" in2="SourceGraphic" operator="atop"/>
+                            </filter>
+                            <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="sky-top" offset="0%" stop-color="#0f172a"/>
+                                <stop id="sky-mid" offset="55%" stop-color="#7c2d12"/>
+                                <stop id="sky-bot" offset="100%" stop-color="#ea580c"/>
+                            </linearGradient>
+                            <linearGradient id="hazeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="haze-top" offset="0%" stop-color="#ea580c" stop-opacity="0"/>
+                                <stop id="haze-mid" offset="65%" stop-color="#fdba74" stop-opacity="0.28"/>
+                                <stop id="haze-bot" offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+                            </linearGradient>
+                            <linearGradient id="groundFarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="gfar-top" offset="0%" stop-color="#9a3412"/>
+                                <stop id="gfar-bot" offset="100%" stop-color="#431407"/>
+                            </linearGradient>
+                            <linearGradient id="groundMidGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="gmid-top" offset="0%" stop-color="#b45309"/>
+                                <stop id="gmid-bot" offset="100%" stop-color="#431407"/>
+                            </linearGradient>
+                            <linearGradient id="groundNearGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="gnear-top" offset="0%" stop-color="#c2410c"/>
+                                <stop id="gnear-bot" offset="100%" stop-color="#290d05"/>
+                            </linearGradient>
+                            <linearGradient id="waterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#0369a1"/>
+                            </linearGradient>
+                            <linearGradient id="terraSkyOverlay" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#0284c7"/>
+                                <stop offset="60%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#bae6fd"/>
+                            </linearGradient>
+                        </defs>
+
+                        <!-- 1. Native Sky -->
+                        <rect x="0" y="0" width="1000" height="400" fill="url(#skyGrad)"/>
+
+                        <!-- 2. Terraformed Blue Sky Overlay (smooth fade in) -->
+                        <rect id="terra-sky" x="0" y="0" width="1000" height="400" fill="url(#terraSkyOverlay)" opacity="0" class="transition-opacity duration-1000"/>
+
+                        <!-- 3. Special Celestial Sky Features (Saturn rings, Jupiter GRS, Sun flares, Earth moon, etc.) -->
+                        <g id="sky-special-layer"></g>
+
+                        <!-- 3b. Hidden Dyson Sphere Silhouette (Visible only after unlocking Sun Easter Egg) -->
+                        <g id="dyson-sphere-layer" class="hidden transition-opacity duration-1000" opacity="0">
+                            <ellipse cx="500" cy="180" rx="440" ry="95" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="28 14" opacity="0.45"/>
+                            <ellipse cx="500" cy="180" rx="380" ry="72" fill="none" stroke="#facc15" stroke-width="3" opacity="0.55"/>
+                            <ellipse cx="500" cy="180" rx="410" ry="84" fill="none" stroke="#e0f2fe" stroke-width="1.5" opacity="0.35"/>
+                        </g>
+
+                        <!-- 3c. Subtle Hidden Anomaly Speck on Sun's Upper-Right Sky -->
+                        <g id="sun-easter-egg" class="hidden cursor-pointer" onclick="clickSunAnomaly()">
+                            <title>...</title>
+                            <circle cx="845" cy="72" r="14" fill="transparent"/>
+                            <circle id="sun-egg-glow" cx="845" cy="72" r="5" fill="#38bdf8" opacity="0.28"/>
+                            <circle id="sun-egg-core" cx="845" cy="72" r="2.2" fill="#e0f2fe" opacity="0.65"/>
+                        </g>
+
+                        <!-- 4. Soft Clouds (appear 30%+) -->
+                        <g id="layer-clouds" opacity="0" class="animate-cloud-slow transition-opacity duration-1000">
+                            <ellipse cx="190" cy="88" rx="75" ry="18" fill="white" opacity="0.72"/>
+                            <ellipse cx="230" cy="82" rx="45" ry="16" fill="white" opacity="0.8"/>
+                            <ellipse cx="720" cy="72" rx="90" ry="20" fill="white" opacity="0.68"/>
+                            <ellipse cx="765" cy="64" rx="50" ry="17" fill="white" opacity="0.78"/>
+                            <ellipse cx="480" cy="110" rx="60" ry="14" fill="white" opacity="0.6"/>
+                        </g>
+
+                        <!-- 5. Distant Mountains / Horizon Silhouette -->
+                        <path id="horizon-far" d="M0,255 L75,205 L145,232 L230,175 L315,222 L410,165 L515,212 L610,172 L705,220 L815,168 L915,215 L1000,185 L1000,400 L0,400 Z" fill="url(#groundFarGrad)"/>
+
+                        <!-- 5b. Atmospheric Perspective Haze -->
+                        <rect x="0" y="160" width="1000" height="145" fill="url(#hazeGrad)"/>
+
+                        <!-- 5c. Midground Mesas / Ridge with Rim Light -->
+                        <path id="horizon-mid" d="M0,278 L110,238 L220,248 L340,224 L470,258 L610,228 L740,262 L880,232 L1000,266 L1000,400 L0,400 Z" fill="url(#groundMidGrad)" filter="url(#rockNoise)"/>
+                        <path id="horizon-rim" d="M0,278 L110,238 L220,248 L340,224 L470,258 L610,228 L740,262 L880,232 L1000,266" fill="none" stroke="white" stroke-width="1.5" opacity="0.22"/>
+
+                        <!-- 6. Foreground Terrain with Realistic Rock Noise -->
+                        <path id="horizon-near" d="M0,302 Q160,262 340,290 T700,280 T1000,296 L1000,400 L0,400 Z" fill="url(#groundNearGrad)" filter="url(#rockNoise)"/>
+
+                        <!-- 6b. Unique Planet Geological Details (craters, cracks, dunes, lava veins, cloud decks) -->
+                        <g id="layer-geology"></g>
+
+                        <!-- 6c. Foreground Pebbles & Boulders -->
+                        <g id="layer-rocks" opacity="0.72">
+                            <ellipse cx="95" cy="365" rx="18" ry="8" fill="#000000" opacity="0.35"/>
+                            <path d="M78,364 L90,348 L108,352 L114,365 Z" fill="#475569" opacity="0.65"/>
+                            <ellipse cx="265" cy="378" rx="9" ry="4" fill="#000000" opacity="0.3"/>
+                            <circle cx="264" cy="375" r="5" fill="#64748b" opacity="0.6"/>
+                            <ellipse cx="785" cy="372" rx="22" ry="9" fill="#000000" opacity="0.35"/>
+                            <path d="M764,371 L778,350 L802,356 L806,372 Z" fill="#334155" opacity="0.68"/>
+                            <circle cx="640" cy="382" r="4" fill="#64748b" opacity="0.5"/>
+                        </g>
+
+                        <!-- 7. Surface Water / Lakes / Rivers (30%+) -->
+                        <g id="layer-water" opacity="0" class="transition-opacity duration-1000">
+                            <path d="M180,335 Q360,305 560,335 T900,320 L920,395 Q600,410 180,380 Z" fill="url(#waterGrad)" opacity="0.88"/>
+                            <ellipse cx="520" cy="342" rx="140" ry="16" fill="#7dd3fc" opacity="0.4"/>
+                            <ellipse cx="300" cy="355" rx="75" ry="9" fill="#bae6fd" opacity="0.35"/>
+                        </g>
+
+                        <!-- 8. Green Grass Patches (60%+) -->
+                        <g id="layer-grass" opacity="0" class="transition-opacity duration-1000">
+                            <path d="M0,295 Q160,255 340,285 T700,275 T1000,290 L1000,325 Q680,305 360,325 T0,320 Z" fill="#16a34a" opacity="0.82"/>
+                            <ellipse cx="140" cy="348" rx="115" ry="26" fill="#22c55e" opacity="0.85"/>
+                            <ellipse cx="860" cy="352" rx="125" ry="28" fill="#15803d" opacity="0.88"/>
+                        </g>
+
+                        <!-- 9. Trees & Lush Vegetation (60%+ small, 90%+ full) -->
+                        <g id="layer-trees" opacity="0" class="transition-opacity duration-1000">
+                            <!-- Left grove -->
+                            <rect x="78" y="302" width="6" height="22" fill="#78350f"/>
+                            <circle cx="81" cy="296" r="16" fill="#15803d"/>
+                            <rect x="115" y="294" width="7" height="28" fill="#78350f"/>
+                            <circle cx="118" cy="285" r="20" fill="#22c55e"/>
+                            <rect x="160" y="306" width="5" height="20" fill="#78350f"/>
+                            <circle cx="162" cy="300" r="14" fill="#16a34a"/>
+                            <!-- Right grove -->
+                            <rect x="810" y="300" width="7" height="26" fill="#78350f"/>
+                            <circle cx="813" cy="292" r="19" fill="#16a34a"/>
+                            <rect x="855" y="292" width="8" height="32" fill="#78350f"/>
+                            <circle cx="859" cy="282" r="22" fill="#22c55e"/>
+                            <rect x="910" y="304" width="6" height="24" fill="#78350f"/>
+                            <circle cx="913" cy="296" r="17" fill="#15803d"/>
+                        </g>
+
+                        <!-- 10. Placed Terraforming Facilities (dynamically rendered!) -->
+                        <g id="layer-facilities"></g>
+
+                        <!-- 11. Flying Birds (90%+) -->
+                        <g id="layer-birds" opacity="0" class="transition-opacity duration-1000">
+                            <g class="animate-bird" style="transform-origin: center;">
+                                <path d="M120,140 Q126,134 132,140 Q138,134 144,140" stroke="#0f172a" stroke-width="2" fill="none"/>
+                                <path d="M150,155 Q155,150 160,155 Q165,150 170,155" stroke="#0f172a" stroke-width="1.8" fill="none"/>
+                                <path d="M100,162 Q104,158 108,162 Q112,158 116,162" stroke="#0f172a" stroke-width="1.5" fill="none"/>
+                            </g>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- LOWER DASHBOARD: GAUGES + ACTIONS + LOG -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- Terraforming Progress -->
+                <div class="lg:col-span-6 sf-panel rounded-2xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <span>🌍</span> 테라포밍 진행률
+                        </h2>
+                        <span id="ui-overall-text" class="text-xl sm:text-2xl font-black font-orbitron text-emerald-400">0%</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden mb-4 border border-slate-700">
+                        <div id="bar-overall" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-lime-300 transition-all duration-700" style="width: 0%"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-cyan-300 font-medium">💨 대기</span>
+                                <span class="font-orbitron"><span id="ui-atmo">0</span>% <span id="ui-atmo-rate" class="text-slate-400"></span></span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="bar-atmo" class="h-full bg-cyan-400 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-blue-300 font-medium">💧 수분</span>
+                                <span class="font-orbitron"><span id="ui-water">0</span>% <span id="ui-water-rate" class="text-slate-400"></span></span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="bar-water" class="h-full bg-blue-400 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-emerald-300 font-medium">🌿 식생</span>
+                                <span class="font-orbitron"><span id="ui-veg">0</span>% <span id="ui-veg-rate" class="text-slate-400"></span></span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="bar-veg" class="h-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions & Log -->
+                <div class="lg:col-span-6 flex flex-col gap-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="openShop()" class="sf-btn rounded-2xl p-3.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-400/50 text-amber-200 font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer">
+                            <span>🛒</span> 상점 / 시설
+                        </button>
+                        <button onclick="nextDay()" class="sf-btn rounded-2xl p-3.5 bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-black text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-cyan-500/25">
+                            <span>🚀</span> 다음 날로 이동
+                        </button>
+                    </div>
+                    <div class="sf-panel rounded-2xl p-3.5 flex-1">
+                        <h3 class="text-[11px] font-bold text-slate-400 mb-1.5 uppercase tracking-wider">최근 탐사 기록</h3>
+                        <div id="ui-log" class="text-xs text-slate-300 space-y-1 max-h-20 overflow-y-auto">
+                            <p>• 착륙 완료. 생존 및 테라포밍 임무를 시작합니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== 3. SHOP & FACILITIES MODAL ==================== -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="sf-panel rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border-cyan-400/40">
+            <div class="p-5 border-b border-slate-700/80 flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-black text-white">🛒 상점 & 테라포밍 시설</h2>
+                    <p class="text-xs text-amber-300 mt-0.5 font-orbitron">보유 크레딧: <span id="shop-credits">150</span></p>
+                </div>
+                <button onclick="closeShop()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="flex border-b border-slate-700/80 bg-slate-900/50">
+                <button id="tab-survival" onclick="switchShopTab('survival')" class="flex-1 py-3 text-sm font-bold text-cyan-300 border-b-2 border-cyan-400 cursor-pointer">
+                    생존 아이템
+                </button>
+                <button id="tab-facilities" onclick="switchShopTab('facilities')" class="flex-1 py-3 text-sm font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-200 cursor-pointer">
+                    테라포밍 시설
+                </button>
+            </div>
+
+            <div id="shop-content" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. DAILY EVENT MODAL ==================== -->
+    <div id="event-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="sf-panel rounded-3xl w-full max-w-lg p-6 border-amber-400/50">
+            <div class="text-xs font-orbitron text-amber-300 mb-2">⚠️ 돌발 이벤트 발생</div>
+            <h2 id="event-title" class="text-2xl font-black text-white mb-3"></h2>
+            <p id="event-desc" class="text-sm text-slate-300 leading-relaxed mb-6"></p>
+            <div id="event-choices" class="flex flex-col gap-3"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. VICTORY / GAME OVER MODAL ==================== -->
+    <div id="end-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div class="sf-panel rounded-3xl w-full max-w-md p-8 text-center border-emerald-400/50">
+            <div id="end-emoji" class="text-6xl mb-4">🌍</div>
+            <h2 id="end-title" class="text-2xl sm:text-3xl font-black text-emerald-300 mb-3">테라포밍 완료!</h2>
+            <p id="end-desc" class="text-sm text-slate-300 mb-6 leading-relaxed"></p>
+            <div id="end-stats" class="bg-slate-900/70 rounded-2xl p-4 mb-6 text-sm text-left space-y-2 border border-slate-700/70"></div>
+            <div class="flex gap-3">
+                <button onclick="selectPlanet(state.planetId)" class="sf-btn flex-1 py-3 rounded-2xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-sm cursor-pointer">
+                    다시 도전
+                </button>
+                <button onclick="returnToMenu()" class="sf-btn flex-1 py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm cursor-pointer">
+                    천체 메뉴로
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. DEVELOPER PASSWORD MODAL ==================== -->
+    <div id="dev-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div id="dev-auth-box" class="sf-panel rounded-3xl w-full max-w-sm p-6 border-fuchsia-400/50 text-center">
+            <div class="text-xs font-orbitron text-fuchsia-300 mb-2 tracking-widest">SECURITY CHECK</div>
+            <h2 class="text-2xl font-black text-white mb-2">🛠️ 개발자 인증</h2>
+            <p class="text-xs text-slate-400 mb-5">개발자 빌드 콘솔에 접근하려면 비밀번호를 입력하세요.</p>
+            <input id="dev-password-input" type="password" inputmode="numeric" maxlength="10" placeholder="비밀번호 입력"
+                onkeydown="if(event.key==='Enter') verifyDevPassword()"
+                class="w-full px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-fuchsia-400 outline-none text-center text-lg font-orbitron tracking-widest text-white mb-2"/>
+            <p id="dev-auth-error" class="text-xs text-rose-400 font-bold h-5 mb-3"></p>
+            <div class="flex gap-2">
+                <button onclick="closeDevAuth()" class="sf-btn flex-1 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-sm font-bold cursor-pointer">
+                    취소
+                </button>
+                <button onclick="verifyDevPassword()" class="sf-btn flex-1 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-cyan-400 text-slate-950 text-sm font-black cursor-pointer">
+                    인증
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. DEVELOPER CONTROL PANEL ==================== -->
+    <div id="dev-panel-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div class="sf-panel rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 border-fuchsia-400/60">
+            <div class="flex items-center justify-between mb-5 border-b border-slate-700/80 pb-3">
+                <div>
+                    <div class="text-[10px] font-orbitron text-fuchsia-300 tracking-widest">DEV MODE UNLOCKED</div>
+                    <h2 class="text-xl font-black text-white">개발자 콘솔</h2>
+                </div>
+                <button onclick="closeDevPanel()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-5 text-sm">
+                <!-- Difficulty Multiplier -->
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-cyan-300">난이도 배율 (HP/산소 소모)</span>
+                        <span id="dev-diff-label" class="font-orbitron font-bold text-amber-300">1.0x (기본)</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button onclick="setDevDiffPreset(0.1)" class="dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold cursor-pointer" data-val="0.1">0.1x</button>
+                        <button onclick="setDevDiffPreset(0.5)" class="dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold cursor-pointer" data-val="0.5">0.5x</button>
+                        <button onclick="setDevDiffPreset(1.0)" class="dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold cursor-pointer" data-val="1.0">1.0x</button>
+                        <button onclick="setDevDiffPreset(2.0)" class="dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold cursor-pointer" data-val="2.0">2.0x</button>
+                        <button onclick="setDevDiffPreset(5.0)" class="dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold cursor-pointer" data-val="5.0">5.0x</button>
+                    </div>
+                </div>
+
+                <!-- Starting Credits -->
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-amber-300">시작 크레딧</span>
+                        <span class="text-xs text-slate-400">최대 99999</span>
+                    </div>
+                    <input id="dev-credits-input" type="number" min="0" max="99999" value="100"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 outline-none font-orbitron text-amber-300 font-bold"/>
+                </div>
+
+                <!-- Toggles -->
+                <div class="space-y-3 bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80">
+                    <label class="flex items-center justify-between cursor-pointer gap-3">
+                        <div>
+                            <div class="font-bold text-rose-300">태양 불가능 모드 해제</div>
+                            <div class="text-xs text-slate-400">이스터에그 없이도 태양을 일반 난이도로 클리어 가능</div>
+                        </div>
+                        <input id="dev-bypass-sun" type="checkbox" class="w-5 h-5 accent-fuchsia-500 cursor-pointer"/>
+                    </label>
+                    <hr class="border-slate-800"/>
+                    <label class="flex items-center justify-between cursor-pointer gap-3">
+                        <div>
+                            <div class="font-bold text-emerald-300">다이슨 스피어 강제 해금</div>
+                            <div class="text-xs text-slate-400">태양 착륙 시 이스터에그 보호막을 즉시 활성화</div>
+                        </div>
+                        <input id="dev-force-dyson" type="checkbox" class="w-5 h-5 accent-emerald-400 cursor-pointer"/>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button onclick="saveDevSettings(false)" class="sf-btn flex-1 py-3 rounded-2xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-sm cursor-pointer">
+                    저장 후 타이틀로
+                </button>
+                <button onclick="saveDevSettings(true)" class="sf-btn flex-1 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-cyan-400 text-slate-950 font-black text-sm cursor-pointer">
+                    저장 후 천체 선택
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 8. SETTINGS MODAL ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="sf-panel rounded-3xl w-full max-w-md p-6 border-cyan-400/40">
+            <div class="flex items-center justify-between mb-5 border-b border-slate-700/80 pb-3">
+                <h2 class="text-xl font-black text-white">⚙️ 환경 설정</h2>
+                <button onclick="closeSettings()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-4 text-sm">
+                <label class="flex items-center justify-between bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-cyan-300">효과음 (Web Audio)</div>
+                        <div class="text-xs text-slate-400">버튼 클릭 및 알림 비프음 재생</div>
+                    </div>
+                    <input id="opt-sfx" type="checkbox" checked onchange="appSettings.sfx = this.checked; playBeep(520, 0.06)" class="w-5 h-5 accent-cyan-400 cursor-pointer"/>
+                </label>
+
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80">
+                    <div class="font-bold text-emerald-300 mb-2">애니메이션 품질</div>
+                    <select id="opt-anim" onchange="applyAnimQuality(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 outline-none focus:border-emerald-400 cursor-pointer">
+                        <option value="high">높음 (모든 효과 켜기)</option>
+                        <option value="low">낮음 (성능 우선)</option>
+                    </select>
+                </div>
+
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-slate-700/80">
+                    <div class="font-bold text-amber-300 mb-2">알림 텍스트 속도</div>
+                    <select id="opt-text-speed" onchange="appSettings.textSpeed = this.value" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 outline-none focus:border-amber-400 cursor-pointer">
+                        <option value="normal">보통</option>
+                        <option value="fast">빠르게</option>
+                    </select>
+                </div>
+            </div>
+            <button onclick="playBeep(480, 0.05); closeSettings()" class="sf-btn w-full mt-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black cursor-pointer">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== SETTINGS & WEB AUDIO SFX ====================
+        let appSettings = { sfx: true, animQuality: 'high', textSpeed: 'normal' };
+        let audioCtx = null;
+
+        function playBeep(freq = 500, duration = 0.07) {
+            if (!appSettings.sfx) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function openSettings() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function applyAnimQuality(q) {
+            appSettings.animQuality = q;
+            document.body.classList.toggle('low-anim', q === 'low');
+        }
+
+        // Authentic geological surface overlays per celestial body
+        const PLANET_GEOLOGY = {
+            mercury: `<ellipse cx="260" cy="340" rx="58" ry="18" fill="#1e293b" opacity="0.65"/><ellipse cx="260" cy="336" rx="48" ry="12" fill="#475569" opacity="0.4"/><ellipse cx="680" cy="355" rx="72" ry="22" fill="#0f172a" opacity="0.6"/><ellipse cx="680" cy="350" rx="60" ry="15" fill="#334155" opacity="0.35"/><path d="M120,330 L175,352 L195,380" stroke="#0f172a" stroke-width="2" fill="none" opacity="0.45"/>`,
+            venus: `<path d="M80,340 Q180,320 280,360 T490,348" stroke="#f97316" stroke-width="3" fill="none" opacity="0.7"/><path d="M560,368 Q690,335 840,375" stroke="#facc15" stroke-width="2.5" fill="none" opacity="0.75"/><path d="M310,382 L410,355 L460,390" stroke="#ea580c" stroke-width="2" fill="none" opacity="0.6"/>`,
+            earth: `<ellipse cx="240" cy="348" rx="95" ry="16" fill="#15803d" opacity="0.5"/><ellipse cx="740" cy="352" rx="115" ry="18" fill="#16a34a" opacity="0.45"/>`,
+            mars: `<path d="M0,332 Q240,312 520,338 T1000,324" stroke="#7c2d12" stroke-width="6" fill="none" opacity="0.35"/><path d="M0,358 Q290,340 590,366 T1000,350" stroke="#431407" stroke-width="4" fill="none" opacity="0.4"/><ellipse cx="420" cy="342" rx="45" ry="11" fill="#7c2d12" opacity="0.35"/>`,
+            jupiter: `<path d="M0,325 Q250,305 500,328 T1000,318 L1000,350 L0,350 Z" fill="#fef3c7" opacity="0.16"/><path d="M0,365 Q300,345 600,368 T1000,358 L1000,400 L0,400 Z" fill="#9a3412" opacity="0.25"/>`,
+            saturn: `<path d="M0,330 Q260,312 520,334 T1000,324 L1000,355 L0,355 Z" fill="#fef08a" opacity="0.18"/><path d="M0,368 Q320,350 640,372 T1000,362 L1000,400 L0,400 Z" fill="#854d0e" opacity="0.28"/>`,
+            uranus: `<path d="M0,335 Q280,320 560,338 T1000,328 L1000,360 L0,360 Z" fill="#a5f3fc" opacity="0.2"/><ellipse cx="500" cy="368" rx="180" ry="14" fill="#083344" opacity="0.35"/>`,
+            neptune: `<path d="M0,332 Q240,310 500,336 T1000,322 L1000,358 L0,358 Z" fill="#93c5fd" opacity="0.2"/><path d="M0,364 Q300,348 600,370 T1000,358 L1000,400 L0,400 Z" fill="#1e3a8a" opacity="0.4"/>`,
+            sun: `<ellipse cx="280" cy="346" rx="85" ry="18" fill="#fef08a" opacity="0.35"/><ellipse cx="690" cy="358" rx="110" ry="22" fill="#dc2626" opacity="0.4"/><path d="M120,360 Q280,330 440,365 T880,350" stroke="#fef08a" stroke-width="4" fill="none" opacity="0.5"/>`
+        };
+
+        // ==================== 9 CELESTIAL BODIES DATA ====================
+        const BODIES = [
+            {
+                id: 'mercury', name: '수성 (Mercury)', short: '수성',
+                diff: '어려움', diffColor: 'text-orange-300 bg-orange-500/20 border-orange-400/40',
+                desc: '대기가 거의 없는 암석 행성. 극단적인 일교차와 운석 충돌이 잦습니다.',
+                atmo: 0, water: 0, veg: 0, startTemp: 167,
+                oxyDrain: 14, hazardDmg: 5,
+                sky: ['#020617', '#1e293b', '#475569'],
+                gFar: ['#64748b', '#1e293b'], gNear: ['#94a3b8', '#0f172a'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#94a3b8"/><circle cx="30" cy="32" r="6" fill="#64748b"/><circle cx="52" cy="46" r="8" fill="#475569"/><circle cx="38" cy="55" r="4" fill="#64748b"/>`,
+                skySpecial: `<circle cx="170" cy="78" r="34" fill="#fef08a" opacity="0.95"/><circle cx="170" cy="78" r="52" fill="#facc15" opacity="0.2"/><circle cx="720" cy="60" r="2" fill="white"/><circle cx="810" cy="110" r="1.5" fill="white"/><circle cx="520" cy="45" r="2" fill="white"/>`
+            },
+            {
+                id: 'venus', name: '금성 (Venus)', short: '금성',
+                diff: '매우 어려움', diffColor: 'text-rose-300 bg-rose-500/20 border-rose-400/40',
+                desc: '고온·고압의 유독 대기와 황산 구름이 뒤덮인 지옥 같은 환경입니다.',
+                atmo: 10, water: 0, veg: 0, startTemp: 460,
+                oxyDrain: 20, hazardDmg: 14,
+                sky: ['#451a03', '#b45309', '#f59e0b'],
+                gFar: ['#92400e', '#451a03'], gNear: ['#d97706', '#291002'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#f59e0b"/><ellipse cx="40" cy="30" rx="28" ry="8" fill="#fef3c7" opacity="0.4"/><ellipse cx="40" cy="50" rx="26" ry="7" fill="#92400e" opacity="0.4"/>`,
+                skySpecial: `<ellipse cx="320" cy="65" rx="220" ry="28" fill="#fef3c7" opacity="0.2"/><ellipse cx="750" cy="95" rx="200" ry="24" fill="#fde68a" opacity="0.18"/>`
+            },
+            {
+                id: 'earth', name: '지구 (Earth)', short: '지구',
+                diff: '쉬움', diffColor: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/40',
+                desc: '이미 생명이 숨 쉬는 고향 행성. 샌드박스처럼 가볍게 즐기기 좋습니다.',
+                atmo: 80, water: 80, veg: 75, startTemp: 15,
+                oxyDrain: 4, hazardDmg: 0,
+                sky: ['#0369a1', '#38bdf8', '#bae6fd'],
+                gFar: ['#15803d', '#14532d'], gNear: ['#22c55e', '#166534'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#0ea5e9"/><path d="M22,30 Q35,20 45,32 T56,50 L42,58 Q25,52 22,30 Z" fill="#22c55e"/>`,
+                skySpecial: `<circle cx="820" cy="70" r="24" fill="#f8fafc" opacity="0.85"/><circle cx="150" cy="80" r="1.5" fill="white" opacity="0.5"/>`
+            },
+            {
+                id: 'mars', name: '화성 (Mars)', short: '화성',
+                diff: '보통', diffColor: 'text-amber-300 bg-amber-500/20 border-amber-400/40',
+                desc: '붉은 사막과 모래폭풍이 부는 행성. 인류 첫 테라포밍 표준 무대입니다.',
+                atmo: 15, water: 10, veg: 0, startTemp: -50,
+                oxyDrain: 11, hazardDmg: 3,
+                sky: ['#0f172a', '#9a3412', '#ea580c'],
+                gFar: ['#9a3412', '#431407'], gNear: ['#c2410c', '#290d05'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#ea580c"/><ellipse cx="32" cy="36" rx="12" ry="6" fill="#9a3412" opacity="0.6"/><ellipse cx="52" cy="50" rx="10" ry="6" fill="#7c2d12" opacity="0.6"/>`,
+                skySpecial: `<circle cx="240" cy="85" r="14" fill="#fed7aa" opacity="0.9"/><circle cx="760" cy="55" r="7" fill="#cbd5e1" opacity="0.6"/>`
+            },
+            {
+                id: 'jupiter', name: '목성 (Jupiter)', short: '목성',
+                diff: '매우 어려움', diffColor: 'text-rose-300 bg-rose-500/20 border-rose-400/40',
+                desc: '거대한 가스 행성. 대적점 폭풍과 엄청난 중력, 방사선이 위협적입니다.',
+                atmo: 20, water: 5, veg: 0, startTemp: -110,
+                oxyDrain: 20, hazardDmg: 14,
+                sky: ['#451a03', '#c2410c', '#fdba74'],
+                gFar: ['#b45309', '#451a03'], gNear: ['#ea580c', '#431407'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#d97706"/><rect x="8" y="28" width="64" height="6" fill="#fef3c7" opacity="0.4"/><ellipse cx="50" cy="48" rx="9" ry="5" fill="#dc2626"/>`,
+                skySpecial: `<ellipse cx="640" cy="115" rx="95" ry="38" fill="#dc2626" opacity="0.65"/><ellipse cx="640" cy="115" rx="68" ry="22" fill="#ef4444" opacity="0.45"/><rect x="0" y="55" width="1000" height="16" fill="#fed7aa" opacity="0.18"/>`
+            },
+            {
+                id: 'saturn', name: '토성 (Saturn)', short: '토성',
+                diff: '어려움', diffColor: 'text-yellow-300 bg-yellow-500/20 border-yellow-400/40',
+                desc: '하늘을 가로지르는 환상적인 고리가 있는 황금빛 가스 행성입니다.',
+                atmo: 15, water: 15, veg: 0, startTemp: -140,
+                oxyDrain: 13, hazardDmg: 5,
+                sky: ['#1e1b4b', '#713f12', '#fde047'],
+                gFar: ['#a16207', '#422006'], gNear: ['#ca8a04', '#2e1604'],
+                miniSvg: `<ellipse cx="40" cy="40" rx="38" ry="10" fill="none" stroke="#fde047" stroke-width="5" transform="rotate(-18 40 40)"/><circle cx="40" cy="40" r="22" fill="#eab308"/>`,
+                skySpecial: `<path d="M-80,220 Q480,-90 1080,170" stroke="#fef08a" stroke-width="26" fill="none" opacity="0.48"/><path d="M-80,242 Q480,-68 1080,192" stroke="#eab308" stroke-width="14" fill="none" opacity="0.35"/><path d="M-80,196 Q480,-112 1080,146" stroke="#fde68a" stroke-width="8" fill="none" opacity="0.3"/>`
+            },
+            {
+                id: 'uranus', name: '천왕성 (Uranus)', short: '천왕성',
+                diff: '어려움', diffColor: 'text-cyan-300 bg-cyan-500/20 border-cyan-400/40',
+                desc: '청록빛 얼음 거성. 옆으로 누워 자전하며 극한의 추위가 이어집니다.',
+                atmo: 10, water: 40, veg: 0, startTemp: -195,
+                oxyDrain: 13, hazardDmg: 6,
+                sky: ['#083344', '#0e7490', '#67e8f9'],
+                gFar: ['#0891b2', '#083344'], gNear: ['#22d3ee', '#164e63'],
+                miniSvg: `<circle cx="40" cy="40" r="30" fill="#22d3ee"/><ellipse cx="40" cy="40" rx="36" ry="6" fill="none" stroke="#a5f3fc" stroke-width="2" transform="rotate(75 40 40)"/>`,
+                skySpecial: `<path d="M220,-20 L380,270" stroke="#a5f3fc" stroke-width="10" opacity="0.3"/><path d="M240,-20 L400,270" stroke="#67e8f9" stroke-width="4" opacity="0.25"/>`
+            },
+            {
+                id: 'neptune', name: '해왕성 (Neptune)', short: '해왕성',
+                diff: '어려움', diffColor: 'text-blue-300 bg-blue-500/20 border-blue-400/40',
+                desc: '태양계 가장 바깥의 푸른 행성. 초속 수백 미터의 강풍이 몰아칩니다.',
+                atmo: 10, water: 45, veg: 0, startTemp: -200,
+                oxyDrain: 14, hazardDmg: 7,
+                sky: ['#020617', '#1e3a8a', '#3b82f6'],
+                gFar: ['#1d4ed8', '#0f172a'], gNear: ['#2563eb', '#0b1120'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#2563eb"/><ellipse cx="32" cy="38" rx="10" ry="5" fill="#1e3a8a" opacity="0.8"/>`,
+                skySpecial: `<ellipse cx="460" cy="90" rx="180" ry="18" fill="#93c5fd" opacity="0.22"/><ellipse cx="780" cy="140" rx="140" ry="14" fill="#60a5fa" opacity="0.2"/>`
+            },
+            {
+                id: 'sun', name: '태양 (Sun)', short: '태양',
+                diff: '극악 (도전!)', diffColor: 'text-fuchsia-300 bg-fuchsia-500/20 border-fuchsia-400/40',
+                desc: '5,500°C의 플라즈마 항성! 정공법은 극도로 어렵지만, 불가능하진 않습니다.',
+                atmo: 0, water: 0, veg: 0, startTemp: 5500,
+                oxyDrain: 33, hazardDmg: 30,
+                sky: ['#450a0a', '#dc2626', '#facc15'],
+                gFar: ['#ea580c', '#7f1d1d'], gNear: ['#f97316', '#450a0a'],
+                miniSvg: `<circle cx="40" cy="40" r="32" fill="#facc15"/><circle cx="40" cy="40" r="36" fill="none" stroke="#f97316" stroke-width="4" opacity="0.6"/>`,
+                skySpecial: `<g class="animate-plasma"><path d="M120,260 Q180,90 250,260" fill="#fbbf24" opacity="0.45"/><path d="M620,250 Q710,40 810,250" fill="#f97316" opacity="0.5"/></g>`
+            }
+        ];
+
+        const RANDOM_EVENTS = [
+            {
+                title: '강력한 자기 폭풍',
+                desc: '거센 폭풍이 기지 통신 안테나와 태양광 패널을 흔들고 있습니다.',
+                choices: [
+                    { text: '밖으로 나가 수리하기 (크레딧 +60, 체력 -15)', run: (s) => { s.credits += 60; modHealth(-15, true); return '위험을 감수하고 수리해 크레딧 +60을 얻었습니다.'; } },
+                    { text: '기지 안에서 대기하기 (산소 -10, 체력 +5)', run: (s) => { modOxy(-10); modHealth(5); return '안전하게 버티며 컨디션을 회복했습니다.'; } }
+                ]
+            },
+            {
+                title: '희귀 자원 광맥 발견',
+                desc: '지표면 균열 아래에서 고가치 광물이 반짝이고 있습니다!',
+                choices: [
+                    { text: '즉시 채굴하기 (크레딧 +85, 산소 -12)', run: (s) => { s.credits += 85; modOxy(-12); return '광물을 성공적으로 채굴해 +85 크레딧 획득!'; } },
+                    { text: '샘플만 분석해 기술 적용 (대기 +6%, 수분 +4%)', run: (s) => { modStat('atmo', 6); modStat('water', 4); return '자원 분석으로 테라포밍 효율이 상승했습니다!'; } }
+                ]
+            },
+            {
+                title: '수증기 간헐천 분출',
+                desc: '지하에서 따뜻한 수증기 기둥이 솟아올라 생태계 조성에 유리합니다.',
+                choices: [
+                    { text: '수증기 포집 (수분 +8%, 크레딧 -20)', run: (s) => { if (s.credits >= 20) { s.credits -= 20; modStat('water', 8); return '수증기를 포집해 수분 +8% 상승!'; } modOxy(-10); return '크레딧이 부족해 수동 작업하다 산소를 소모했습니다.'; } },
+                    { text: '관측 데이터 본부 전송 (크레딧 +65)', run: (s) => { s.credits += 65; return '관측 포상금 +65 크레딧을 받았습니다!'; } }
+                ]
+            },
+            {
+                title: '유성우 낙하',
+                desc: '하늘에서 수많은 유성이 떨어지며 기지 주변을 밝히고 있습니다.',
+                choices: [
+                    { text: '방어막 가동 (크레딧 -25, 체력 +5)', run: (s) => { s.credits = Math.max(0, s.credits - 25); modHealth(5); return '방어막 덕분에 피해를 완벽히 막았습니다.'; } },
+                    { text: '운석 파편 회수 (식생 +7%, 체력 -12)', run: (s) => { modStat('veg', 7); modHealth(-12, true); return '유기물 파편을 확보해 식생이 자라났습니다!'; } }
+                ]
+            }
+        ];
+
+        const SHOP_SURVIVAL = [
+            { id: 'respirator', name: '산소호흡기', price: 100, type: 'gear', desc: '매일 산소 소모량을 절반으로 줄여줍니다.', icon: '😷' },
+            { id: 'suit', name: '강화 우주복', price: 120, type: 'gear', desc: '환경 및 이벤트 체력 피해를 40% 줄여줍니다.', icon: '🧑‍🚀' },
+            { id: 'oxyTank', name: '휴대용 산소통', price: 30, type: 'consumable', desc: '즉시 산소를 +35 회복합니다.', icon: '🫧' },
+            { id: 'medkit', name: '구급상자', price: 40, type: 'consumable', desc: '즉시 체력을 +35 회복합니다.', icon: '🩹' }
+        ];
+
+        const SHOP_FACILITIES = [
+            { id: 'atmoPurifier', name: '대기 정화기', price: 80, stat: 'atmo', instant: 8, perDay: 2, desc: '즉시 대기 +8%, 매일 +2% 자동 증가', icon: '🌬️' },
+            { id: 'waterGen', name: '얼음 용해기/응축기', price: 80, stat: 'water', instant: 8, perDay: 2, desc: '즉시 수분 +8%, 매일 +2% 자동 증가', icon: '💧' },
+            { id: 'seedDrone', name: '씨앗 드론', price: 100, stat: 'veg', instant: 8, perDay: 2, desc: '즉시 식생 +8%, 매일 +2% 자동 증가', icon: '🌱' }
+        ];
+
+        let state = {};
+        let currentShopTab = 'survival';
+
+        // Developer Build Config
+        const DEV_PASSWORD = '291813';
+        let devConfig = {
+            unlocked: false,
+            diffMultiplier: 1.0,
+            startCredits: 100,
+            bypassSunImpossible: false,
+            forceDyson: false
+        };
+
+        // Screen Navigation
+        function goToTitle() {
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('title-screen').classList.remove('hidden');
+            syncDevBadges();
+        }
+
+        function openPlanetMenu() {
+            document.getElementById('title-screen').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+            syncDevBadges();
+        }
+
+        function syncDevBadges() {
+            ['title-dev-badge', 'menu-dev-badge', 'game-dev-badge'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', !devConfig.unlocked);
+            });
+        }
+
+        // Developer Auth & Panel
+        function openDevAuth() {
+            if (devConfig.unlocked) {
+                openDevPanel();
+                return;
+            }
+            document.getElementById('dev-password-input').value = '';
+            document.getElementById('dev-auth-error').textContent = '';
+            document.getElementById('dev-auth-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('dev-password-input').focus(), 50);
+        }
+
+        function closeDevAuth() {
+            document.getElementById('dev-auth-modal').classList.add('hidden');
+        }
+
+        function verifyDevPassword() {
+            const val = document.getElementById('dev-password-input').value.trim();
+            const err = document.getElementById('dev-auth-error');
+            const box = document.getElementById('dev-auth-box');
+
+            if (val === DEV_PASSWORD) {
+                devConfig.unlocked = true;
+                syncDevBadges();
+                closeDevAuth();
+                openDevPanel();
+                showToast('개발자 모드 인증 성공!', 'success');
+            } else {
+                err.textContent = '비밀번호가 일치하지 않습니다.';
+                box.classList.remove('animate-shake');
+                void box.offsetWidth;
+                box.classList.add('animate-shake');
+            }
+        }
+
+        function openDevPanel() {
+            setDevDiffPreset(devConfig.diffMultiplier);
+            document.getElementById('dev-credits-input').value = devConfig.startCredits;
+            document.getElementById('dev-bypass-sun').checked = devConfig.bypassSunImpossible;
+            document.getElementById('dev-force-dyson').checked = devConfig.forceDyson;
+            document.getElementById('dev-panel-modal').classList.remove('hidden');
+        }
+
+        function closeDevPanel() {
+            document.getElementById('dev-panel-modal').classList.add('hidden');
+        }
+
+        function setDevDiffPreset(val) {
+            devConfig.diffMultiplier = val;
+            const labels = {
+                0.1: '0.1x (아주 쉬움)',
+                0.5: '0.5x (쉬움)',
+                1.0: '1.0x (기본)',
+                2.0: '2.0x (어려움)',
+                5.0: '5.0x (극악)'
+            };
+            document.getElementById('dev-diff-label').textContent = labels[val] || `${val}x`;
+            document.querySelectorAll('.dev-diff-btn').forEach(btn => {
+                const isActive = parseFloat(btn.dataset.val) === val;
+                btn.className = isActive
+                    ? 'dev-diff-btn py-1.5 rounded-lg bg-fuchsia-500/30 border border-fuchsia-400 text-fuchsia-200 text-[11px] font-bold cursor-pointer'
+                    : 'dev-diff-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[11px] font-bold cursor-pointer';
+            });
+        }
+
+        function saveDevSettings(goToPlanets) {
+            const credInput = parseInt(document.getElementById('dev-credits-input').value, 10);
+            devConfig.startCredits = isNaN(credInput) ? 100 : Math.max(0, Math.min(99999, credInput));
+            devConfig.bypassSunImpossible = document.getElementById('dev-bypass-sun').checked;
+            devConfig.forceDyson = document.getElementById('dev-force-dyson').checked;
+
+            closeDevPanel();
+            syncDevBadges();
+            showToast(`개발자 설정 저장됨 (난이도 ${devConfig.diffMultiplier}x, 크레딧 ${devConfig.startCredits})`, 'success');
+            if (goToPlanets) openPlanetMenu();
+            else goToTitle();
+        }
+
+        function initStars() {
+            const field = document.getElementById('starfield');
+            field.innerHTML = '';
+            for (let i = 0; i < 80; i++) {
+                const s = document.createElement('div');
+                s.className = 'star';
+                const size = Math.random() * 2.5 + 1;
+                s.style.width = `${size}px`;
+                s.style.height = `${size}px`;
+                s.style.left = `${Math.random() * 100}%`;
+                s.style.top = `${Math.random() * 100}%`;
+                s.style.setProperty('--opacity', (Math.random() * 0.7 + 0.3).toFixed(2));
+                s.style.setProperty('--duration', `${(Math.random() * 3 + 2).toFixed(1)}s`);
+                field.appendChild(s);
+            }
+        }
+
+        function getBody(id) {
+            return BODIES.find(b => b.id === id);
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                info: 'border-cyan-400/60 text-cyan-200 bg-slate-900/90',
+                success: 'border-emerald-400/60 text-emerald-200 bg-slate-900/90',
+                warn: 'border-amber-400/60 text-amber-200 bg-slate-900/90'
+            };
+            el.className = `px-4 py-2 rounded-xl border text-xs font-bold shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+        }
+
+        function addLog(msg) {
+            const log = document.getElementById('ui-log');
+            const p = document.createElement('p');
+            p.textContent = `[Day ${state.day}] ${msg}`;
+            log.prepend(p);
+        }
+
+        function getOverall() {
+            return Math.min(100, Math.round((state.atmo + state.water + state.veg) / 3));
+        }
+
+        function modHealth(amount, isHazard = false) {
+            if (isHazard && amount < 0 && state.gear.suit) {
+                amount = Math.round(amount * 0.6);
+            }
+            state.health = Math.max(0, Math.min(100, state.health + amount));
+        }
+
+        function modOxy(amount) {
+            state.oxygen = Math.max(0, Math.min(100, state.oxygen + amount));
+        }
+
+        function modStat(stat, amount) {
+            state[stat] = Math.max(0, Math.min(100, state[stat] + amount));
+        }
+
+        function selectPlanet(id) {
+            const b = getBody(id);
+            const useDevDyson = (id === 'sun' && devConfig.unlocked && devConfig.forceDyson);
+            state = {
+                planetId: id,
+                day: 1,
+                credits: devConfig.unlocked ? devConfig.startCredits : 160,
+                health: 100,
+                oxygen: 100,
+                atmo: b.atmo,
+                water: b.water,
+                veg: b.veg,
+                gear: { respirator: false, suit: false },
+                facilities: { atmoPurifier: 0, waterGen: 0, seedDrone: 0 },
+                sunEggClicks: 0,
+                dysonUnlocked: useDevDyson,
+                gameOver: false
+            };
+
+            // Reset Dyson Sphere & Easter Egg visibility
+            const dysonLayer = document.getElementById('dyson-sphere-layer');
+            if (useDevDyson) {
+                dysonLayer.classList.remove('hidden');
+                dysonLayer.style.opacity = '1';
+            } else {
+                dysonLayer.classList.add('hidden');
+                dysonLayer.style.opacity = '0';
+            }
+
+            const eggGroup = document.getElementById('sun-easter-egg');
+            if (id === 'sun' && !useDevDyson) {
+                eggGroup.classList.remove('hidden');
+                document.getElementById('sun-egg-glow').setAttribute('r', '5');
+                document.getElementById('sun-egg-glow').setAttribute('opacity', '0.28');
+                document.getElementById('sun-egg-core').setAttribute('r', '2.2');
+            } else {
+                eggGroup.classList.add('hidden');
+            }
+
+            // Apply Native Surface Sky & Ground Colors
+            document.getElementById('sky-top').setAttribute('stop-color', b.sky[0]);
+            document.getElementById('sky-mid').setAttribute('stop-color', b.sky[1]);
+            document.getElementById('sky-bot').setAttribute('stop-color', b.sky[2]);
+            document.getElementById('haze-top').setAttribute('stop-color', b.sky[2]);
+            document.getElementById('haze-mid').setAttribute('stop-color', b.sky[2]);
+            document.getElementById('gfar-top').setAttribute('stop-color', b.gFar[0]);
+            document.getElementById('gfar-bot').setAttribute('stop-color', b.gFar[1]);
+            document.getElementById('gmid-top').setAttribute('stop-color', b.gNear[0]);
+            document.getElementById('gmid-bot').setAttribute('stop-color', b.gFar[1]);
+            document.getElementById('gnear-top').setAttribute('stop-color', b.gNear[0]);
+            document.getElementById('gnear-bot').setAttribute('stop-color', b.gNear[1]);
+            document.getElementById('sky-special-layer').innerHTML = b.skySpecial;
+            document.getElementById('layer-geology').innerHTML = PLANET_GEOLOGY[id] || '';
+            document.getElementById('layer-rocks').style.opacity = ['jupiter', 'saturn', 'uranus', 'neptune', 'sun'].includes(id) ? '0' : '0.72';
+
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('ui-log').innerHTML = `<p>[Day 1] ${b.name} 지표면 착륙 완료!</p>`;
+            syncDevBadges();
+            updateUI();
+            showToast(`${b.short} 지표면 임무 시작!`, 'success');
+        }
+
+        function returnToMenu() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('shop-modal').classList.add('hidden');
+            document.getElementById('event-modal').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+        }
+
+        // Hidden Sun Easter Egg: Click the tiny glowing blue anomaly 3 times
+        function clickSunAnomaly() {
+            if (state.planetId !== 'sun' || state.dysonUnlocked || state.gameOver) return;
+            state.sunEggClicks += 1;
+
+            const glow = document.getElementById('sun-egg-glow');
+            const core = document.getElementById('sun-egg-core');
+
+            // Subtle visual pulse feedback on each click
+            glow.setAttribute('r', String(6 + state.sunEggClicks * 4));
+            glow.setAttribute('opacity', String(0.35 + state.sunEggClicks * 0.2));
+            core.setAttribute('r', String(2.2 + state.sunEggClicks * 0.8));
+
+            if (state.sunEggClicks === 3) {
+                state.dysonUnlocked = true;
+                state.credits += 500;
+                state.health = 100;
+                state.oxygen = 100;
+
+                // Hide the speck and reveal the golden-blue Dyson Sphere ring
+                document.getElementById('sun-easter-egg').classList.add('hidden');
+                const dyson = document.getElementById('dyson-sphere-layer');
+                dyson.classList.remove('hidden');
+                setTimeout(() => { dyson.style.opacity = '1'; }, 50);
+
+                showToast('히든 프로토콜 해금: [다이슨 스피어 프로토타입] 획득!', 'success');
+                addLog('히든 프로토콜 해금: [다이슨 스피어 프로토타입] 가동! (+500 크레딧, 체력/산소 100% 회복)');
+                updateUI();
+            } else {
+                showToast('...', 'info');
+            }
+        }
+
+        function nextDay() {
+            if (state.gameOver) return;
+            const b = getBody(state.planetId);
+            state.day += 1;
+
+            const diffMult = devConfig.unlocked ? devConfig.diffMultiplier : 1.0;
+            const sunNeutralized = (state.planetId === 'sun') && (state.dysonUnlocked || (devConfig.unlocked && devConfig.bypassSunImpossible));
+            const overallBefore = getOverall();
+
+            // 90%+ Impossible Sun Flare Phase (without Dyson Sphere or Dev Bypass)
+            if (state.planetId === 'sun' && !sunNeutralized && overallBefore >= 90) {
+                modOxy(-48);
+                modHealth(-48, false);
+                addLog('⚠️ 90% 임계점 돌파! 태양의 초대형 플레어가 기지를 강타합니다! (산소 -48, 체력 -48)');
+                showToast('90% 임계점 돌파! 초대형 플레어 폭발!', 'warn');
+                updateUI();
+                checkEndings();
+                return;
+            }
+
+            // 1. Oxygen Drain (Sun drops drastically once Dyson Sphere or Dev Bypass is active)
+            const baseOxy = sunNeutralized ? 8 : b.oxyDrain;
+            let drain = baseOxy * (1 - state.atmo / 135) * diffMult;
+            if (state.gear.respirator) drain *= 0.5;
+            drain = Math.max(1, Math.round(drain));
+            modOxy(-drain);
+
+            // 2. Environment Hazard Damage (Sun's lethal drain neutralized by Dyson Sphere or Dev Bypass)
+            let envDmg = sunNeutralized ? 0 : Math.round(b.hazardDmg * (1 - overallBefore / 120) * diffMult);
+            if (envDmg > 0) {
+                modHealth(-envDmg, true);
+                addLog(`환경 피해: 체력 -${envDmg}`);
+            }
+
+            // 3. Passive Daily Income & Facility Growth
+            const dailyCred = Math.floor(Math.random() * 21) + 40;
+            state.credits += dailyCred;
+            const aGain = state.facilities.atmoPurifier * 2;
+            const wGain = state.facilities.waterGen * 2;
+            const vGain = state.facilities.seedDrone * 2;
+            modStat('atmo', aGain);
+            modStat('water', wGain);
+            modStat('veg', vGain);
+
+            addLog(`산소 -${drain}, 탐사 수당 +${dailyCred} 크레딧`);
+            if (aGain + wGain + vGain > 0) {
+                addLog(`시설 성장: 대기+${aGain}% 수분+${wGain}% 식생+${vGain}%`);
+            }
+
+            updateUI();
+            if (checkEndings()) return;
+
+            // 4. Trigger Random Survival Event
+            const ev = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+            openEventModal(ev);
+        }
+
+        function openEventModal(ev) {
+            document.getElementById('event-title').textContent = ev.title;
+            document.getElementById('event-desc').textContent = ev.desc;
+            const box = document.getElementById('event-choices');
+            box.innerHTML = '';
+
+            ev.choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'sf-btn w-full text-left p-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/40 text-sm font-medium text-slate-100 cursor-pointer';
+                btn.textContent = `▸ ${c.text}`;
+                btn.onclick = () => {
+                    playBeep(520, 0.06);
+                    const resultText = c.run(state);
+                    document.getElementById('event-modal').classList.add('hidden');
+                    addLog(resultText);
+                    showToast(resultText, 'info');
+                    updateUI();
+                    checkEndings();
+                };
+                box.appendChild(btn);
+            });
+
+            document.getElementById('event-modal').classList.remove('hidden');
+        }
+
+        function checkEndings() {
+            const overall = getOverall();
+            const b = getBody(state.planetId);
+            if (overall >= 100) {
+                state.gameOver = true;
+                const totalFac = state.facilities.atmoPurifier + state.facilities.waterGen + state.facilities.seedDrone;
+                document.getElementById('end-emoji').textContent = '🌍';
+                document.getElementById('end-title').textContent = '테라포밍 완료! 제2의 지구 탄생!';
+                document.getElementById('end-title').className = 'text-2xl sm:text-3xl font-black text-emerald-300 mb-3';
+                document.getElementById('end-desc').textContent = `당신의 노력으로 ${b.name} 지표면이 푸른 생명과 바다가 숨 쉬는 낙원으로 변했습니다!`;
+                document.getElementById('end-stats').innerHTML = `
+                    <div class="flex justify-between"><span class="text-slate-400">천체</span><span class="font-bold text-cyan-300">${b.name}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">소요 일수</span><span class="font-bold text-amber-300">${state.day}일</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">건설한 시설</span><span class="font-bold text-emerald-300">${totalFac}개</span></div>
+                `;
+                document.getElementById('end-modal').classList.remove('hidden');
+                return true;
+            }
+            if (state.health <= 0 || state.oxygen <= 0) {
+                state.gameOver = true;
+                const reason = state.oxygen <= 0 ? '산소가 모두 고갈되었습니다.' : '체력이 바닥나 더 이상 버틸 수 없습니다.';
+                document.getElementById('end-emoji').textContent = '💀';
+                document.getElementById('end-title').textContent = '생존 실패...';
+                document.getElementById('end-title').className = 'text-2xl sm:text-3xl font-black text-rose-400 mb-3';
+                document.getElementById('end-desc').textContent = reason;
+                document.getElementById('end-stats').innerHTML = `
+                    <div class="flex justify-between"><span class="text-slate-400">도전 천체</span><span class="font-bold text-slate-200">${b.name}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">생존 일수</span><span class="font-bold text-amber-300">${state.day}일</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">최종 진행률</span><span class="font-bold text-cyan-300">${overall}%</span></div>
+                `;
+                document.getElementById('end-modal').classList.remove('hidden');
+                return true;
+            }
+            return false;
+        }
+
+        // ==================== SHOP LOGIC ====================
+        function openShop() {
+            playBeep(480, 0.05);
+            document.getElementById('shop-modal').classList.remove('hidden');
+            renderShop();
+        }
+
+        function closeShop() {
+            document.getElementById('shop-modal').classList.add('hidden');
+        }
+
+        function switchShopTab(tab) {
+            currentShopTab = tab;
+            const t1 = document.getElementById('tab-survival');
+            const t2 = document.getElementById('tab-facilities');
+            if (tab === 'survival') {
+                t1.className = 'flex-1 py-3 text-sm font-bold text-cyan-300 border-b-2 border-cyan-400 cursor-pointer';
+                t2.className = 'flex-1 py-3 text-sm font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-200 cursor-pointer';
+            } else {
+                t2.className = 'flex-1 py-3 text-sm font-bold text-emerald-300 border-b-2 border-emerald-400 cursor-pointer';
+                t1.className = 'flex-1 py-3 text-sm font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-200 cursor-pointer';
+            }
+            renderShop();
+        }
+
+        function renderShop() {
+            document.getElementById('shop-credits').textContent = state.credits;
+            const container = document.getElementById('shop-content');
+            container.innerHTML = '';
+
+            const items = currentShopTab === 'survival' ? SHOP_SURVIVAL : SHOP_FACILITIES;
+            items.forEach(item => {
+                const isGearOwned = item.type === 'gear' && state.gear[item.id];
+                const facCount = state.facilities[item.id] || 0;
+                const canAfford = state.credits >= item.price;
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-2xl">${item.icon}</span>
+                            ${item.type === 'gear' && isGearOwned
+                                ? '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-bold">장착됨</span>'
+                                : (currentShopTab === 'facilities'
+                                    ? `<span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-orbitron">보유 ${facCount}</span>`
+                                    : '')}
+                        </div>
+                        <h3 class="font-bold text-white text-base">${item.name}</h3>
+                        <p class="text-xs text-slate-400 mt-1">${item.desc}</p>
+                    </div>
+                    <button ${isGearOwned || !canAfford ? 'disabled' : ''} onclick="buyItem('${item.id}')"
+                        class="sf-btn w-full py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer
+                        ${isGearOwned
+                            ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                            : (canAfford
+                                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                                : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed')}">
+                        ${isGearOwned ? '구매 완료' : `${item.price} 크레딧 구매`}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function buyItem(id) {
+            const all = [...SHOP_SURVIVAL, ...SHOP_FACILITIES];
+            const item = all.find(x => x.id === id);
+            if (!item || state.credits < item.price) return;
+
+            state.credits -= item.price;
+            playBeep(640, 0.08);
+
+            if (item.type === 'gear') {
+                state.gear[item.id] = true;
+                showToast(`${item.name} 장착 완료!`, 'success');
+                addLog(`${item.name}을(를) 구매하여 장착했습니다.`);
+            } else if (item.id === 'oxyTank') {
+                modOxy(35);
+                showToast('산소 +35 회복!', 'success');
+            } else if (item.id === 'medkit') {
+                modHealth(35);
+                showToast('체력 +35 회복!', 'success');
+            } else if (item.stat) {
+                state.facilities[item.id] += 1;
+                modStat(item.stat, item.instant);
+                showToast(`${item.name} 설치 완료! (+${item.instant}%)`, 'success');
+                addLog(`${item.name} 설치! 즉시 +${item.instant}% 상승.`);
+            }
+
+            updateUI();
+            renderShop();
+            checkEndings();
+        }
+
+        // ==================== UI & REAL-TIME SURFACE UPDATE ====================
+        function renderFacilitiesOnGround() {
+            const layer = document.getElementById('layer-facilities');
+            if (!layer) return;
+            let svg = '';
+
+            // Atmosphere Purifier Towers (max 4 shown)
+            const atmoCount = Math.min(4, state.facilities.atmoPurifier);
+            for (let i = 0; i < atmoCount; i++) {
+                const x = 230 + i * 52;
+                svg += `<g transform="translate(${x}, 248)">
+                    <rect x="-4" y="0" width="8" height="44" fill="#cbd5e1" rx="2"/>
+                    <rect x="-10" y="38" width="20" height="8" fill="#475569" rx="2"/>
+                    <circle cx="0" cy="-2" r="7" fill="#38bdf8" opacity="0.9"/>
+                </g>`;
+            }
+
+            // Water Generator Domes (max 4 shown)
+            const waterCount = Math.min(4, state.facilities.waterGen);
+            for (let i = 0; i < waterCount; i++) {
+                const x = 560 + i * 58;
+                svg += `<g transform="translate(${x}, 288)">
+                    <path d="M-20,0 A20,20 0 0,1 20,0 Z" fill="#0ea5e9" opacity="0.85"/>
+                    <rect x="-22" y="-2" width="44" height="6" fill="#334155" rx="2"/>
+                </g>`;
+            }
+
+            // Hovering Seed Drones (max 4 shown)
+            const droneCount = Math.min(4, state.facilities.seedDrone);
+            for (let i = 0; i < droneCount; i++) {
+                const x = 320 + i * 110;
+                const y = 175 + (i % 2) * 20;
+                svg += `<g class="animate-drone" transform="translate(${x}, ${y})">
+                    <ellipse cx="0" cy="0" rx="14" ry="5" fill="#22c55e"/>
+                    <line x1="-18" y1="-4" x2="18" y2="-4" stroke="#e2e8f0" stroke-width="2"/>
+                    <circle cx="0" cy="4" r="3" fill="#bef264"/>
+                </g>`;
+            }
+
+            layer.innerHTML = svg;
+        }
+
+        function updateUI() {
+            const b = getBody(state.planetId);
+            const overall = getOverall();
+
+            document.getElementById('ui-planet-name').textContent = b.name;
+            const diffBadge = document.getElementById('ui-difficulty-badge');
+            diffBadge.textContent = b.diff;
+            diffBadge.className = `px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border ${b.diffColor}`;
+
+            document.getElementById('ui-day').textContent = state.day;
+            document.getElementById('ui-credits').textContent = state.credits;
+            document.getElementById('ui-health').textContent = state.health;
+            document.getElementById('ui-oxygen').textContent = state.oxygen;
+
+            document.getElementById('ui-overall-text').textContent = `${overall}%`;
+            document.getElementById('bar-overall').style.width = `${overall}%`;
+
+            document.getElementById('ui-atmo').textContent = state.atmo;
+            document.getElementById('bar-atmo').style.width = `${state.atmo}%`;
+            document.getElementById('ui-atmo-rate').textContent = state.facilities.atmoPurifier > 0 ? `(+${state.facilities.atmoPurifier * 2}%/일)` : '';
+
+            document.getElementById('ui-water').textContent = state.water;
+            document.getElementById('bar-water').style.width = `${state.water}%`;
+            document.getElementById('ui-water-rate').textContent = state.facilities.waterGen > 0 ? `(+${state.facilities.waterGen * 2}%/일)` : '';
+
+            document.getElementById('ui-veg').textContent = state.veg;
+            document.getElementById('bar-veg').style.width = `${state.veg}%`;
+            document.getElementById('ui-veg-rate').textContent = state.facilities.seedDrone > 0 ? `(+${state.facilities.seedDrone * 2}%/일)` : '';
+
+            // Temperature interpolation toward Earth 18°C
+            const currentTemp = Math.round(b.startTemp + (18 - b.startTemp) * (overall / 100));
+            document.getElementById('ui-temp').textContent = `${currentTemp}°C`;
+
+            // Stage Badge
+            const badge = document.getElementById('ui-stage-badge');
+            if (overall >= 100) badge.textContent = '🌍 제2의 지구 완성';
+            else if (overall >= 60) badge.textContent = '🌿 생태계 형성 단계';
+            else if (overall >= 30) badge.textContent = '💧 해양 생성 단계';
+            else badge.textContent = '🪨 황무지 단계';
+
+            // Equipment badges
+            const eq = document.getElementById('ui-equipment-list');
+            eq.innerHTML = '';
+            if (state.dysonUnlocked) {
+                eq.innerHTML += '<span class="px-2.5 py-1 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 text-xs font-bold">🛡️ 다이슨 스피어 가동</span>';
+            }
+            if (state.gear.respirator) {
+                eq.innerHTML += '<span class="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-xs font-bold">😷 산소호흡기</span>';
+            }
+            if (state.gear.suit) {
+                eq.innerHTML += '<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold">🧑‍🚀 강화 우주복</span>';
+            }
+
+            // Evolve Surface Visuals
+            document.getElementById('terra-sky').style.opacity = Math.min(0.85, overall / 115);
+            document.getElementById('layer-clouds').style.opacity = overall >= 30 ? Math.min(0.9, (overall - 20) / 50) : 0;
+            document.getElementById('layer-water').style.opacity = overall >= 30 ? Math.min(1, (overall - 20) / 40) : 0;
+            document.getElementById('layer-grass').style.opacity = overall >= 60 ? Math.min(1, (overall - 50) / 35) : 0;
+            document.getElementById('layer-trees').style.opacity = overall >= 60 ? Math.min(1, (overall - 55) / 35) : 0;
+            document.getElementById('layer-birds').style.opacity = overall >= 90 ? 1 : 0;
+
+            renderFacilitiesOnGround();
+        }
+
+        function renderPlanetMenu() {
+            const grid = document.getElementById('planet-grid');
+            grid.innerHTML = '';
+            BODIES.forEach(b => {
+                const card = document.createElement('button');
+                card.className = 'sf-panel sf-btn rounded-2xl p-5 text-left flex items-center gap-4 cursor-pointer hover:border-cyan-400/60';
+                card.onclick = () => {
+                    playBeep(560, 0.07);
+                    selectPlanet(b.id);
+                };
+                card.innerHTML = `
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0">
+                        <svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-lg">${b.miniSvg}</svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h2 class="text-base sm:text-lg font-black text-white truncate">${b.name}</h2>
+                            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${b.diffColor}">${b.diff}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${b.desc}</p>
+                        <div class="mt-2 flex flex-wrap gap-2 text-[10px] text-slate-300 font-orbitron">
+                            <span>대기 ${b.atmo}%</span>
+                            <span>수분 ${b.water}%</span>
+                            <span>식생 ${b.veg}%</span>
+                            <span class="text-amber-300">${b.startTemp}°C</span>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        window.onload = () => {
+            initStars();
+            renderPlanetMenu();
+        };
+    </script>
+</body>
+</html>

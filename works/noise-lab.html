@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대형 아파트 단지 '층간소음 진원지' 탐지 AI 관제실 · EXTREME HARD MODE</title>
+<style>
+:root{
+  --bg:#090e14; --panel:#101720; --panel2:#15202b; --line:#233447;
+  --text:#dbe7f3; --muted:#8aa0b6; --accent:#4fd1c5; --warn:#ffb547; --danger:#ff4d5e; --ok:#6ee7a0;
+  --mono:"D2Coding","Consolas","SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:#0c131c;flex-wrap:wrap}
+.brand{font-weight:900;font-size:15.5px}
+.brand small{display:block;font-weight:600;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.brand .hard{color:var(--danger);font-weight:900;font-size:11px;margin-left:6px;padding:2px 6px;border:1px solid var(--danger);border-radius:6px;background:rgba(255,77,94,.14)}
+.speedbar{display:inline-flex;align-items:center;gap:4px;background:#0a1017;border:1px solid var(--line);border-radius:999px;padding:3px}
+.speedbar button{border:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:11.5px;font-weight:900;padding:3px 8px;border-radius:999px;transition:all .15s}
+.speedbar button.on{background:var(--accent);color:#06231f}
+.live-pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.live-pill b{color:var(--accent)}
+.rec{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--danger)}
+.rec i{width:9px;height:9px;border-radius:50%;background:var(--danger);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.spacer{flex:1}
+.chip{font-family:var(--mono);font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);transition:border-color .2s}
+button.chip:hover{border-color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
+.left{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 14px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 14px;font-weight:800;transition:all .15s}
+.tab.on{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+.tab:disabled{opacity:.4;cursor:not-allowed}
+.replaybtn{margin-left:6px;background:#3b2f5e;color:#efe6ff;border:1px solid #5b4a8f;border-radius:10px;padding:8px 14px;font-weight:900;transition:all .15s}
+.replaybtn:hover:not(:disabled){background:#4c3d78;border-color:#a78bfa}
+.replaybtn:disabled{opacity:.4;cursor:not-allowed}
+.replaybtn.playing{background:#2c1f4a;border-color:#a78bfa;opacity:1}
+.tabhint{align-self:center;font-size:12px;color:var(--muted);margin-left:6px}
+.tab.new{animation:tabglow 1s ease-in-out 3}
+@keyframes tabglow{50%{box-shadow:0 0 0 3px rgba(79,209,197,.5)}}
+.pane{flex:1;min-height:0;overflow:auto}
+.pane[hidden]{display:none}
+.note{font-size:11.5px;color:var(--muted);line-height:1.55}
+
+/* 오른쪽 설계·형성평가 패널 */
+aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 8px;font-size:13.5px;font-weight:900}
+.card h3 small{font-weight:600;color:var(--muted);font-size:11.5px;margin-left:4px}
+.sensor{padding:8px 0;border-top:1px dashed var(--line)}
+.sensor:first-of-type{border-top:0;padding-top:2px}
+.sensor .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sensor label{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;cursor:pointer}
+.sensor .val{font-family:var(--mono);color:var(--accent);font-size:12.5px}
+.sensor .val.off{color:var(--muted)}
+.sensor input[type=range]{width:100%;accent-color:var(--accent);margin:5px 0 2px}
+.sensor .desc{font-size:11px;color:var(--muted);line-height:1.45}
+.sensor.disabled input[type=range]{opacity:.35}
+.logic{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.logic button{background:#0c141c;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 4px;font-weight:800;font-size:12.5px}
+.logic button.on{border-color:var(--warn);background:#2b2210;color:#ffe2b0}
+.nrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.nrow select{background:#0c141c;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font:inherit}
+.summary{margin-top:8px;padding:8px 10px;border-radius:9px;background:#0c141c;font-size:12.5px;line-height:1.6}
+.runbtns{display:grid;grid-template-columns:1fr;gap:6px}
+.runbtns button{border:0;border-radius:10px;padding:10px 12px;font-weight:900;text-align:left;transition:filter .15s}
+.runbtns button:hover:not(:disabled){filter:brightness(1.08)}
+.runbtns button small{display:block;font-weight:600;font-size:11px;opacity:.88;margin-top:2px}
+.b1{background:var(--accent);color:#06231f}
+.b3{background:#3b2f5e;color:#efe6ff;border:1px solid #5b4a8f !important}
+.runbtns button:disabled{opacity:.45;cursor:not-allowed}
+.ptabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:sticky;top:-12px;z-index:2;background:var(--panel);padding:2px 0 6px}
+.ptab{background:#0c141c;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:9px 6px;font-weight:900;font-size:13px}
+.ptab.on{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+.ppane{display:flex;flex-direction:column;gap:10px}
+.ppane[hidden]{display:none}
+.attempts{display:flex;gap:4px;margin:8px 0}
+.attempts i{flex:1;height:8px;border-radius:4px;background:#5b7ea3}
+.attempts i.used{background:#2a3644}
+.cool{font-family:var(--mono);font-size:13px;color:var(--warn);margin-top:6px}
+.hist td,.hist th{font-size:11.5px;padding:5px 4px}
+.res-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.res-grid div{background:#0c141c;border-radius:9px;padding:8px 4px}
+.res-grid b{display:block;font-family:var(--mono);font-size:19px}
+.res-grid span{font-size:11px;color:var(--muted)}
+.grade{display:flex;align-items:center;gap:12px;margin:10px 0 4px}
+.grade .g{font-family:var(--mono);font-weight:900;font-size:34px;min-width:64px;text-align:center}
+.grade .g.LEGEND{font-size:20px;color:#ffd86b;text-shadow:0 0 12px rgba(255,216,107,.6)}
+.grade .g.S{color:#7cf0c4}.grade .g.A{color:#8fd0ff}.grade .g.B{color:#d7c3ff}.grade .g.C{color:#ffcf8f}.grade .g.D{color:#ff9aa6}
+.grade .sc{font-size:13px;line-height:1.55}
+.cause{margin-top:8px;font-size:12.5px;line-height:1.6}
+.cause li{margin-bottom:3px}
+.empty{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:800}
+td.num{font-family:var(--mono);text-align:right}
+
+/* ---------- 데이터뱅크 ---------- */
+.bank-intro h2{margin:2px 0 6px;font-size:17px}
+.bank-intro p{margin:0 0 12px;font-size:13.5px;line-height:1.65;color:#c7d5e3}
+.scoreline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.scoreline div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.scoreline b{font-family:var(--mono);font-size:24px}
+.scoreline span{font-size:11.5px;color:var(--muted);line-height:1.35}
+.sc-tp b{color:#6ee7a0}.sc-fn b{color:#ff8593}.sc-fp b{color:var(--warn)}.sc-tn b{color:#93c5fd}
+h3.sec{margin:10px 2px 8px;font-size:14px}
+h3.sec small{font-weight:600;color:var(--muted);font-size:11.5px;margin-left:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px;margin-bottom:14px}
+.case{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;border-left-width:4px}
+.case.tp{border-left-color:#3fbf8f}.case.fn{border-left-color:#ff4d5e}.case.fp{border-left-color:#ffb547}.case.tn{border-left-color:#60a5fa}
+.case .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.case .ch b{font-size:13px}
+.case .ch small{display:block;color:var(--muted);font-size:11px;font-weight:600}
+.badge{font-size:10.5px;font-weight:900;padding:3px 7px;border-radius:999px;white-space:nowrap}
+.badge.tp{background:#123d2a;color:#9df0c6}.badge.fn{background:#4a1520;color:#ffb3bc}.badge.fp{background:#3a2a10;color:#ffd08a}.badge.tn{background:#172554;color:#bfdbfe}
+.mrow{display:grid;grid-template-columns:82px 1fr 56px;align-items:center;gap:6px;margin:5px 0;font-size:11.5px}
+.mrow .nm{color:#c7d5e3;white-space:nowrap}
+.mrow .val{font-family:var(--mono);text-align:right;color:#cfe0f0}
+.mrow .val.hot{color:#ff8593;font-weight:900}
+.mrow.off{opacity:.35}
+.track{position:relative;height:12px;background:#0c141c;border-radius:6px}
+.track .norm{position:absolute;top:0;bottom:0;background:rgba(160,180,200,.22);border-radius:6px}
+.track .fill{position:absolute;left:0;top:3px;bottom:3px;border-radius:3px;background:#7f93a8}
+.track .fill.hot{background:#ff4d5e}
+.track .th{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffb547;border-radius:1px}
+.bank-empty{margin:60px auto;max-width:520px;text-align:center;font-size:15px;line-height:1.8;color:var(--muted);background:var(--panel2);border:1px dashed var(--line);border-radius:14px;padding:28px}
+.runbar{height:6px;background:#0c141c;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.runbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+#runTitle .live{font-size:12px;color:#ff8593;margin-left:8px;animation:blink 1s steps(2) infinite}
+#runTitle .done{font-size:12px;color:var(--muted);margin-left:8px;font-weight:700}
+.case.pop{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:.3}}
+
+/* ---------- 3D 아파트 단지 스테이지 ---------- */
+.stage3d{position:relative;width:100%;height:100%;min-height:520px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#cfe4f7}
+.stage3d canvas{display:block;width:100%;height:100%}
+.fallback3d{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7;z-index:2;background:#09111c}
+.fallback3d b{color:var(--accent);font-size:16px;margin-bottom:6px}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap}
+.lbl .no{font-family:var(--mono);font-size:10px;color:#e0f2fe;background:rgba(11,17,24,.82);padding:1px 5px;border-radius:4px}
+.lbl .st{display:block;font-size:10.5px;font-weight:900;padding:1px 6px;border-radius:6px;margin-bottom:2px}
+.lbl .st.tp{background:#123d2a;color:#9df0c6;border:1px solid #2f8a5c}
+.lbl .st.fp{background:#3a2a10;color:#ffd08a;border:1px solid #8a6420}
+.lbl .st.fn{background:#4a1520;color:#ff9aa6;border:1px dashed #ff4d5e}
+.mini{display:flex;gap:1.5px;justify-content:center;margin-top:2px}
+.mini i{display:block;width:8px;height:3.5px;background:#0c141c;border-radius:2px;overflow:hidden;position:relative}
+.mini i b{position:absolute;left:0;top:0;bottom:0}
+.viewbar{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:3}
+.viewbar button{background:rgba(17,27,38,.88);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800}
+.viewbar button.on{border-color:var(--accent)}
+.hud{position:absolute;right:12px;top:12px;width:270px;background:rgba(12,20,28,.95);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:12px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.hud[hidden]{display:none}
+.hud h4{margin:0 0 6px;font-size:13px;color:var(--accent)}
+.hud .r{margin:6px 0}
+.hud .r div{display:flex;justify-content:space-between}
+.hud .r .v{font-family:var(--mono)}
+.hud .bar{height:5px;background:#0b1118;border-radius:3px;position:relative;margin-top:3px}
+.hud .bar b{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.hud .bar s{position:absolute;top:-3px;width:2px;height:11px;background:var(--warn)}
+.legend3d{position:absolute;left:12px;bottom:12px;background:rgba(12,20,28,.88);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:11.5px;line-height:1.6;z-index:3;max-width:440px}
+
+/* ---------- 첫 화면 ---------- */
+body.prestart main{grid-template-columns:1fr}
+body.prestart aside, body.prestart .tabs{display:none}
+body.prestart #pane-bank{display:none !important}
+body.prestart #pane-sim{display:block !important}
+body:not(.prestart) .titlecard{display:none}
+.titlecard{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(660px,92%);background:rgba(11,17,24,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:16px;padding:18px 22px;text-align:center;z-index:4;box-shadow:0 12px 32px rgba(0,0,0,.6)}
+.titlecard h1{margin:4px 0 8px;font-size:22px;letter-spacing:.02em}
+.titlecard p{margin:0 0 14px;font-size:14px;line-height:1.7;color:#c7d5e3}
+.tc-kicker{font-size:12px;color:var(--danger);font-weight:800;letter-spacing:.04em}
+.titlecard .primary{font-size:16px;padding:12px 26px}
+.overlay{position:fixed;inset:0;background:rgba(5,9,14,.84);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.overlay[hidden]{display:none}
+.modal{width:min(780px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.modal h1{margin:0 0 8px;font-size:21px}
+.modal h2{margin:16px 0 8px;font-size:15px;color:var(--accent)}
+.modal p{line-height:1.7;margin:6px 0;color:#c7d5e3;font-size:14px}
+.clue{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.clue div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.55}
+.clue b{font-size:13.5px}
+.primary{background:var(--accent);color:#06231f;border:0;border-radius:10px;padding:10px 18px;font-weight:900}
+.ghost{background:#0c141c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:800}
+
+/* LEGEND 축하 효과 */
+.legend-fx{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(255,215,106,.28),rgba(6,10,16,.92) 62%);cursor:pointer;animation:lgIn .35s ease-out}
+.legend-fx[hidden]{display:none}
+.legend-fx canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.legend-fx .lg-word{position:relative;font-size:clamp(64px,15vw,200px);font-weight:900;letter-spacing:.06em;background:linear-gradient(180deg,#fff6cf 0%,#ffd76a 45%,#e0a21c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 28px rgba(255,205,90,.75));animation:lgPop 1s cubic-bezier(.2,1.6,.4,1) both, lgGlow 1.6s ease-in-out .9s infinite alternate}
+.legend-fx .lg-sub{position:relative;margin-top:6px;font-size:clamp(17px,2.5vw,28px);font-weight:900;color:#fff2c4;animation:lgUp .6s .5s both;text-align:center;padding:0 16px}
+.legend-fx .lg-hint{position:relative;margin-top:22px;font-size:14px;color:#c9b98a;animation:lgUp .6s 1.2s both}
+@keyframes lgIn{from{opacity:0}to{opacity:1}}
+@keyframes lgPop{0%{transform:scale(.2) rotate(-8deg);opacity:0}60%{transform:scale(1.15) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes lgGlow{to{filter:drop-shadow(0 0 48px rgba(255,215,106,1))}}
+@keyframes lgUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:9px 16px;border-radius:10px;font-weight:800;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s;background:#123d2a;color:#b7f7d2;border:1px solid #2f8a5c;z-index:20}
+.toast.show{opacity:1}
+@media (max-width:1050px){main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--line)}.clue{grid-template-columns:1fr}.scoreline{grid-template-columns:1fr 1fr}}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="prestart">
+<div class="app">
+  <header>
+    <div class="brand">대형 아파트 단지 '층간소음 진원지' 탐지 AI 관제실<span class="hard">EXTREME HARD</span><small>NOISE SOURCE DETECTION LAB · 6-SENSOR EDITION · 23:00 PM</small></div>
+    <span class="rec"><i></i>REC</span>
+    <div class="speedbar" title="시뮬레이션 및 리플레이 배속 조절">
+      <span style="font-size:11px;color:var(--muted);padding:0 5px">배속</span>
+      <button type="button" data-spd="1" class="on">1x</button>
+      <button type="button" data-spd="2">2x</button>
+      <button type="button" data-spd="4">4x</button>
+      <button type="button" data-spd="8">8x</button>
+    </div>
+    <span class="live-pill" id="liveCounter">정확 포착 <b id="lcCaught">0</b> · 정상 통과 <b id="lcPass">0</b> · 오경보 <b id="lcFalse" style="color:var(--warn)">0</b></span>
+    <div class="spacer"></div>
+    <button type="button" class="chip" id="researcherChip" title="클릭하여 이름 변경">🧑‍💻 소음 관제관</button>
+    <span class="chip" id="clock">야간 23:00 · 관제 대기</span>
+    <button type="button" class="chip" id="helpBtn">❓ 설명 다시 보기</button>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="tabs">
+        <button type="button" class="tab on" data-tab="sim" id="simTabBtn">🏢 3D 라이브 관제 / 리플레이</button>
+        <button type="button" class="tab" data-tab="bank" id="bankTabBtn" disabled title="시뮬레이션을 실행하면 기록이 쌓입니다">📊 데이터뱅크</button>
+        <button type="button" class="replaybtn" id="replayTabBtn" disabled>⟲ 리플레이</button>
+        <span class="tabhint" id="tabHint">🔒 데이터뱅크는 「▶ 시뮬레이션 시작」을 누르면 열립니다</span>
+      </div>
+
+      <!-- 데이터뱅크 -->
+      <div class="pane" id="pane-bank" hidden>
+        <div id="bankEmpty" class="bank-empty">아직 기록이 없습니다.<br>오른쪽에서 기준을 정하고 <b>「▶ 시뮬레이션 시작」</b>을 누르면 24세대의 센서 막대그래프가 여기에 쌓입니다.</div>
+        <div id="bankBody" hidden>
+          <div class="bank-intro">
+            <h2 id="runTitle"></h2>
+            <div class="runbar"><i id="runBar"></i></div>
+            <p>각 세대의 6가지 센서 측정값과 내가 설정한 기준선(노란 세로선)을 비교해 보세요. 막대가 <b style="color:var(--danger)">빨간색</b>이면 기준을 초과한 센서입니다. <b>TP / FN / FP / TN</b> 결과를 분석해 <b>EXTREME HARD</b> 함정을 피해가세요!</p>
+          </div>
+          <div class="scoreline">
+            <div class="sc-tp"><b id="bkTP">0</b><span>✅ 정확 포착 (TP)<br>진원지 탐지 성공</span></div>
+            <div class="sc-fn"><b id="bkFN">?</b><span>❌ 놓친 진원지 (FN)<br>숙면 방해 방치</span></div>
+            <div class="sc-fp"><b id="bkFP">0</b><span>😥 억울한 오경보 (FP)<br>정상 세대 오해</span></div>
+            <div class="sc-tn"><b id="bkTN">?</b><span>🛡️ 정상 통과 (TN)<br>정확한 함정 회피</span></div>
+          </div>
+          <h3 class="sec">🚨 실제 층간소음 진원지 <small>TP(정확 포착) &amp; FN(놓친 진원지)</small></h3>
+          <div class="cards" id="cardsReal"></div>
+          <h3 class="sec">😥 억울한 오경보 세대 <small>FP(정상/함정 유형인데 경보가 울린 세대)</small></h3>
+          <div class="cards" id="cardsFP"></div>
+          <h3 class="sec">🛡️ 정상 통과 세대 <small>TN(함정을 성공적으로 걸러낸 세대)</small></h3>
+          <div class="cards" id="cardsTN"></div>
+          <p class="note" id="runRule" style="margin:10px 2px 0"></p>
+        </div>
+      </div>
+
+      <!-- 3D 아파트 단지 스테이지 -->
+      <div class="pane" id="pane-sim">
+        <div class="stage3d" id="stage">
+          <div class="labels" id="labels"></div>
+          <div class="viewbar">
+            <button type="button" data-view="cam">📷 단지 정면</button>
+            <button type="button" data-view="top">⬆ 위에서</button>
+            <button type="button" data-view="left">⬅ 좌측면</button>
+            <button type="button" data-view="right">➡ 우측면</button>
+            <button type="button" id="barsBtn" class="on">분석값 막대</button>
+            <button type="button" id="waveBtn" class="on">음파 링</button>
+          </div>
+          <div class="hud" id="hud" hidden></div>
+          <div class="titlecard" id="titleCard">
+            <div class="tc-kicker">EXTREME HARD MODE · 6센서 AI 층간소음 관제 시스템</div>
+            <h1>대형 아파트 단지 '층간소음 진원지' 탐지 AI 관제실</h1>
+            <p>밤 11시, 6층×4세대(총 24세대)가 모인 아파트 단지입니다.<br>세탁기 탈수·화장실 물내림·반려견·바람 문닫힘 등 <b>교묘한 6가지 함정</b> 사이에서<br><b>심야 고의 발망치·가구 끌기·은밀한 저주파 타격</b> 세대만 정확히 포착하세요!</p>
+            <button type="button" class="primary" id="beginBtn">▶ 관제실 입장하기</button>
+            <div class="note" style="margin-top:8px">마우스로 아파트 단지를 돌려 볼 수 있어요 · 드래그: 회전 · 휠: 확대/축소</div>
+          </div>
+          <div class="legend3d" id="legend3d" style="display:none">
+            🎬 실시간 관제 / 리플레이 중 · 상단 <b>1x~8x 배속</b> 조절 가능<br>
+            🟥 붉은 강조 테두리/스포트라이트 = 정확 포착(TP) &nbsp; 🟨 노란 테두리 = 억울한 오경보(FP)<br>
+            원하는 <b>세대(창문)</b>를 클릭하면 6가지 센서 측정값과 실제 원인을 볼 수 있습니다!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="ptabs">
+        <button type="button" class="ptab on" data-ptab="design">🛠 시스템 설계·연습</button>
+        <button type="button" class="ptab" data-ptab="eval">🏆 형성평가 (100개 단지)</button>
+      </div>
+
+      <!-- 탭 1: 시스템 설계·연습 -->
+      <div class="ppane" id="ppane-design">
+        <div class="card">
+          <h3>① 6가지 센서 기준 설정<small>이 값 이상이면 '위험'</small></h3>
+          <div id="sensors"></div>
+        </div>
+        <div class="card">
+          <h3>② 논리 게이트 판단 조건<small>몇 개 이상 위험하면 경보?</small></h3>
+          <div class="logic">
+            <button type="button" data-logic="AND">모두 (AND)</button>
+            <button type="button" data-logic="OR" class="on">하나라도 (OR)</button>
+            <button type="button" data-logic="N">N개 이상</button>
+          </div>
+          <div class="nrow" id="nrow" hidden>위험 센서가 <select id="nSel"></select> 개 이상이면 진원지 경보</div>
+          <div class="summary" id="ruleSummary"></div>
+        </div>
+        <div class="card">
+          <h3>③ 연습 시뮬레이션</h3>
+          <div class="runbtns">
+            <button type="button" class="b1" id="runPractice">▶ 시뮬레이션 시작<small>1개 단지(24세대) · 15초 라이브 관제 · 데이터뱅크 기록</small></button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>④ 연습 결과</h3>
+          <div id="result"><div class="empty">아직 실행 결과가 없습니다.</div></div>
+        </div>
+      </div>
+
+      <!-- 탭 2: 100개 단지 형성평가 -->
+      <div class="ppane" id="ppane-eval" hidden>
+        <div class="card">
+          <h3>🏆 형성평가 · 아파트 100개 단지<small>총 2,400세대 일괄 검증</small></h3>
+          <div class="note" style="font-size:12.5px">설계한 AI 시스템을 <b>100개 고정 아파트 단지</b>에 일괄 적용합니다.<br>
+            · 점수 = 입주민 숙면 보호(50점, 놓침 감점) + 억울한 오경보 방지(50점, 오경보 감점)<br>
+            · <b>LEGEND(98↑) / S(90↑) / A(80↑) / B(70↑) / C(60↑) / D</b></div>
+          <div class="summary" id="evalRule"></div>
+          <div class="attempts" id="attempts"></div>
+          <div class="runbtns"><button type="button" class="b3" id="runEval">🏆 형성평가 도전</button></div>
+          <div class="cool" id="cool"></div>
+        </div>
+        <div class="card">
+          <h3>최근 형성평가 결과</h3>
+          <div id="evalResult"><div class="empty">아직 도전 기록이 없습니다. 연습으로 기준을 다듬은 뒤 도전하세요.</div></div>
+        </div>
+        <div class="card">
+          <h3>도전 기록<small id="bestScore"></small></h3>
+          <div id="evalHist"><div class="empty">-</div></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- LEGEND 축하 효과 -->
+<div class="legend-fx" id="legendFx" hidden>
+  <canvas id="legendCv"></canvas>
+  <div class="lg-word">LEGEND</div>
+  <div class="lg-sub" id="legendSub"></div>
+  <div class="lg-hint">화면을 누르면 닫힙니다</div>
+</div>
+
+<!-- 브리핑 모달 -->
+<div class="overlay" id="intro" hidden>
+  <div class="modal">
+    <h1>대형 아파트 단지 '층간소음 진원지' 탐지 AI 관제실</h1>
+    <p>밤 11시, 6층×4세대(24세대)가 있는 아파트에서 <b>진짜 피해를 주는 층간소음 진원지</b>만 골라 조용한 안내 알림을 보내야 합니다. 하지만 <b>6가지 생활 함정</b>에 잘못 경보를 울리면 억울한 이웃의 항의가 빗발칩니다!</p>
+    <h2>6가지 센서와 헷갈리는 함정(오경보)</h2>
+    <div class="clue">
+      <div><b>📳 바닥 진동 (0~100 Hz)</b><br><span style="color:var(--warn)">함정: 세탁기 탈수 진동 · 반려견 잠시 뜀</span></div>
+      <div><b>🔊 저주파 소음 (20~90 dB)</b><br><span style="color:var(--warn)">함정: 화장실 물 내림 · 외부/옆집 소음</span></div>
+      <div><b>⏱ 발생 지속 시간 (0~120초)</b><br><span style="color:var(--warn)">함정: 세탁기 탈수 진동 · 외부/옆집 소음</span></div>
+      <div><b>🔔 천장 울림 횟수 (0~40회/분)</b><br><span style="color:var(--warn)">함정: 반려견 잠시 뜀 · 바람에 문 쾅 닫힘</span></div>
+      <div><b>🌙 시간대 가중치 (0~100 지수)</b><br><span style="color:var(--warn)">함정: 늦은 귀가 짐 내려놓음 · 바람 문 닫힘</span></div>
+      <div><b>🏢 주변 세대 동시 감지 (0~6세대)</b><br><span style="color:var(--warn)">함정: 외부/옆집 소음 · 화장실 물 내림</span></div>
+    </div>
+    <p style="margin-top:10px;color:#ff9aa6"><b>EXTREME HARD 경고:</b> <b>은밀한 저주파 반복 타격</b>과 <b>지속적 가구/의자 끌기</b>는 6가지 함정과 센서 수치가 촘촘하게 겹칩니다. <b>데이터뱅크</b>를 보고 <b>N개 이상</b> 논리와 임계값을 정교하게 튜닝해 98점(LEGEND)에 도전하세요!</p>
+    <div style="text-align:right;margin-top:14px"><button type="button" class="primary" id="startBtn">관제 시작하기</button></div>
+  </div>
+</div>
+
+<!-- 이름 변경 모달 -->
+<div class="overlay" id="nameModal" hidden>
+  <div class="modal" style="width:min(400px,100%)">
+    <h1>🧑‍💻 관제관 이름 설정</h1>
+    <p>관제 기록에 표시할 이름 또는 팀명을 입력하세요.</p>
+    <input id="nameInput" maxlength="20" placeholder="예: 1학년 3반 소음관제팀" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0c141c;color:var(--text);font:inherit;margin:8px 0 14px">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="ghost" id="nameCancel">취소</button>
+      <button type="button" class="primary" id="nameSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+ * 1. EXTREME HARD MODE 6-센서 시뮬레이션 데이터 & 수학 모델 (AIG_DATA)
+ * ========================================================================= */
+const AIG_DATA = (() => {
+  const SENSORS = [
+    {key:'vib',      short:'진', name:'바닥 진동',       unit:'Hz',    min:0,  max:100, step:1, th:48, digits:0, cam:'슬래브 가속도 진동 센서',   sigma:4.8, color:'#7dd3fc'},
+    {key:'db',       short:'소', name:'저주파 소음',     unit:'dB',    min:20, max:90,  step:1, th:54, digits:0, cam:'저주파 지향성 마이크',     sigma:3.4, color:'#fca5a5'},
+    {key:'dur',      short:'지', name:'발생 지속 시간',  unit:'초',    min:0,  max:120, step:2, th:48, digits:0, cam:'연속 파형 타이머 AI',      sigma:5.5, color:'#fcd34d'},
+    {key:'echo',     short:'울', name:'천장 울림 횟수',  unit:'회/분', min:0,  max:40,  step:1, th:18, digits:0, cam:'공명 충격 카운터',         sigma:2.2, color:'#6ee7b7'},
+    {key:'timeW',    short:'시', name:'시간대 가중치',   unit:'지수',  min:0,  max:100, step:1, th:55, digits:0, cam:'심야 정숙도 가중 모델',    sigma:4.6, color:'#c4b5fd'},
+    {key:'neighbor', short:'주', name:'주변 세대 동시 감지',unit:'세대',min:0, max:6,   step:1, th:3,  digits:0, cam:'인접 세대 교차 상관 AI',   sigma:0.45,color:'#f9a8d4'},
+  ];
+
+  // 6개 함정(Decoy) 유형 + 3개 진짜 층간소음 진원지 유형 (EXTREME HARD 수치 중첩)
+  const TYPES = {
+    toilet:      {label:'함정: 화장실 물 내림',        ai:false, vib:[12,32], db:[58,76], dur:[14,34], echo:[4,12],  timeW:[35,58], neighbor:[2,4], counter:'db'},
+    washer:      {label:'함정: 세탁기 탈수 진동',      ai:false, vib:[56,82], db:[48,64], dur:[62,98], echo:[8,17],  timeW:[30,52], neighbor:[1,3], counter:'vib'},
+    dog:         {label:'함정: 반려견 잠시 뜀',        ai:false, vib:[42,64], db:[42,58], dur:[8,24],  echo:[19,32], timeW:[42,66], neighbor:[1,2], counter:'echo'},
+    door_slam:   {label:'함정: 바람에 문 쾅 닫힘',     ai:false, vib:[50,74], db:[62,82], dur:[4,14],  echo:[16,28], timeW:[55,80], neighbor:[2,3], counter:'timeW'},
+    late_luggage:{label:'함정: 늦은 귀가 짐 내려놓음', ai:false, vib:[44,66], db:[46,62], dur:[10,26], echo:[8,16],  timeW:[66,90], neighbor:[1,2], counter:'timeW'},
+    outside:     {label:'함정: 외부/옆집 소음',        ai:false, vib:[16,36], db:[56,74], dur:[52,86], echo:[6,14],  timeW:[40,62], neighbor:[4,6], counter:'neighbor'},
+    heel_strike: {label:'진원지: 심야 고의 발망치',    ai:true,  vib:[62,92], db:[58,82], dur:[46,84], echo:[22,38], timeW:[70,96], neighbor:[3,5]},
+    drag_furn:   {label:'진원지: 지속적 가구/의자 끌기',ai:true, vib:[52,78], db:[56,76], dur:[68,112],echo:[18,30], timeW:[62,88], neighbor:[2,4]},
+    stealth_low: {label:'진원지: 은밀한 저주파 반복 타격',ai:true,vib:[54,76],db:[50,68], dur:[54,90], echo:[20,34], timeW:[64,86], neighbor:[2,4]},
+  };
+
+  const WINDOW = 6;
+  const DURATION = 60;
+
+  function rng(seed){ let a=seed>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+  function gauss(r){ let u=0,v=0; while(!u)u=r(); while(!v)v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  const uni=(r,[a,b])=>a+(b-a)*r();
+
+  function mixFor(seed){
+    const r=rng(seed*7919+131), pick=(a,b)=>a+Math.floor(r()*(b-a+1));
+    const ai=pick(5,7);
+    const m={
+      heel_strike:0, drag_furn:0, stealth_low:0,
+      toilet:pick(2,3), washer:pick(2,3), dog:pick(2,3),
+      door_slam:pick(2,3), late_luggage:pick(2,3), outside:pick(2,3)
+    };
+    const aiKeys=['heel_strike','drag_furn','stealth_low'];
+    for(let k=0;k<ai;k++) m[aiKeys[Math.floor(r()*3)]]++;
+    const decoyKeys=['toilet','washer','dog','door_slam','late_luggage','outside'];
+    while(Object.values(m).reduce((a,b)=>a+b,0)<24) m[decoyKeys[Math.floor(r()*decoyKeys.length)]]++;
+    return m;
+  }
+
+  function createComplex(seed){
+    const mix=mixFor(seed);
+    const r=rng(seed), types=[];
+    for(const [k,n] of Object.entries(mix)) for(let i=0;i<n;i++) types.push(k);
+    while(types.length<24) types.push('toilet');
+    types.length=24;
+    for(let i=types.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [types[i],types[j]]=[types[j],types[i]]; }
+    return types.map((type,i)=>{
+      const T=TYPES[type], base={};
+      SENSORS.forEach(s=>base[s.key]=uni(r,T[s.key]));
+      const floor=Math.floor(i/4)+1;
+      const unitNum=(i%4)+1;
+      return {seat:i+1, label:`${floor}0${unitNum}호`, type, ai:T.ai, base, floor, unitNum};
+    });
+  }
+
+  function measure(unit, r){
+    const out={};
+    SENSORS.forEach(s=>{
+      let v=unit.base[s.key]+gauss(r)*s.sigma;
+      v=Math.max(s.min,Math.min(s.max,v));
+      out[s.key]=s.digits?Math.round(v*10)/10:Math.round(v);
+    });
+    return out;
+  }
+
+  function average(list){
+    const o={};
+    SENSORS.forEach(s=>o[s.key]=list.reduce((a,v)=>a+v[s.key],0)/list.length);
+    return o;
+  }
+
+  function dangerFlags(values, rule){
+    return SENSORS.map(s=> rule.enabled[s.key] && values[s.key]>=rule.th[s.key] ? 1 : 0);
+  }
+  function requiredCount(rule){
+    const on=SENSORS.filter(s=>rule.enabled[s.key]).length;
+    if(on===0) return Infinity;
+    return rule.logic==='AND'?on : rule.logic==='OR'?1 : Math.min(rule.n,on);
+  }
+  function shouldFlag(values, rule){
+    return dangerFlags(values,rule).reduce((a,b)=>a+b,0) >= requiredCount(rule);
+  }
+
+  function runComplex(seed, rule){
+    const units=createComplex(seed), r=rng(seed*17+11);
+    const hist=units.map(()=>[]), firstHit=units.map(()=>null);
+    const timeline=[];
+    for(let t=0;t<DURATION;t++){
+      const frame=units.map((u,i)=>{
+        hist[i].push(measure(u,r));
+        if(hist[i].length>WINDOW) hist[i].shift();
+        const avg=average(hist[i]);
+        if(firstHit[i]===null && hist[i].length>=Math.min(WINDOW,3) && shouldFlag(avg,rule)) firstHit[i]=t;
+        return avg;
+      });
+      timeline.push(frame);
+    }
+    return {room:units, firstHit, timeline};
+  }
+
+  function scoreOf(stats){
+    const missRate=stats.ai?stats.missed/stats.ai:0;
+    const falseRate=stats.honest?stats.falseFlag/stats.honest:0;
+    const sleepScore=50*Math.max(0,1-missRate/0.30);
+    const fairScore=50*Math.max(0,1-falseRate/0.30);
+    const score=Math.round((sleepScore+fairScore)*10)/10;
+    const rank=score>=98?'LEGEND':score>=90?'S':score>=80?'A':score>=70?'B':score>=60?'C':'D';
+    return {missRate,falseRate,sleepScore,fairScore,score,rank};
+  }
+
+  function evaluate(rule, seeds){
+    const byType={};
+    const stats={ai:0,missed:0,caught:0,honest:0,falseFlag:0,tn:0};
+    seeds.forEach(seed=>{
+      const {room,firstHit}=runComplex(seed,rule);
+      room.forEach((u,i)=>{
+        const hit=firstHit[i]!==null;
+        byType[u.type]=byType[u.type]||{n:0,hit:0};
+        byType[u.type].n++;
+        if(hit) byType[u.type].hit++;
+        if(u.ai){ stats.ai++; hit?stats.caught++:stats.missed++; }
+        else { stats.honest++; hit?stats.falseFlag++:stats.tn++; }
+      });
+    });
+    return {stats, byType, ...scoreOf(stats)};
+  }
+
+  const defaultRule=()=>({
+    enabled:Object.fromEntries(SENSORS.map(s=>[s.key,true])),
+    th:Object.fromEntries(SENSORS.map(s=>[s.key,s.th])),
+    logic:'OR',
+    n:3
+  });
+
+  return {SENSORS,TYPES,WINDOW,DURATION,rng,createComplex,measure,average,dangerFlags,requiredCount,shouldFlag,runComplex,evaluate,scoreOf,defaultRule};
+})();
+window.AIG_DATA = AIG_DATA;
+</script>
+
+<script>
+/* =========================================================================
+ * 2. UI 컨트롤러: 센서 설계 · 배속(1x~8x) · 데이터뱅크 · 100개 단지 형성평가
+ * ========================================================================= */
+const S=AIG_DATA.SENSORS, $=id=>document.getElementById(id);
+const rule=AIG_DATA.defaultRule();
+window.rule=rule;
+const SEEDS100=Array.from({length:100},(_,i)=>9101+i);
+const fmt=(s,v)=>(s.digits?(+v).toFixed(s.digits):Math.round(v))+s.unit;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),2000); }
+const ICON={vib:'📳',db:'🔊',dur:'⏱',echo:'🔔',timeW:'🌙',neighbor:'🏢'};
+const SHORT={vib:'📳 바닥진동',db:'🔊 저주파소음',dur:'⏱ 지속시간',echo:'🔔 천장울림',timeW:'🌙 시간가중',neighbor:'🏢 주변감지'};
+
+const NAME_KEY='aptnoise.researcher.v1';
+let researcherName=localStorage.getItem(NAME_KEY)||'소음 관제관';
+$('researcherChip').textContent='🧑‍💻 '+researcherName;
+$('researcherChip').addEventListener('click',()=>{ $('nameInput').value=researcherName; $('nameModal').hidden=false; $('nameInput').focus(); });
+$('nameCancel').addEventListener('click',()=>$('nameModal').hidden=true);
+$('nameSave').addEventListener('click',()=>{
+  const v=$('nameInput').value.trim();
+  if(v){ researcherName=v; localStorage.setItem(NAME_KEY,v); $('researcherChip').textContent='🧑‍💻 '+v; }
+  $('nameModal').hidden=true;
+});
+
+$('sensors').innerHTML=S.map(s=>`
+  <div class="sensor" id="sen-${s.key}">
+    <div class="row"><label><input type="checkbox" data-en="${s.key}" checked> ${ICON[s.key]} ${s.name}</label><span class="val" id="v-${s.key}"></span></div>
+    <input type="range" id="rg-${s.key}" data-th="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.th}">
+    <div class="desc">${s.cam}</div>
+  </div>`).join('');
+
+$('sensors').addEventListener('input',e=>{
+  const k=e.target.dataset.th, en=e.target.dataset.en;
+  if(k) rule.th[k]=+e.target.value;
+  if(en) rule.enabled[en]=e.target.checked;
+  syncRule();
+});
+document.querySelectorAll('[data-logic]').forEach(b=>b.addEventListener('click',()=>{ rule.logic=b.dataset.logic; syncRule(); }));
+$('nSel').addEventListener('change',e=>{ rule.n=+e.target.value; syncRule(); });
+
+let SIM_SPEED=1;
+window.getSimSpeed=()=>SIM_SPEED;
+document.querySelectorAll('[data-spd]').forEach(b=>b.addEventListener('click',()=>{
+  SIM_SPEED=+b.dataset.spd;
+  document.querySelectorAll('[data-spd]').forEach(x=>x.classList.toggle('on',+x.dataset.spd===SIM_SPEED));
+  toast(`⏩ 관제 배속: ${SIM_SPEED}x`);
+}));
+
+function ruleText(r){
+  const on=S.filter(s=>r.enabled[s.key]);
+  const need=r.logic==='AND'?'모두':r.logic==='OR'?'하나라도':`${Math.min(r.n,on.length)}개 이상`;
+  return on.map(s=>`${s.name} ≥ ${fmt(s,r.th[s.key])}`).join(', ')+` → <b>${need}</b>`;
+}
+
+function syncRule(){
+  const on=S.filter(s=>rule.enabled[s.key]);
+  S.forEach(s=>{
+    const v=$('v-'+s.key);
+    v.textContent=rule.enabled[s.key]?`${fmt(s,rule.th[s.key])} 이상`:'사용 안 함';
+    v.classList.toggle('off',!rule.enabled[s.key]);
+    $('sen-'+s.key).classList.toggle('disabled',!rule.enabled[s.key]);
+  });
+  document.querySelectorAll('[data-logic]').forEach(b=>b.classList.toggle('on',b.dataset.logic===rule.logic));
+  $('nrow').hidden=rule.logic!=='N';
+  const maxN=Math.max(1,on.length);
+  if(rule.n>maxN) rule.n=maxN;
+  $('nSel').innerHTML=Array.from({length:maxN},(_,i)=>`<option ${i+1===rule.n?'selected':''}>${i+1}</option>`).join('');
+  const need=AIG_DATA.requiredCount(rule);
+  $('ruleSummary').innerHTML = on.length===0
+    ? '<span style="color:var(--danger)">센서를 하나 이상 사용해야 합니다.</span>'
+    : `사용 센서 <b>${on.length}개</b> 중 <b style="color:var(--warn)">${need}개 이상</b> 위험하면 진원지 경보`;
+  $('runPractice').disabled=on.length===0||PHASE==='running';
+  renderBank();
+  renderEval();
+}
+
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));
+  $('pane-sim').hidden=name!=='sim';
+  $('pane-bank').hidden=name!=='bank';
+  window.dispatchEvent(new Event('resize'));
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
+
+const SIM_SEC=15;
+let RUN=null, runNo=0, PHASE='break';
+window.getRun=()=>RUN;
+const secOf=step=>Math.round((step+1)/AIG_DATA.DURATION*60);
+
+function setTabs(){
+  const bank=$('bankTabBtn'), rp=$('replayTabBtn');
+  bank.disabled = !RUN;
+  rp.disabled = !(RUN && RUN.done) || PHASE==='running' || PHASE==='replay';
+  rp.classList.toggle('playing',PHASE==='replay');
+  if(PHASE!=='replay') rp.textContent='⟲ 리플레이';
+  $('tabHint').textContent = !RUN ? '🔒 데이터뱅크는 「▶ 시뮬레이션 시작」을 누르면 열립니다'
+    : PHASE==='running' ? `⚡ 실시간 ${SIM_SPEED}x 소음 관제 중 · 3D 화면과 데이터뱅크를 오가며 확인하세요`
+    : PHASE==='replay' ? `🎬 리플레이(${SIM_SPEED}x) 중 · 스포트라이트 강조 세대를 확인하세요` : '';
+}
+
+function updateLiveCounter(){
+  if(!RUN){ $('lcCaught').textContent='0'; $('lcPass').textContent='0'; $('lcFalse').textContent='0'; return; }
+  let c=0, f=0;
+  RUN.room.forEach((u,i)=>{
+    const h=RUN.firstHit[i];
+    if(h!==null && h<=RUN.vStep){ u.ai?c++:f++; }
+  });
+  $('lcCaught').textContent=c;
+  $('lcFalse').textContent=f;
+  $('lcPass').textContent=Math.max(0,24-c-f);
+}
+
+function startRun(){
+  if(PHASE==='running') return;
+  REPLAY=null;
+  const seed=Math.floor(Math.random()*1e9), snap=JSON.parse(JSON.stringify(rule));
+  RUN={no:++runNo, seed, rule:snap, ...AIG_DATA.runComplex(seed,snap), simElapsed:0, lastTs:performance.now(), step:-1, done:false, vStep:-1, vDone:false};
+  PHASE='running';
+  setTabs();
+  showTab('sim');
+  $('runPractice').disabled=true;
+  $('result').innerHTML='<div class="empty">실시간 3D 소음 관제 중… 배속(1x~8x)을 조절해 보세요.</div>';
+  window.dispatchEvent(new CustomEvent('aig-run-start'));
+  renderBank();
+  updateLiveCounter();
+  requestAnimationFrame(runLoop);
+}
+
+function runLoop(now){
+  if(!RUN||RUN.done) return;
+  const dt=Math.min(0.1,(now-RUN.lastTs)/1000);
+  RUN.lastTs=now;
+  RUN.simElapsed+=dt*SIM_SPEED;
+  const el=RUN.simElapsed;
+  const step=Math.min(AIG_DATA.DURATION-1,Math.floor(el/SIM_SEC*AIG_DATA.DURATION));
+  $('clock').textContent=`23:00 관제(${SIM_SPEED}x) ${String(Math.floor(Math.min(el,SIM_SEC)/SIM_SEC*60)).padStart(2,'0')}초 / 60초`;
+  $('runBar').style.width=Math.min(100,el/SIM_SEC*100)+'%';
+  if(step!==RUN.step){ RUN.step=RUN.vStep=step; renderBank(); updateLiveCounter(); }
+  if(el>=SIM_SEC) finishRun();
+  else requestAnimationFrame(runLoop);
+}
+
+function finishRun(){
+  RUN.done=RUN.vDone=true;
+  RUN.step=RUN.vStep=AIG_DATA.DURATION-1;
+  PHASE='ready';
+  setTabs();
+  $('clock').textContent='관제 종료 · 리플레이 가능';
+  const stats={ai:0,missed:0,caught:0,honest:0,falseFlag:0,tn:0}, byType={};
+  RUN.room.forEach((u,i)=>{
+    const hit=RUN.firstHit[i]!==null;
+    byType[u.type]=byType[u.type]||{n:0,hit:0};
+    byType[u.type].n++;
+    if(hit) byType[u.type].hit++;
+    if(u.ai){ stats.ai++; hit?stats.caught++:stats.missed++; }
+    else { stats.honest++; hit?stats.falseFlag++:stats.tn++; }
+  });
+  RUN.stats=stats;
+  window.showPractice(stats,byType);
+  syncRule();
+  updateLiveCounter();
+  $('bankTabBtn').classList.add('new');
+  setTimeout(()=>$('bankTabBtn').classList.remove('new'),3200);
+  window.dispatchEvent(new CustomEvent('aig-run-done'));
+  toast('✅ 관제 완료! 「📊 데이터뱅크」 또는 「⟲ 리플레이」로 확인하세요');
+}
+
+let REPLAY=null;
+window.getReplay=()=>REPLAY&&PHASE==='replay'?{t:Math.min(SIM_SEC,REPLAY.elapsed), run:RUN}
+  : (RUN&&PHASE==='running'?{t:Math.min(SIM_SEC,RUN.simElapsed), run:RUN}:null);
+
+function startReplay(){
+  if(!RUN||!RUN.done||PHASE==='running') return;
+  REPLAY={elapsed:0, lastTs:performance.now()};
+  PHASE='replay';
+  RUN.vStep=-1;
+  RUN.vDone=false;
+  setTabs();
+  $('bankBody').dataset.key='';
+  renderBank();
+  updateLiveCounter();
+  window.dispatchEvent(new CustomEvent('aig-replay-start'));
+  showTab('sim');
+  requestAnimationFrame(replayLoop);
+}
+
+function replayLoop(now){
+  if(PHASE!=='replay'||!REPLAY) return;
+  const dt=Math.min(0.1,(now-REPLAY.lastTs)/1000);
+  REPLAY.lastTs=now;
+  REPLAY.elapsed+=dt*SIM_SPEED;
+  const el=REPLAY.elapsed;
+  const step=Math.min(AIG_DATA.DURATION-1,Math.floor(el/SIM_SEC*AIG_DATA.DURATION));
+  $('clock').textContent=`리플레이(${SIM_SPEED}x) · ${String(Math.floor(Math.min(el,SIM_SEC)/SIM_SEC*60)).padStart(2,'0')}초 / 60초`;
+  $('runBar').style.width=Math.min(100,el/SIM_SEC*100)+'%';
+  $('replayTabBtn').textContent=`🎬 재생 중 ${Math.max(0,Math.ceil((SIM_SEC-el)/SIM_SPEED))}초`;
+  if(step!==RUN.vStep){ RUN.vStep=step; renderBank(); updateLiveCounter(); }
+  if(el>=SIM_SEC){
+    RUN.vStep=AIG_DATA.DURATION-1;
+    RUN.vDone=true;
+    PHASE='ready';
+    REPLAY=null;
+    setTabs();
+    renderBank();
+    updateLiveCounter();
+    window.dispatchEvent(new CustomEvent('aig-replay-end'));
+    $('clock').textContent='야간 23:00 · 관제 대기';
+    $('runBar').style.width='0%';
+    showTab('sim');
+    toast('🎬 리플레이 종료 · 기준을 다듬어 100개 단지 형성평가에 도전하세요!');
+    return;
+  }
+  requestAnimationFrame(replayLoop);
+}
+$('replayTabBtn').addEventListener('click',startReplay);
+
+function peakFrame(i){
+  const warm=Math.min(AIG_DATA.WINDOW,3)-1;
+  let best=warm, bs=-1;
+  RUN.timeline.forEach((fr,t)=>{
+    if(t<warm) return;
+    const v=fr[i], f=AIG_DATA.dangerFlags(v,RUN.rule);
+    const sc=f.reduce((a,c)=>a+c,0)*10+S.reduce((a,s)=>a+(v[s.key]-s.min)/(s.max-s.min),0);
+    if(sc>bs){ bs=sc; best=t; }
+  });
+  return best;
+}
+
+function caseCard(c){
+  const r=RUN.rule, pct=(s,v)=>Math.max(0,Math.min(100,(v-s.min)/(s.max-s.min)*100));
+  const f=AIG_DATA.dangerFlags(c.v,r), n=f.reduce((a,b)=>a+b,0);
+  const map={
+    tp:['tp','정확 포착(TP)'],
+    fn:['fn','놓친 진원지(FN)'],
+    fp:['fp','억울한 오경보(FP)'],
+    tn:['tn','정상 통과(TN)']
+  };
+  const [cls,badge]=map[c.kind];
+  const rows=S.map((s,k)=>{
+    const on=r.enabled[s.key];
+    return `<div class="mrow ${on?'':'off'}"><span class="nm">${SHORT[s.key]}</span>
+      <div class="track">
+        <div class="fill ${f[k]?'hot':''}" style="width:${pct(s,c.v[s.key])}%"></div>
+        ${on?`<div class="th" style="left:${pct(s,r.th[s.key])}%"></div>`:''}
+      </div>
+      <span class="val ${f[k]?'hot':''}">${fmt(s,c.v[s.key])}</span></div>`;
+  }).join('');
+  const when=(c.kind==='fn'||c.kind==='tn')?`최대 감지 순간 (${secOf(c.t)}초)`:`경보 발동 순간 (${secOf(c.t)}초)`;
+  return `<div class="case ${cls} pop"><div class="ch"><div><b>${c.unitLabel} · ${AIG_DATA.TYPES[c.type].label}</b><small>${when} · 위험 센서 ${n}개</small></div><span class="badge ${cls}">${badge}</span></div>${rows}</div>`;
+}
+
+function renderBank(){
+  if(!$('cardsReal')) return;
+  if(!RUN){ $('bankBody').hidden=true; $('bankEmpty').hidden=false; return; }
+  $('bankBody').hidden=false; $('bankEmpty').hidden=true;
+  const cases=[];
+  RUN.room.forEach((u,i)=>{
+    const h=RUN.firstHit[i];
+    if(h!==null && h<=RUN.vStep) cases.push({seat:i+1,unitLabel:u.label,type:u.type,ai:u.ai,kind:u.ai?'tp':'fp',t:h,v:RUN.timeline[h][i]});
+    else if(RUN.vDone){
+      const t=peakFrame(i);
+      cases.push({seat:i+1,unitLabel:u.label,type:u.type,ai:u.ai,kind:u.ai?'fn':'tn',t,v:RUN.timeline[t][i]});
+    }
+  });
+  const real=cases.filter(c=>c.ai), fp=cases.filter(c=>c.kind==='fp'), tn=cases.filter(c=>c.kind==='tn');
+  const key=cases.map(c=>c.seat+c.kind).join()+(RUN.vDone?'|done':'')+RUN.no+PHASE;
+  $('runTitle').innerHTML=`📊 데이터뱅크 · 단지 관제 #${RUN.no} ${PHASE==='replay'?'리플레이 <span class="live">● 재생 중</span>':'기록 '+(RUN.vDone?'<span class="done">관제 종료</span>':'<span class="live">● 수신 중</span>')}`;
+  $('runRule').innerHTML='이 관제에 적용한 설계: '+ruleText(RUN.rule);
+  $('runBar').parentElement.hidden=RUN.vDone;
+  $('bkTP').textContent=real.filter(c=>c.kind==='tp').length+(RUN.vDone?`/${RUN.stats.ai}`:'');
+  $('bkFN').textContent=RUN.vDone?RUN.stats.missed:'?';
+  $('bkFP').textContent=fp.length;
+  $('bkTN').textContent=RUN.vDone?RUN.stats.tn:'?';
+  if($('bankBody').dataset.key!==key){
+    $('bankBody').dataset.key=key;
+    $('cardsReal').innerHTML=real.length?real.sort((a,b)=>a.t-b.t).map(caseCard).join(''):`<div class="empty">${RUN.vDone?'진원지가 없거나 모두 놓쳤습니다.':'아직 포착된 진원지가 없습니다.'}</div>`;
+    $('cardsFP').innerHTML=fp.length?fp.sort((a,b)=>a.t-b.t).map(caseCard).join(''):`<div class="empty">억울한 오경보 세대가 ${RUN.vDone?'없습니다 👏':'아직 없습니다.'}</div>`;
+    $('cardsTN').innerHTML=tn.length?tn.sort((a,b)=>a.seat-b.seat).map(caseCard).join(''):`<div class="empty">${RUN.vDone?'정상 통과 세대가 없습니다.':'관제가 끝나면 정상 통과 세대가 표시됩니다.'}</div>`;
+  }
+}
+
+function causeHTML(byType){
+  const causes=[];
+  Object.entries(byType).forEach(([type,c])=>{
+    const T=AIG_DATA.TYPES[type];
+    if(T.ai && c.hit<c.n) causes.push(`❌ <b>${T.label}</b> ${c.n}세대 중 <b>${c.n-c.hit}세대 놓침(FN)</b>`);
+    if(!T.ai && c.hit>0){
+      const sen=T.counter?S.find(s=>s.key===T.counter).name:'측정 오차';
+      causes.push(`😥 <b>${T.label}</b> ${c.n}세대 중 <b>${c.hit}세대 오경보(FP)</b> <span class="note">(${sen} 기준 조정 필요)</span>`);
+    }
+  });
+  return `<div class="cause"><b>원인 분석 (함정/진원지별)</b>`+(causes.length?'<ul style="margin:4px 0 0;padding-left:18px">'+causes.map(c=>'<li>'+c+'</li>').join('')+'</ul>':'<br>놓친 진원지도, 억울한 오경보도 없습니다! 👏')+'</div>';
+}
+
+function countsHTML(st){
+  return `<div class="res-grid">
+      <div><b style="color:var(--ok)">${st.caught}/${st.ai}</b><span>정확 포착(TP)</span></div>
+      <div><b style="color:var(--danger)">${st.missed}</b><span>놓친 진원지(FN)</span></div>
+      <div><b style="color:var(--warn)">${st.falseFlag}</b><span>억울한 오경보(FP)</span></div></div>`;
+}
+
+const RANK_DESC={
+  LEGEND:'완벽합니다! 심야 입주민의 숙면을 지키고 억울한 오경보까지 최소화한 전설의 층간소음 AI 관제관입니다!',
+  S:'아주 훌륭한 층간소음 탐지 시스템입니다.',
+  A:'우수한 성능입니다. 은밀한 저주파 타격이나 함정 오경보를 조금만 더 다듬어 보세요.',
+  B:'기본 방어는 되지만, 겹치는 구간에서 손실이 발생합니다.',
+  C:'놓친 진원지 또는 억울한 오경보가 많습니다. 「N개 이상」 논리를 미세 조정하세요.',
+  D:'설계를 전면 재조정해야 합니다.'
+};
+
+window.showPractice=function(stats,byType){
+  $('result').innerHTML=`<div class="note" style="margin-bottom:6px">1개 단지 · 24세대 · 최종 점수는 형성평가에서 받습니다.</div>`
+    +countsHTML(stats)+causeHTML(byType);
+};
+
+/* 100개 단지 형성평가 */
+const EVAL_MAX=10, EVAL_COOLDOWN=3*60*1000, EVAL_KEY='aptnoise.eval.v1';
+let evalState=(()=>{ try{ return JSON.parse(localStorage.getItem(EVAL_KEY))||{history:[]}; }catch(e){ return {history:[]}; } })();
+function saveEval(){ try{ localStorage.setItem(EVAL_KEY,JSON.stringify(evalState)); }catch(e){} }
+function cooldownLeft(){
+  const used=evalState.history.length;
+  if(!used || used%EVAL_MAX) return 0;
+  return Math.max(0,evalState.history[used-1].at+EVAL_COOLDOWN-Date.now());
+}
+function setUsed(){
+  const used=evalState.history.length, r=used%EVAL_MAX;
+  return r?r:(used&&cooldownLeft()>0?EVAL_MAX:0);
+}
+let evalArmed=0, evalBusy=false;
+const rankOf=sc=>sc>=98?'LEGEND':sc>=90?'S':sc>=80?'A':sc>=70?'B':sc>=60?'C':'D';
+
+function renderEval(){
+  const used=evalState.history.length, left=cooldownLeft(), on=S.some(s=>rule.enabled[s.key]);
+  $('evalRule').innerHTML='<b>도전할 설계</b><br>'+(on?ruleText(rule):'<span style="color:var(--danger)">센서를 하나 이상 사용해야 합니다.</span>');
+  const su=setUsed();
+  $('attempts').innerHTML=Array.from({length:EVAL_MAX},(_,i)=>`<i class="${i<su?'used':''}"></i>`).join('');
+  const btn=$('runEval');
+  if(evalArmed||evalBusy) return;
+  if(left>0){
+    btn.disabled=true;
+    btn.innerHTML=`🏆 형성평가 도전 <small>10회를 모두 썼어요 · 3분 쉬면 다시 채워집니다</small>`;
+    const sec=Math.ceil(left/1000);
+    $('cool').textContent=`⏳ 다음 도전까지 ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+  } else {
+    btn.disabled=!on;
+    btn.innerHTML=`🏆 형성평가 도전 <small>남은 도전 ${EVAL_MAX-su}회 · 누적 ${used}회 · 100개 단지(2,400세대)</small>`;
+    $('cool').textContent='';
+  }
+  const hist=evalState.history;
+  $('bestScore').textContent='';
+  $('evalHist').innerHTML='<div class="empty">-</div>';
+  if(hist.length){
+    const best=hist.reduce((a,b)=>b.score>a.score?b:a);
+    $('bestScore').textContent=`최고 ${best.score}점 (${rankOf(best.score)})`;
+    $('evalHist').innerHTML='<table class="hist"><thead><tr><th>회차</th><th>점수</th><th>등급</th><th>설계</th></tr></thead><tbody>'+
+      hist.map((x,i)=>`<tr><td>${i+1}</td><td class="num">${x.score}</td><td><b>${rankOf(x.score)}</b></td><td style="white-space:normal">${x.ruleText}</td></tr>`).reverse().join('')+'</tbody></table>';
+  }
+}
+
+function showEval(ev, at){
+  $('evalResult').innerHTML=`<div class="note" style="margin-bottom:6px">${new Date(at).toLocaleTimeString('ko-KR')} 도전 · 아파트 100개 단지 · 2,400세대 (진원지 ${ev.stats.ai}세대)</div>`+countsHTML(ev.stats)+
+    `<div class="grade"><div class="g ${ev.rank}">${ev.rank}</div><div class="sc"><b style="font-size:17px">${ev.score}점</b> / 100<br>입주민 숙면 보호 ${ev.sleepScore.toFixed(1)} + 억울한 오경보 방지 ${ev.fairScore.toFixed(1)}</div></div>`+
+    `<div class="note">${RANK_DESC[ev.rank]}</div>`+(ev.byType?causeHTML(ev.byType):'');
+}
+
+$('runEval').addEventListener('click',()=>{
+  if(evalBusy || cooldownLeft()>0) return;
+  if(!evalArmed || Date.now()-evalArmed>4000){
+    evalArmed=Date.now();
+    $('runEval').innerHTML=`정말 도전할까요? <small>한 번 더 누르면 100개 단지 형성평가를 시작합니다</small>`;
+    setTimeout(()=>{ if(evalArmed && Date.now()-evalArmed>=4000){ evalArmed=0; renderEval(); } },4100);
+    return;
+  }
+  evalArmed=0;
+  $('runEval').disabled=true;
+  $('runEval').textContent='100개 단지 일괄 분석 중…';
+  evalBusy=true;
+  setTimeout(()=>{
+    const snap=JSON.parse(JSON.stringify(rule)), ev=AIG_DATA.evaluate(snap,SEEDS100), at=Date.now();
+    evalState.history.push({at, rule:snap, ruleText:ruleText(snap), score:ev.score, rank:ev.rank, stats:ev.stats});
+    saveEval();
+    showEval(ev,at);
+    if(ev.rank==='LEGEND') celebrateLegend(ev.score);
+    evalBusy=false;
+    renderEval();
+  },40);
+});
+
+document.querySelectorAll('.ptab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.ptab').forEach(x=>x.classList.toggle('on',x===t));
+  $('ppane-design').hidden=t.dataset.ptab!=='design';
+  $('ppane-eval').hidden=t.dataset.ptab!=='eval';
+  renderEval();
+}));
+setInterval(()=>{ if(!$('ppane-eval').hidden || cooldownLeft()>0) renderEval(); },1000);
+
+function celebrateLegend(score){
+  const fx=$('legendFx'), cv=$('legendCv'), ctx=cv.getContext('2d');
+  $('legendSub').textContent=`🏆 EXTREME HARD ${score}점 · 전설의 층간소음 AI 관제 시스템 완성!`;
+  fx.hidden=false;
+  const W=cv.width=innerWidth, H=cv.height=innerHeight;
+  const C=['#ffd76a','#fff3c4','#4fd1c5','#ff8fa3','#9ad7ff','#c4b5fd','#ffffff'];
+  const P=Array.from({length:220},(_,i)=>({
+    x:W/2+(Math.random()-.5)*120, y:H*.48,
+    vx:(Math.random()-.5)*18, vy:-Math.random()*18-4,
+    s:5+Math.random()*7, r:Math.random()*6, vr:(Math.random()-.5)*.4,
+    c:C[i%C.length], d:i*4
+  }));
+  let t0=performance.now(), run=true;
+  const close=()=>{ run=false; fx.hidden=true; fx.removeEventListener('click',close); clearTimeout(fx.t); };
+  fx.addEventListener('click',close);
+  clearTimeout(fx.t);
+  fx.t=setTimeout(close,7000);
+  (function loop(now){
+    if(!run) return;
+    const el=now-t0;
+    ctx.clearRect(0,0,W,H);
+    P.forEach(p=>{
+      if(el<p.d) return;
+      p.vy+=0.35; p.vx*=0.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+      if(p.y>H+20&&el<3500){ p.x=Math.random()*W; p.y=-20; p.vy=Math.random()*3; p.vx=(Math.random()-.5)*4; }
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c;
+      ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); ctx.restore();
+    });
+    requestAnimationFrame(loop);
+  })(t0);
+}
+
+$('beginBtn').addEventListener('click',()=>{ $('intro').hidden=false; });
+$('runPractice').addEventListener('click',startRun);
+$('startBtn').addEventListener('click',()=>{
+  $('intro').hidden=true;
+  if(document.body.classList.contains('prestart')){
+    document.body.classList.remove('prestart');
+    setTabs();
+    showTab('sim');
+  }
+});
+$('helpBtn').addEventListener('click',()=>$('intro').hidden=false);
+syncRule();
+</script>
+
+<script type="module">
+/* =========================================================================
+ * 3. Three.js r160 3D 일상 풍경 아파트 단지 (6층 x 4세대 = 24세대) 시뮬레이션 엔진
+ * ========================================================================= */
+const stage = document.getElementById('stage');
+
+function show3DFallback(msg){
+  const div = document.createElement('div');
+  div.className = 'fallback3d';
+  div.innerHTML = `<b>3D 화면을 불러오지 못했습니다</b><div>${msg}</div><div style="margin-top:8px;font-size:12.5px">그래도 <b>6센서 설계 · 데이터뱅크 · 100개 단지 형성평가</b>는 정상적으로 작동합니다!</div>`;
+  stage.appendChild(div);
+}
+
+try {
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+
+  const D=window.AIG_DATA, S=D.SENSORS, $=id=>document.getElementById(id);
+
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.08;
+  stage.prepend(renderer.domElement);
+
+  const scene=new THREE.Scene();
+  // 밝고 쾌적한 낮/늦은 오후 일상 하늘색 & 부드러운 원경 안개
+  scene.background=new THREE.Color('#cfe4f7');
+  scene.fog=new THREE.FogExp2('#cfe4f7',0.011);
+
+  const camera=new THREE.PerspectiveCamera(42,1,0.1,160);
+  const controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;
+  controls.maxPolarAngle=Math.PI*0.485;
+  controls.minDistance=8;
+  controls.maxDistance=38;
+
+  /* 조명: 따뜻한 태양광 + 하늘/잔디 반사 헤미스피어 라이트 */
+  scene.add(new THREE.HemisphereLight('#f0f7ff','#8ab07d',1.15));
+  const sun=new THREE.DirectionalLight('#fff2d6',1.65);
+  sun.position.set(14,24,18);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-10,near:2,far:65});
+  scene.add(sun);
+
+  /* 1. 일상 풍경: 잔디밭, 보도블록 광장, 도로, 놀이터 모래밭, 벤치, 가로등, 주차된 차량, 울타리 */
+  const lawn=new THREE.Mesh(new THREE.PlaneGeometry(76,60),new THREE.MeshStandardMaterial({color:'#7db36e',roughness:0.95}));
+  lawn.rotation.x=-Math.PI/2;
+  lawn.receiveShadow=true;
+  scene.add(lawn);
+
+  // 아스팔트 단지 내 도로
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(54,5.6),new THREE.MeshStandardMaterial({color:'#4a5568',roughness:0.92}));
+  road.rotation.x=-Math.PI/2;
+  road.position.set(0,0.02,8.4);
+  road.receiveShadow=true;
+  scene.add(road);
+
+  // 도로 중앙선 점선
+  const dashMat=new THREE.MeshBasicMaterial({color:'#f8fafc'});
+  for(let dx=-22;dx<=22;dx+=3.4){
+    const dash=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.16),dashMat);
+    dash.rotation.x=-Math.PI/2;
+    dash.position.set(dx,0.03,8.4);
+    scene.add(dash);
+  }
+
+  // 보도블록 광장 (아파트 전면)
+  const plaza=new THREE.Mesh(new THREE.BoxGeometry(20,0.14,4.2),new THREE.MeshStandardMaterial({color:'#d6d3cb',roughness:0.85}));
+  plaza.position.set(0,0.07,4.1);
+  plaza.receiveShadow=true;
+  scene.add(plaza);
+
+  // 주차된 승용차 3대 (일상 디테일)
+  function addCar(x,z,color,rotY=0){
+    const car=new THREE.Group();
+    car.position.set(x,0.03,z);
+    car.rotation.y=rotY;
+    const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.55,1.05),new THREE.MeshStandardMaterial({color,roughness:0.35,metalness:0.25}));
+    body.position.y=0.45; body.castShadow=true;
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.45,0.92),new THREE.MeshStandardMaterial({color:'#cbd5e1',roughness:0.2,metalness:0.1}));
+    cabin.position.set(-0.08,0.88,0); cabin.castShadow=true;
+    const wMat=new THREE.MeshStandardMaterial({color:'#1f2937',roughness:0.9});
+    [[-0.68,-0.52],[0.68,-0.52],[-0.68,0.52],[0.68,0.52]].forEach(([wx,wz])=>{
+      const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.16,12),wMat);
+      wh.rotation.x=Math.PI/2; wh.position.set(wx,0.22,wz);
+      car.add(wh);
+    });
+    car.add(body,cabin);
+    scene.add(car);
+  }
+  addCar(-7.2,7.1,'#e2e8f0',0);
+  addCar(-3.6,7.1,'#3b82f6',0);
+  addCar(6.8,9.6,'#ef4444',Math.PI);
+
+  // 나무 벤치
+  function addBench(x,z){
+    const b=new THREE.Group();
+    b.position.set(x,0.14,z);
+    const wood=new THREE.MeshStandardMaterial({color:'#a16207',roughness:0.8});
+    const legMat=new THREE.MeshStandardMaterial({color:'#334155',metalness:0.5});
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.1,0.5),wood);
+    seat.position.y=0.42; seat.castShadow=true;
+    const back=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.35,0.08),wood);
+    back.position.set(0,0.68,-0.22); back.castShadow=true;
+    [[-0.65],[0.65]].forEach(([lx])=>{
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.42,0.42),legMat);
+      leg.position.set(lx,0.21,0); b.add(leg);
+    });
+    b.add(seat,back);
+    scene.add(b);
+  }
+  addBench(-5.2,4.6);
+  addBench(5.2,4.6);
+
+  // 가로등 (낮에도 깔끔한 단지 가로등)
+  [-8.6,8.6].forEach(lx=>{
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,4.5,10),new THREE.MeshStandardMaterial({color:'#475569',metalness:0.4}));
+    pole.position.set(lx,2.25,5.3); pole.castShadow=true;
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),new THREE.MeshStandardMaterial({color:'#fef9c3',emissive:'#fde047',emissiveIntensity:0.25}));
+    bulb.position.set(lx,4.55,5.3);
+    scene.add(pole,bulb);
+  });
+
+  // 소형 놀이터 모래밭 (우측 잔디)
+  const sandboxBorder=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.22,2.6),new THREE.MeshStandardMaterial({color:'#d97706',roughness:0.85}));
+  sandboxBorder.position.set(11.6,0.11,3.2); sandboxBorder.receiveShadow=true;
+  const sand=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.2),new THREE.MeshStandardMaterial({color:'#f3d9a4',roughness:0.95}));
+  sand.rotation.x=-Math.PI/2; sand.position.set(11.6,0.23,3.2);
+  scene.add(sandboxBorder,sand);
+
+  // 단지 외곽 울타리
+  const fenceMat=new THREE.MeshStandardMaterial({color:'#e5e7eb',roughness:0.6});
+  [-15.5,15.5].forEach(fx=>{
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.9,14),fenceMat);
+    rail.position.set(fx,0.45,0); scene.add(rail);
+  });
+
+  // 조경수 & 관목 (풍성한 낮 풍경)
+  const trunkMat=new THREE.MeshStandardMaterial({color:'#6b4423',roughness:0.95});
+  const leafMat1=new THREE.MeshStandardMaterial({color:'#3f7d3a',roughness:0.9});
+  const leafMat2=new THREE.MeshStandardMaterial({color:'#4f9147',roughness:0.9});
+  [[-11.8,2.6,1.15],[-9.8,1.8,0.95],[9.8,1.4,0.9],[12.8,-0.8,1.25],[-12.4,-1.5,1.1]].forEach(([tx,tz,s],idx)=>{
+    const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.16*s,0.22*s,1.5*s,8),trunkMat);
+    tr.position.set(tx,0.75*s,tz); tr.castShadow=true;
+    const lf=new THREE.Mesh(new THREE.DodecahedronGeometry(1.05*s,1),idx%2?leafMat1:leafMat2);
+    lf.position.set(tx,2.2*s,tz); lf.castShadow=true;
+    scene.add(tr,lf);
+  });
+
+  /* 2. 선명하고 완전히 보이는 한국식 아파트 본체 (6층 x 4세대 = 24세대) */
+  const bldg=new THREE.Mesh(new THREE.BoxGeometry(14.8,14.2,4.4),new THREE.MeshStandardMaterial({color:'#ece7dd',roughness:0.8}));
+  bldg.position.set(0,7.1,0);
+  bldg.castShadow=true; bldg.receiveShadow=true;
+  scene.add(bldg);
+
+  // 테라코타/슬레이트 세로 포인트 기둥 (입체감)
+  const pillarMat=new THREE.MeshStandardMaterial({color:'#9a6b55',roughness:0.75});
+  [-7.2,-3.4,0,3.4,7.2].forEach(px=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(0.32,14.2,4.54),pillarMat);
+    p.position.set(px,7.1,0); scene.add(p);
+  });
+
+  // 옥상 난간 & 물탱크/엘리베이터 기계실
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(15.2,0.55,4.8),new THREE.MeshStandardMaterial({color:'#64748b',roughness:0.7}));
+  roof.position.set(0,14.45,0);
+  const shaft=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.1,2.4),new THREE.MeshStandardMaterial({color:'#cbd5e1',roughness:0.75}));
+  shaft.position.set(-2.2,15.5,0); shaft.castShadow=true;
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.95,0.95,1.6,14),new THREE.MeshStandardMaterial({color:'#94a3b8',metalness:0.3,roughness:0.45}));
+  tank.position.set(3.0,15.3,0); tank.castShadow=true;
+  scene.add(roof,shaft,tank);
+
+  // 1층 로비 출입구 (밝은 유리 캐노피)
+  const lobby=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.6,0.55),new THREE.MeshStandardMaterial({color:'#7dd3fc',roughness:0.15,metalness:0.2}));
+  lobby.position.set(0,0.8,2.35);
+  const canopy=new THREE.Mesh(new THREE.BoxGeometry(3.8,0.16,1.3),new THREE.MeshStandardMaterial({color:'#475569'}));
+  canopy.position.set(0,1.72,2.6); canopy.castShadow=true;
+  scene.add(lobby,canopy);
+
+  /* 24세대 창문, 발코니 난간, 음파 링, 경보 테두리 */
+  const units3d=[];
+  for(let i=0;i<24;i++){
+    const floor=Math.floor(i/4); // 0..5
+    const col=i%4;             // 0..3
+    const x=-5.1+col*3.4;
+    const y=2.6+floor*2.05;
+    const z=2.24;
+
+    const g=new THREE.Group();
+    g.position.set(x,y,z);
+
+    // 창문 유리 (낮 시간의 맑고 부드러운 반사 유리)
+    const winMat=new THREE.MeshStandardMaterial({
+      color:'#dbeafe', emissive:'#93c5fd', emissiveIntensity:0.12, roughness:0.15, metalness:0.15
+    });
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.15,1.18),winMat);
+    g.add(win);
+
+    // 발코니 난간
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.36,0.45),new THREE.MeshStandardMaterial({color:'#64748b',metalness:0.35,roughness:0.5}));
+    rail.position.set(0,-0.46,0.22);
+    g.add(rail);
+
+    // 경보 강조 테두리 (TP=빨강 / FP=노랑 / FN=주황)
+    const frameMat=new THREE.MeshBasicMaterial({color:'#ff3b5c',transparent:true,opacity:0,side:THREE.DoubleSide});
+    const border=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.55),frameMat);
+    border.position.set(0,0,-0.02);
+    g.add(border);
+
+    // 음파 링 (시뮬레이션 중 진동·소음 시각화)
+    const waveMat=new THREE.MeshBasicMaterial({color:'#0ea5e9',transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+    const wave=new THREE.Mesh(new THREE.RingGeometry(0.62,0.8,28),waveMat);
+    wave.position.set(0,0,0.48);
+    g.add(wave);
+
+    const hitBox=new THREE.Mesh(new THREE.BoxGeometry(2.55,1.55,0.85),new THREE.MeshBasicMaterial({visible:false}));
+    hitBox.userData.seat=i;
+    g.add(hitBox);
+
+    scene.add(g);
+    units3d.push({i,g,win,winMat,border,frameMat,wave,waveMat,hitBox,basePos:{x,y,z}});
+  }
+
+  /* 라벨 & 시점 버튼 */
+  const labelBox=$('labels'), labels=units3d.map(()=>{ const d=document.createElement('div'); d.className='lbl'; labelBox.appendChild(d); return d; });
+  let showBars=true, showWaves=true;
+  $('barsBtn').addEventListener('click',e=>{ showBars=!showBars; e.target.classList.toggle('on',showBars); });
+  $('waveBtn').addEventListener('click',e=>{ showWaves=!showWaves; e.target.classList.toggle('on',showWaves); });
+
+  // 24세대 전체가 절대 잘리지 않고 또렷하게 보이도록 카메라 거리/높이 최적화
+  const VIEWS={
+    cam:[[0,9.2,24.5],[0,7.4,0]],
+    top:[[0,28,12],[0,6.8,0]],
+    left:[[-19,9.5,16],[0,7.4,0]],
+    right:[[19,9.5,16],[0,7.4,0]]
+  };
+  let tween=null;
+  function setView(name){
+    const [p,t]=VIEWS[name];
+    tween={from:camera.position.clone(),to:new THREE.Vector3(...p),tf:controls.target.clone(),tt:new THREE.Vector3(...t),k:0};
+    document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===name));
+  }
+  document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+  camera.position.set(10.5,9.5,25.5);
+  controls.target.set(0,7.4,0);
+  controls.autoRotate=true;
+  controls.autoRotateSpeed=0.25;
+  controls.addEventListener('start',()=>{ tween=null; controls.autoRotate=false; document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('on')); });
+
+  const TICK=15/60;
+  let MODE='break', sim=null, selected=null;
+  let idleRoom=D.createComplex(9999), idleR=D.rng(1), idleVals=idleRoom.map(s=>D.measure(s,idleR));
+
+  function prepareSim(){
+    const R=window.getRun(); if(!R) return;
+    MODE='exam';
+    controls.autoRotate=false;
+    sim={seed:R.seed, rule:R.rule, room:R.room, firstHit:R.firstHit, timeline:R.timeline, t:0, step:-1, status:R.room.map(()=>'none'), done:false};
+    selected=null;
+    $('hud').hidden=true;
+    setView('cam');
+  }
+  window.addEventListener('aig-run-start',prepareSim);
+  window.addEventListener('aig-replay-start',prepareSim);
+
+  function toBreak(){
+    MODE='break';
+    sim=null;
+    selected=null;
+    $('hud').hidden=true;
+    labels.forEach(d=>d.style.display='none');
+  }
+  window.addEventListener('aig-replay-end',toBreak);
+
+  const curValues=i=>(sim&&sim.step>=0)?sim.timeline[sim.step][i]:idleVals[i];
+  const curUnit=i=>sim?sim.room[i]:idleRoom[i];
+  const viewRule=()=>(sim&&sim.rule)||window.rule;
+  const WARM=Math.min(D.WINDOW,3)-1;
+  const judging=()=>!sim||sim.step>=WARM;
+  const flagsOf=(v,rule)=>judging()?D.dangerFlags(v,rule):S.map(()=>0);
+  const clamp01=v=>Math.max(0,Math.min(1,v));
+
+  function simUpdate(){
+    if(!sim||sim.done) return;
+    const R=window.getReplay();
+    sim.t=R?R.t:D.DURATION*TICK;
+    const step=Math.min(D.DURATION-1,Math.floor(sim.t/TICK));
+    while(sim.step<step){
+      sim.step++;
+      sim.firstHit.forEach((h,i)=>{
+        if(h===sim.step) sim.status[i]=sim.room[i].ai?'tp':'fp';
+      });
+    }
+    if(sim.t>=D.DURATION*TICK){
+      sim.done=true;
+      sim.room.forEach((u,i)=>{ if(u.ai && sim.firstHit[i]===null) sim.status[i]='fn'; });
+      if(selected!==null) renderHud();
+    }
+  }
+
+  function animateUnit(u,time){
+    const v=curValues(u.i), status=sim?sim.status[u.i]:'none';
+    if(MODE==='break'){
+      u.frameMat.opacity=0;
+      u.waveMat.opacity=0;
+      u.winMat.color.set('#dbeafe');
+      u.winMat.emissive.set('#93c5fd');
+      u.winMat.emissiveIntensity=0.14+0.06*Math.sin(time*0.9+u.i);
+      return;
+    }
+
+    // 음파 링 애니메이션
+    if(showWaves && v.vib>32){
+      const phase=(time*(1.2+v.vib/55)+u.i*0.3)%1;
+      const sc=0.8+phase*1.65;
+      u.wave.scale.set(sc,sc,1);
+      u.waveMat.opacity=(1-phase)*0.62;
+      u.waveMat.color.set(status==='tp'?'#ff2e4c':status==='fp'?'#f59e0b':status==='fn'?'#fb923c':'#0ea5e9');
+    } else {
+      u.waveMat.opacity=0;
+    }
+
+    // 경보 강조 테두리 및 상태별 창문 색상 (TP: 빨강 / FP: 노랑 / FN: 주황 / 일반: 맑은 유리)
+    if(status==='tp'){
+      u.frameMat.color.set('#ff2e4c');
+      u.frameMat.opacity=0.72+0.28*Math.sin(time*10);
+      u.winMat.color.set('#fecaca');
+      u.winMat.emissive.set('#ef4444');
+      u.winMat.emissiveIntensity=0.75;
+    } else if(status==='fp'){
+      u.frameMat.color.set('#f59e0b');
+      u.frameMat.opacity=0.65+0.3*Math.sin(time*6);
+      u.winMat.color.set('#fef08a');
+      u.winMat.emissive.set('#f59e0b');
+      u.winMat.emissiveIntensity=0.65;
+    } else if(status==='fn'){
+      u.frameMat.color.set('#fb923c');
+      u.frameMat.opacity=0.5+0.35*Math.sin(time*8);
+      u.winMat.color.set('#fed7aa');
+      u.winMat.emissive.set('#ea580c');
+      u.winMat.emissiveIntensity=0.55;
+    } else {
+      u.frameMat.opacity=0;
+      u.winMat.color.set('#dbeafe');
+      u.winMat.emissive.set('#93c5fd');
+      u.winMat.emissiveIntensity=0.14;
+    }
+  }
+
+  const vtmp=new THREE.Vector3();
+  const STATUS_TXT={tp:'정확 포착(TP)',fp:'오경보(FP)',fn:'놓침(FN)'};
+  function updateLabels(){
+    const w=stage.clientWidth, h=stage.clientHeight, rule=viewRule();
+    units3d.forEach((u,i)=>{
+      const st=sim?sim.status[i]:'none', d=labels[i], unit=curUnit(i);
+      if(MODE==='break'){ d.style.display='none'; return; }
+      vtmp.set(u.basePos.x,u.basePos.y+0.8,u.basePos.z+0.25).project(camera);
+      if(vtmp.z>1||Math.abs(vtmp.x)>1.08||Math.abs(vtmp.y)>1.08){ d.style.display='none'; return; }
+      d.style.display='block';
+      d.style.left=((vtmp.x+1)/2*w)+'px';
+      d.style.top=((1-vtmp.y)/2*h)+'px';
+      let html=st!=='none'?`<span class="st ${st}">${STATUS_TXT[st]}</span>`:'';
+      html+=`<span class="no">${unit.label}</span>`;
+      if(showBars && sim && sim.step>=0){
+        const v=curValues(i), f=flagsOf(v,rule);
+        html+='<div class="mini">'+S.map((sen,k)=>{
+          const pct=clamp01((v[sen.key]-sen.min)/(sen.max-sen.min))*100;
+          const col=!rule.enabled[sen.key]?'#334155':f[k]?'#ff4d5e':'#9fb3c8';
+          return `<i><b style="width:${pct}%;background:${col}"></b></i>`;
+        }).join('')+'</div>';
+      }
+      if(d._h!==html){ d.innerHTML=html; d._h=html; }
+    });
+  }
+
+  const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+  let downAt=null;
+  renderer.domElement.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if(MODE==='break'||!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5) return;
+    const r=renderer.domElement.getBoundingClientRect();
+    mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(mouse,camera);
+    const hit=ray.intersectObjects(units3d.map(u=>u.hitBox),false)[0];
+    selected=hit?hit.object.userData.seat:null;
+    $('hud').hidden=selected===null;
+    if(selected!==null) renderHud();
+  });
+
+  function renderHud(){
+    const i=selected, v=curValues(i), rule=viewRule(), f=flagsOf(v,rule), st=curUnit(i);
+    let h=`<h4>${st.label} · 6센서 분석값</h4>`;
+    S.forEach((s,k)=>{
+      const pct=clamp01((v[s.key]-s.min)/(s.max-s.min))*100;
+      const tp=clamp01((rule.th[s.key]-s.min)/(s.max-s.min))*100;
+      h+=`<div class="r"><div><span style="opacity:${rule.enabled[s.key]?1:.45}">${s.name}</span><span class="v" style="color:${f[k]?'#ff9aa6':'#cfe0f0'}">${(s.digits?(+v[s.key]).toFixed(s.digits):Math.round(v[s.key]))+s.unit}${f[k]?' ⚠':''}</span></div>
+        <div class="bar"><b style="width:${pct}%;background:${f[k]?'#ff4d5e':'#9fb3c8'}"></b>${rule.enabled[s.key]?`<s style="left:${tp}%"></s>`:''}</div></div>`;
+    });
+    if(sim&&sim.done) h+=`<div style="margin-top:8px;font-weight:900;color:${st.ai?'#ff9aa6':'#a7f3d0'}">정답 유형: ${D.TYPES[st.type].label}</div>`;
+    $('hud').innerHTML=h;
+  }
+
+  function resize(){
+    const w=stage.clientWidth, h=Math.max(520,stage.clientHeight);
+    if(!w) return;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize',resize);
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  const clk=new THREE.Clock();
+  let hudAcc=0;
+  function frame(){
+    requestAnimationFrame(frame);
+    if(stage.offsetParent===null) return;
+    const dt=Math.min(0.1,clk.getDelta()), time=clk.elapsedTime;
+
+    if(tween){
+      tween.k=Math.min(1,tween.k+dt*1.4);
+      const e=1-Math.pow(1-tween.k,3);
+      camera.position.lerpVectors(tween.from,tween.to,e);
+      controls.target.lerpVectors(tween.tf,tween.tt,e);
+      if(tween.k>=1) tween=null;
+    }
+
+    simUpdate();
+    units3d.forEach(u=>animateUnit(u,time));
+    $('legend3d').style.display=MODE==='break'?'none':'block';
+
+    controls.update();
+    renderer.render(scene,camera);
+    updateLabels();
+
+    hudAcc+=dt;
+    if(selected!==null && hudAcc>0.25){ hudAcc=0; renderHud(); }
+  }
+  frame();
+} catch (err) {
+  console.error('3D initialization error:', err);
+  show3DFallback(err && err.message ? err.message : 'WebGL 또는 Three.js 모듈 로드 오류');
+}
+</script>
+</body>
+</html>

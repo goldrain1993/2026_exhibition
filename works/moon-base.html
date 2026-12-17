@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>달 개척 기지</title>
+<meta name="claude:search" content="우주선으로 달에 착륙한 뒤 드론이 되어 날아다니며 채굴기와 테라포밍 기계를 설치하고 주민을 초대하는 3D 픽셀 건설 게임입니다. 키보드, 마우스, 화면 버튼으로 조작합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#05070d;--panel:rgba(18,26,44,.82);--ink:#eef2fa;--gold:#f0b64a;--ice:#6fd3ff;--leaf:#8ee07a;--bad:#ff7a6b}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Apple SD Gothic Neo",sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.p{position:fixed;background:var(--panel);border:3px solid var(--gold);box-shadow:4px 4px 0 #000;padding:8px 12px}
+#stat{max-width:calc(100vw - 290px);top:calc(10px + env(safe-area-inset-top,0px));left:10px;min-width:150px;white-space:pre-line}
+#goal{top:calc(10px + env(safe-area-inset-top,0px));right:10px;max-width:42vw;white-space:pre-line}
+#msg{left:50%;transform:translateX(-50%);top:36%;text-align:center;width:min(320px,80vw);pointer-events:none}
+#msg:empty,#menu:empty{display:none}
+#menu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:94vw}
+button{font:inherit;color:var(--ink);background:var(--panel);border:3px solid #7288b8;box-shadow:3px 3px 0 #000;padding:9px 12px;touch-action:none;cursor:pointer}
+button:active,button:focus-visible{border-color:var(--gold)}
+button:disabled{opacity:.4}
+.pad{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:5px}
+#dir{left:10px;grid-template-columns:repeat(3,52px)}
+#act{right:10px;grid-template-columns:repeat(2,70px)}
+.pad button{height:48px;padding:0}
+#room{left:50%;transform:translateX(-50%);top:calc(150px + env(safe-area-inset-top,0px));text-align:center;width:max-content;max-width:86vw;white-space:pre-line;pointer-events:none}#room:empty{display:none}
+#menu button{padding:6px 9px;font-size:13px}
+#menu{bottom:calc(128px + env(safe-area-inset-bottom,0px))}#msg{top:30%;white-space:pre-line}#menu button.on{border-color:var(--gold);background:#5a430f}
+#bar{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));display:flex;gap:6px;z-index:3}
+#goal{top:auto;right:auto;left:10px;bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+#menu{position:fixed;left:auto;transform:none;right:10px;bottom:auto;top:calc(60px + env(safe-area-inset-top,0px));width:min(250px,70vw);max-height:55vh;overflow:auto;display:none;flex-direction:column;gap:6px;z-index:3}
+#menu.open{display:flex;flex-wrap:nowrap;justify-content:flex-start}#menu button{text-align:left;flex:none}
+@media (max-width:600px){#stat{top:calc(60px + env(safe-area-inset-top,0px))}#msg{top:36%}}
+#travel{display:none;position:fixed;left:50%;transform:translateX(-50%);top:30%;width:max-content;max-width:90vw;border-color:var(--gold);z-index:4}
+#intro{display:none;position:fixed;inset:0;z-index:10;background:#05070d;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;box-sizing:border-box}
+#film{position:static;width:min(92vw,680px);height:auto;cursor:default;image-rendering:pixelated;border:3px solid var(--gold)}
+#line{margin:0;min-height:3em;font-size:17px;white-space:pre-line;max-width:640px}
+.p,.pad,#menu{z-index:2}
+.p,button{background:linear-gradient(160deg,rgba(30,22,58,.86),rgba(5,7,16,.9))}
+.p{border-color:#8a6fd8;box-shadow:0 0 18px rgba(122,84,220,.45),4px 4px 0 #000}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 45%,rgba(8,0,16,.82))}
+</style>
+</head>
+<body>
+<div id="stat" class="p"></div><div id="goal" class="p"></div><div id="msg" class="p"></div>
+<div id="bar"><button id="shopbtn">상점</button><button id="watch">로봇 보기</button><button id="dive">지하 ↓</button></div><div id="menu" class="p"></div><button id="travel"></button><div id="intro"><canvas id="film" width="192" height="120"></canvas><p id="line"></p><div><button id="skip">건너뛰기</button> <button id="next">다음 ▶</button></div></div>
+<div id="dir" class="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<div id="act" class="pad"><button data-k=" ">상승</button><button data-k="c">하강</button><button data-k="e">설치 E</button><button data-k="x">해체 X</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=THREE.Vector3;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,.5,2000);
+const R=new THREE.WebGLRenderer({antialias:false});R.autoClear=false;document.body.prepend(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const rt=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
+const post=new THREE.ShaderMaterial({uniforms:{t:{value:rt.texture},res:{value:new THREE.Vector2()}},
+vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+fragmentShader:`uniform sampler2D t;uniform vec2 res;varying vec2 u;
+float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
+float l(vec2 o){return dot(texture2D(t,u+o/res).rgb,vec3(.3,.6,.1));}
+void main(){vec3 c=texture2D(t,u).rgb;float m=l(vec2(0.));
+float e=max(max(l(vec2(1,0))-m,l(vec2(-1,0))-m),max(l(vec2(0,1))-m,l(vec2(0,-1))-m));
+c*=1.-.45*smoothstep(.08,.25,e);
+c=(c-.5)*1.12+.5;c*=mix(vec3(.9,.95,1.14),vec3(1.08,1.02,.9),smoothstep(.15,.7,m));
+vec2 p=u*res;float d=b2(.5*p)*.25+b2(p);
+vec3 g=vec3(0.);for(int i=0;i<8;i++){float a=float(i)*.785;g+=max(texture2D(t,u+vec2(cos(a),sin(a))*4./res).rgb-.72,0.);}c+=g*.16;c*=1.-.35*dot(u-.5,u-.5);
+gl_FragColor=vec4(floor(c*36.+d)/36.,step(.3,texture2D(t,u).a));}`,transparent:true});
+const quad=new THREE.Scene(),qcam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post));
+function size(){R.setPixelRatio(1);const d=Math.min(devicePixelRatio,2);R.setSize(innerWidth*d,innerHeight*d,false);const w=Math.ceil(innerWidth/1.25),h=Math.ceil(innerHeight/1.25);rt.setSize(w,h);post.uniforms.res.value.set(w,h);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const hemi=new THREE.HemisphereLight(0x7a7ac0,0x1a1020,.3);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d8,1);sun.position.set(80,90,30);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.002;
+Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:200});
+const mat=(c,e=0)=>new THREE.MeshStandardMaterial({color:c,emissive:e,roughness:.85,flatShading:true});
+function add(geo,c,x=0,y=0,z=0,parent=scene,e=0){const m=new THREE.Mesh(geo,mat(c,e));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),cyl=(a,b,h,s=12)=>new THREE.CylinderGeometry(a,b,h,s),ball=(r,s=12)=>new THREE.SphereGeometry(r,s,s),dome=r=>new THREE.SphereGeometry(r,16,8,0,Math.PI*2,0,Math.PI/2);
+
+let planet=0;
+const PL=[{n:'달',tone:[1,1,1.06],base:0x77777f,green:0x4f9a44,sky:[0x05070d,0x7ab8e8],air:1,speed:30,mine:3,get:2},
+{n:'화성',tone:[1.4,.68,.45],base:0xa0563a,green:0x6f8f3a,sky:[0x3a1a14,0x8ab4dc],air:.7,speed:24,mine:6,get:4},
+{n:'목성형 행성',tone:[1.45,1.12,.8],base:0xc89a6a,green:0x4fa89a,sky:[0x241636,0x8fd8e0],air:.8,speed:28,mine:2,get:2}];
+const craters=Array.from({length:40},()=>({x:Math.random()*340-170,z:Math.random()*340-170,r:5+Math.random()*16}));
+const SEG=20,CELL=40/SEG;
+function H(x,z){if(planet===2)return 0;const i=Math.floor(x/CELL),j=Math.floor(z/CELL),u=x/CELL-i,v=z/CELL-j,h=(a,b)=>H0((i+a)*CELL,(j+b)*CELL);
+if(u+v<=1){const a=h(0,0);return a+(h(1,0)-a)*u+(h(0,1)-a)*v}const c=h(1,1);return c+(h(0,1)-c)*(1-u)+(h(1,0)-c)*(1-v)}
+function H0(x,z){
+let h=Math.sin(x*.05)*2+Math.cos(z*.07)*2+Math.sin((x+z)*.15)*.6;
+for(const c of craters){const d=Math.hypot((((x+200)%400+400)%400-200)-c.x,(((z+200)%400+400)%400-200)-c.z)/c.r;if(d<1.4)h+=d<1?(d*d-1)*c.r*.22+d*d*d*d*1.2:1.2*(1.4-d)/.4}
+return (planet===1?Math.round(h*.8)*2:h)*Math.min(1,Math.max(0,(Math.hypot(x,z)-34)/20))}
+const CH=40,VIEW=170,chunks=new Map(),gmat=mat(0xffffff),rmat=mat(0x77777f),rgeo=new THREE.DodecahedronGeometry(1);gmat.vertexColors=true;
+const surf=(x,z)=>planet===2?-16+Math.sin(x*.045)*3+Math.sin(z*.08+x*.02)*3:H(x,z),cmat=mat(0xf2d9b8,0x3a2a1a);
+const rnd=(a,b)=>{const q=Math.sin(a*127.1+b*311.7)*43758.5453;return q-Math.floor(q)};
+let green=0;
+let sources=[[0,0]];
+const greenAt=(x,z)=>{if(!green)return 0;let d=1e9;for(const[a,b]of sources)d=Math.min(d,Math.hypot(x-a,z-b));return Math.max(0,Math.min(1,green*2.6-d/260-rnd(Math.round(x/6),Math.round(z/6))*.12))};
+function tint(m){const P=m.geometry.attributes.position,C=m.geometry.attributes.color,a=new THREE.Color(),b=new THREE.Color(),w=PL[planet];for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),n=rnd(Math.round(x),Math.round(z)),bd=planet===2?.85+Math.sin(z*.07)*.25:1,k=.48+n*.09+y*.012;a.setRGB(k*w.tone[0]*bd,k*w.tone[1]*bd,k*w.tone[2]*bd);const g=greenAt(x,z);
+if(g){if(planet===2)b.set(w.green);else if(y<-1.6)b.set(0xd8c48a);else if(y>11)b.set(0xf0f4f8);else if(y>6)b.set(0x7a7a68);else b.set(w.green).offsetHSL((Math.sin(x*.09)+Math.sin(z*.11))*.018,0,(n-.5)*.09+Math.sin((x+z)*.05)*.04);a.lerp(b,g)}C.setXYZ(i,a.r,a.g,a.b)}C.needsUpdate=true}
+function makeChunk(i,j){const q=new THREE.PlaneGeometry(CH,CH,SEG,SEG);q.rotateX(-Math.PI/2);q.translate((i+.5)*CH,0,(j+.5)*CH);const P=q.attributes.position;for(let n=0;n<P.count;n++)P.setY(n,surf(P.getX(n),P.getZ(n)));q.computeVertexNormals();q.computeBoundingSphere();
+q.setAttribute('color',new THREE.BufferAttribute(new Float32Array(P.count*3),3));const m=new THREE.Mesh(q,gmat);m.receiveShadow=true;tint(m);
+for(let n=0;n<5;n++){const x=(i+rnd(i+n,j))*CH,z=(j+rnd(j,i+n*7))*CH,k=.3+rnd(x,z)*1.1;if(Math.hypot(x,z)<32)continue;const o=new THREE.Mesh(rgeo,planet===2?cmat:rmat);o.scale.set(k,k,k);o.position.set(x,surf(x,z)+k*.3,z);if(planet===2)o.scale.set(k*7,k*2,k*5);o.rotation.set(x,z,k);o.castShadow=o.receiveShadow=true;m.add(o)}
+scene.add(m);return m}
+function stream(f,max){const ci=Math.floor(f.x/CH),cj=Math.floor(f.z/CH),R_=Math.ceil(VIEW/CH),want=[];
+for(let i=ci-R_;i<=ci+R_;i++)for(let j=cj-R_;j<=cj+R_;j++){const d=Math.hypot((i+.5)*CH-f.x,(j+.5)*CH-f.z);if(d<VIEW&&!chunks.has(i+','+j))want.push([d,i,j])}
+want.sort((a,b)=>a[0]-b[0]).slice(0,max).forEach(([,i,j])=>chunks.set(i+','+j,makeChunk(i,j)));
+for(const[k,m]of chunks)if(Math.hypot(m.geometry.boundingSphere.center.x-f.x,m.geometry.boundingSphere.center.z-f.z)>VIEW+CH){scene.remove(m);m.geometry.dispose();chunks.delete(k)}
+for(const o of scene.children)if(o.userData.cull)o.visible=Math.hypot(o.position.x-f.x,o.position.z-f.z)<VIEW}
+scene.fog=new THREE.Fog(0x1c1a28,80,190);
+const far=new THREE.Scene(),farCam=new THREE.PerspectiveCamera(60,1,1,2000);far.background=new THREE.Color();
+const art=document.createElement('canvas');art.width=2048;art.height=768;const tex=new THREE.CanvasTexture(art);tex.minFilter=THREE.LinearFilter;
+far.add(new THREE.Mesh(new THREE.CylinderGeometry(500,500,420,64,1,true),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,transparent:true,depthWrite:false})));
+const sp=[];for(let i=0;i<1400;i++){const y=Math.random(),a=Math.random()*6.283,q=Math.sqrt(1-y*y);sp.push(Math.cos(a)*q*900,y*900,Math.sin(a)*q*900)}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:3,sizeAttenuation:false,transparent:true}));stars.renderOrder=-2;far.add(stars);
+const ec=document.createElement('canvas');ec.width=ec.height=64;{const c=ec.getContext('2d');for(let y=0;y<64;y++)for(let x=0;x<64;x++){const dx=(x-31.5)/30,dy=(y-31.5)/30,d=dx*dx+dy*dy;if(d>1.1)continue;
+const land=Math.sin(x*.21+Math.sin(y*.17)*2)+Math.sin(y*.29+x*.08)>.7,cloud=Math.sin(x*.12-y*.4+Math.sin(x*.3))>.82,light=.35+.75*Math.max(0,-dx*.5-dy*.5+Math.sqrt(Math.max(0,1-d))*.7);
+const col=d>1?[110,190,255]:(cloud?[240,248,255]:land?[80,170,90]:[45,110,215]).map(v=>v*light);c.fillStyle=`rgb(${col.map(v=>Math.min(255,v|0))})`;c.fillRect(x,y,1,1)}}
+const et=new THREE.CanvasTexture(ec);et.magFilter=et.minFilter=THREE.NearestFilter;
+const earth=new THREE.Sprite(new THREE.SpriteMaterial({map:et}));earth.position.set(.08,.18,-1).normalize().multiplyScalar(700);earth.scale.set(100,100,1);earth.renderOrder=-1;far.add(earth);
+function pix(n,draw){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t}
+const orb=(a,b)=>pix(48,x=>{for(let i=0;i<48;i++)for(let j=0;j<48;j++){const dx=(i-23.5)/23,dy=(j-23.5)/23,d=dx*dx+dy*dy;if(d>1)continue;x.fillStyle=(Math.sin(i*.5)+Math.sin(j*.7+i*.2)>.8||dx+dy>.7)?b:a;x.fillRect(i,j,1,1)}});
+function body(tex,x,y,size){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex}));m.position.set(x,y,-1).normalize().multiplyScalar(700);m.scale.set(size,size,1);m.renderOrder=-1;far.add(m);return m}
+const sunT=orb('#fff6c0','#ffd860');
+const skies=[[body(sunT,-.34,.3,44)],
+[body(sunT,-.2,.24,28),body(orb('#a89080','#6a564a'),.12,.14,40),body(orb('#c0ae9c','#857466'),.22,.22,22),body(orb('#6ab8ff','#3f7fd0'),.02,.33,7)],
+[body(sunT,.25,.33,15),body(pix(128,x=>{x.lineWidth=3;for(const[w,col]of[[60,'#c9a57a'],[54,'#8a6c58'],[47,'#e8d0a8']]){x.strokeStyle=col;x.beginPath();x.ellipse(64,64,w,w*.26,-.35,0,7);x.stroke()}}),.04,.15,300),body(orb('#e8d060','#b08830'),-.22,.2,26),body(orb('#d8e4f0','#98a8c0'),.14,.28,20),body(orb('#a09488','#686058'),.24,.16,30),body(orb('#6ab8ff','#3f7fd0'),-.05,.34,4)]];
+const glow=(c)=>pix(128,x=>{for(let i=0;i<26;i++){const a=20+Math.random()*88,b=34+Math.random()*60,r=8+Math.random()*26,g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c+'30');g.addColorStop(1,c+'00');x.fillStyle=g;x.fillRect(0,0,128,128)}});
+const neb=[['#8a4dff',-.5,.4,-1],['#20c8d8',.55,.35,-1],['#d8306a',.9,.3,.4],['#4a5cff',-.8,.5,.7]].map(([c,x,y,z])=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:glow(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));m.position.set(x,y,z).normalize().multiplyScalar(720);m.scale.set(620,420,1);m.renderOrder=-3;far.add(m);return m});
+const hole=body(pix(128,x=>{const g=x.createRadialGradient(64,64,20,64,64,62);g.addColorStop(0,'#000');g.addColorStop(.18,'#ffd9a0');g.addColorStop(.35,'#c0305a');g.addColorStop(.65,'#3a1060aa');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(0,0,128,128);x.fillStyle='#000';x.beginPath();x.arc(64,64,23,0,7);x.fill()}),.45,.3,70);hole.position.set(-.55,.28,-.8).normalize().multiplyScalar(690);
+const lamp=new THREE.PointLight(0x9fd8ff,.8,38);lamp.position.set(0,0,-6);cam.add(lamp);
+function mood(){const T=performance.now()/1000;hemi.intensity=.3+green*.35;neb.forEach(n=>n.material.opacity=1-green*.75);const s=[70,120,190][planet]+Math.sin(T*.7)*5;hole.scale.set(s,s,1);
+lamp.intensity=under||green<.5?(Math.sin(T*.9)>.97&&Math.sin(T*31)>0?.1:.8):.15;eyes.forEach((g,i)=>g.visible=g.position.distanceTo(eye)>22&&Math.sin(T*.6+i*2.3)>-.2)}
+function sky(){earth.visible=planet===0;skies.forEach((l,i)=>l.forEach(o=>o.visible=i===planet));sun.intensity=[1,.8,.62][planet]}
+function scenery(t){const c=art.getContext('2d'),mix=(a,b)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),t).getHexString();c.clearRect(0,0,2048,768);
+const W=PL[planet];far.background.set(mix(...W.sky));
+stars.material.opacity=1-t*.9;
+[[290,42,0x2a2f45,0x6f9ab8],[330,30,0x454a5e,0x4f8a78],[372,18,0x6c6d76,0x4f8f48]].forEach(([y,amp,a,b],k)=>{const g=c.createLinearGradient(0,y-amp,0,y+170);const tn=v=>planet?new THREE.Color(v).lerp(new THREE.Color(W.base),.65).getHex():v;g.addColorStop(0,mix(tn(a),b));g.addColorStop(1,mix(W.base,W.green));c.fillStyle=g;c.beginPath();c.moveTo(0,768);
+for(let x=0;x<=2048;x+=4){const q=x/2048*6.2832;c.lineTo(x,y+amp*(planet===2?.25:1)*(Math.sin(q*(5+k*3))*.6+Math.sin(q*(13+k*7)+k)*.3+Math.sin(q*(41+k*11))*.12))}c.lineTo(2048,768);c.fill()});tex.needsUpdate=true}
+scenery(0);
+const padG=new THREE.Group();scene.add(padG);add(cyl(8,8,.2,32),0x3a4256,0,.1,0,padG);add(new THREE.TorusGeometry(7,.3,6,40),0xf0b64a,0,.3,0,padG,0x80591a).rotation.x=Math.PI/2;
+const beam=add(cyl(.4,.4,60,8),0xf0b64a,0,30,0,padG,0xf0b64a);beam.material.transparent=true;beam.material.opacity=.18;beam.castShadow=false;
+
+const ship=new THREE.Group();scene.add(ship);
+add(cyl(1.6,2,3),0xdde3ee,0,3,0,ship);add(new THREE.ConeGeometry(1.6,2,12),0xf0b64a,0,5.5,0,ship);add(ball(.6),0x6fd3ff,0,3.4,1.6,ship,0x18506a);
+for(const[x,z]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const l=add(cyl(.15,.15,2.6,6),0x999999,x*1.6,1.1,z*1.6,ship);l.rotation.set(-z*.4,0,x*.4);add(cyl(.5,.5,.15),0x999999,x*2.1,.08,z*2.1,ship)}
+const flame=add(new THREE.ConeGeometry(.9,3,10),0xff9a3c,0,0,0,ship,0xff6a00);flame.rotation.x=Math.PI;
+
+
+const water=add(new THREE.PlaneGeometry(420,420),0x2f6fb0,0,-30,0);water.rotation.x=-Math.PI/2;water.castShadow=false;water.material.transparent=true;water.material.opacity=.8;
+const TYPES={metal:'금속',ice:'얼음',soil:'월석',food:'식량'},COL={metal:0xd98b4a,ice:0x6fd3ff};
+const ore=[];for(let i=0;i<24;i++){const t=i%2?'ice':'metal',a=i*2.4,d=35+i*4,x=Math.cos(a)*d,z=Math.sin(a)*d;const og=new THREE.Group();ore.push({t,x,z,og});og.position.set(x,H(x,z),z);og.userData.cull=true;scene.add(og);
+for(let n=0;n<4;n++)add(new THREE.OctahedronGeometry(.6+n%2*.6),COL[t],(n%3-1)*1.3,.6,n-1.5,og,t==='ice'?0x165070:0x3a1c05)}
+const bots=[];let follow=false,trip=0;
+function robots(dt){const fac=built.filter(b=>b.i===6),want=3+fac.length*2;
+while(bots.length<want){const g=new THREE.Group(),h=fac[Math.floor((bots.length-3)/2)]||{x:0,z:0};scene.add(g);add(box(1.4,.9,1.8),0xf0b64a,0,.9,0,g);add(box(.9,.6,.7),0xdde3ee,0,1.7,.3,g);add(box(.6,.2,.1),0x6fd3ff,0,1.75,.7,g,0x2a90c0);for(const x of[-.8,.8])add(box(.4,.6,2),0x333a4a,x,.35,0,g);
+const load=add(box(.8,.7,.8),0xd98b4a,0,1.7,-.5,g);load.visible=false;g.position.set(h.x+Math.cos(bots.length*2)*11,0,h.z+Math.sin(bots.length*2)*11);bots.push({g,load,o:null,back:false,wait:0})}
+while(bots.length>want)scene.remove(bots.pop().g);
+bots.forEach((b,n)=>{const p=b.g.position,h=fac[Math.floor((n-3)/2)]||{x:0,z:0};if(!b.o)b.o=ore[(trip++*5)%10];
+const tx=b.back?h.x+Math.cos(n*2)*5:b.o.x+Math.cos(n*2)*2,tz=b.back?h.z+Math.sin(n*2)*5:b.o.z+Math.sin(n*2)*2,d=Math.hypot(tx-p.x,tz-p.z);
+if(d>.5){const k=Math.min(d,9*dt)/d;p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k;b.g.rotation.y=Math.atan2(tx-p.x,tz-p.z)}
+else if((b.wait+=dt)>(b.back?.5:PL[planet].mine)){b.wait=0;if(b.back){inv[b.o.t]+=PL[planet].get;inv.soil+=1;b.o=null}else b.load.material.color.set(COL[b.o.t]);b.back=!b.back;b.load.visible=b.back}
+p.y=Math.max(H(p.x,p.z),water.position.y)+(d>.5?0:Math.abs(Math.sin(b.wait*12))*.3)})}
+const M=[
+{n:'태양광',c:{metal:3},pow:3,make(g){add(cyl(.2,.2,2),0x999999,0,1,0,g);add(box(4,.2,2.6),0x2450a0,0,2.2,0,g,0x0a1c40).rotation.x=.5}},
+{n:'채굴기',c:{metal:4,soil:2},pow:-1,make(g){add(box(2.4,1,2.4),0xf0b64a,0,.5,0,g);add(cyl(.2,.2,3),0x8792a8,0,2.2,0,g);g.spin=add(new THREE.ConeGeometry(.8,1.6,6),0xc0c8d8,0,3.8,0,g)}},
+{n:'온실',c:{metal:3,ice:3},pow:-1,make(g){add(box(4,.4,4),0x6a4a32,0,.2,0,g);for(let i=0;i<9;i++)add(new THREE.ConeGeometry(.4,1.3,6),0x6cc85a,i%3*1.2-1.2,1,Math.floor(i/3)*1.2-1.2,g);const d=add(dome(2.8),0xbfefff,0,.3,0,g);d.material.transparent=true;d.material.opacity=.3;d.castShadow=false}},
+{n:'산소 발생기',c:{metal:6,ice:4},pow:-1,air:.12,make(g){add(cyl(1.4,1.8,3),0xdde3ee,0,1.5,0,g);add(cyl(.7,.7,1.6),0x6fd3ff,0,3.8,0,g,0x18506a);g.spin=add(box(3.4,.2,.4),0x8792a8,0,4.8,0,g)}},
+{n:'온난화 탑',c:{metal:8,soil:6},pow:-2,air:.25,make(g){add(cyl(.5,1.6,7,8),0x8792a8,0,3.5,0,g);add(ball(1),0xff8a4a,0,7.5,0,g,0xc04a10);g.spin=add(new THREE.TorusGeometry(1.8,.18,6,20),0xf0b64a,0,6,0,g)}},
+{n:'주거 돔',c:{metal:5,soil:5},pow:-1,make(g){add(dome(3.2),0xe6e9f0,0,0,0,g);add(cyl(3.4,3.4,.5,16),0x5b6680,0,.25,0,g);add(box(1.2,1.6,.6),0xf0b64a,0,.8,3.1,g,0x3a2a08);for(const x of[-1.6,1.6])add(box(.8,.6,.3),0x6fd3ff,x,1.6,2.6,g,0x18506a)}},
+{n:'로봇 공장 (+2대)',c:{metal:10,soil:6},pow:-1,make(g){add(box(5,2.4,4),0x8792a8,0,1.2,0,g);add(box(2,1.6,.3),0xf0b64a,0,.8,2,g,0x3a2a08);add(cyl(.5,.5,2),0x5b6680,1.5,3.4,-1,g);g.spin=add(new THREE.TorusGeometry(.9,.25,6,8),0xf0b64a,-1,3.3,0,g)}}];
+let inv={metal:0,ice:0,soil:0,food:0},terra=0,built=[],folk=[],trees=0,shade=-9,mode='land',sel=0,p,v,fuel,yaw=0,look=-.25,msgT=0,tick=0,saveT=0,power=0;
+const eye=new V(0,22,40),say=(t,d=3)=>{$('msg').textContent=t;msgT=d};
+const cost=c=>Object.entries(c).map(([k,n])=>TYPES[k]+n).join(' ');
+const ghost=add(cyl(2.4,2.4,.3,20),0x8ee07a,0,0,0,scene,0x2a6a20);ghost.material.transparent=true;ghost.material.opacity=.45;ghost.material.depthTest=false;ghost.castShadow=ghost.receiveShadow=false;ghost.visible=false;
+const IY=-300;let under=false,up=null;
+const cave=new THREE.Group();scene.add(cave);
+const rock=(geo,c,x,y,z,e=0)=>{const m=add(geo,c,x,IY+y,z,cave,e);m.castShadow=false;return m};
+rock(box(100,1,100),0x3b3440,0,-.5,0);rock(box(100,1,100),0x17131d,0,18,0);
+for(let i=0;i<120;i++){const a=i/120*6.283,d=45+i%3*2;rock(new THREE.DodecahedronGeometry(4+i%5),i%2?0x40364a:0x30293a,Math.cos(a)*d,i%4*3,Math.sin(a)*d)}
+for(const[x,z]of[[0,0],[-22,-18],[22,-16],[0,24]]){const l=new THREE.PointLight(0xffc070,.9,45);l.position.set(x,IY+9,z);cave.add(l)}
+const gems=[];const move=g=>{const x=Math.random()*70-35,z=Math.random()*70-35;g.m.position.set(x,IY+1.2,z)};
+for(let i=0;i<30;i++){const t=i%2?'ice':'metal',g={t,m:rock(new THREE.OctahedronGeometry(1.2),COL[t],0,0,0,t==='ice'?0x2080b0:0x905010)};g.m.scale.y=1.7;move(g);gems.push(g)}
+const floorH=(x,z)=>under?IY:H(x,z);
+const eyes=Array.from({length:7},(_,i)=>{const g=new THREE.Group(),a=i*.9+.4;for(const k of[-.6,.6]){const m=new THREE.Mesh(new THREE.SphereGeometry(.28,6,6),new THREE.MeshBasicMaterial({color:0xff1a2a,fog:false}));m.position.x=k;g.add(m)}g.position.set(Math.cos(a)*38,IY+3+i%3*3,Math.sin(a)*38);g.lookAt(0,g.position.y,0);cave.add(g);return g});
+rock(box(5,.3,5),0xf0b64a,0,.15,0,0x503a10);
+const crew=[0,1,2,3].map(n=>{const g=new THREE.Group();cave.add(g);add(cyl(.5,.55,1.4),0xf4f4f4,0,1.2,0,g);add(ball(.55),0xf0b64a,0,2.3,0,g,0x503a10);const pick=new THREE.Group();pick.position.set(.7,1.6,0);g.add(pick);add(box(.14,1.4,.14),0x8a5a3a,0,.4,0,pick);add(box(.14,.18,1),0xc8d0e0,0,1,0,pick);
+const load=add(box(.8,.7,.8),0xd98b4a,0,1.6,-.7,g,0x3a1c05);load.visible=false;g.position.set(n*2-3,IY,3);return{g,pick,load,o:null,back:false,wait:0}});
+function miners(dt){crew.forEach((w,n)=>{const p=w.g.position;if(!w.o){w.o=gems.find(o=>!o.busy&&!crew.some(c=>c.o===o))||gems[n]}
+const tx=w.back?n*2-3:w.o.m.position.x,tz=w.back?1:w.o.m.position.z+2,d=Math.hypot(tx-p.x,tz-p.z);w.pick.rotation.x=0;
+if(d>.3){const k=Math.min(d,7*dt)/d;p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k;w.g.rotation.y=Math.atan2(tx-p.x,tz-p.z)}
+else{w.g.rotation.y=Math.PI;w.wait+=dt;if(!w.back)w.pick.rotation.x=Math.abs(Math.sin(w.wait*7))*1.6;
+if(w.wait>(w.back?.6:3.5)){w.wait=0;if(w.back){inv[w.o.t]+=3;inv.soil+=1;w.o=null}else{w.load.material.color.set(COL[w.o.t]);move(w.o)}
+w.back=!w.back;w.load.visible=w.back}}})}
+function dive(){under=!under;follow=false;if(under){up=eye.clone();eye.set(0,IY+9,24);yaw=0;look=-.3;say('지하 광산이에요.\n인부 4명이 광석을 캐서 자동으로 모아 줘요.',4)}else{eye.copy(up);say('지상으로 올라왔어요.',2)}$('dive').textContent=under?'지상 ↑':'지하 ↓'}
+function target(){const d=new V(0,0,-1).applyEuler(new THREE.Euler(look,yaw,0,'YXZ')),q=eye.clone();for(let i=0;i<150;i++){q.addScaledVector(d,1);if(q.y<=floorH(q.x,q.z)){q.y=floorH(q.x,q.z);return q}}return null}
+function spawn(i,x,z){const g=new THREE.Group();g.position.set(x,H(x,z),z);g.userData.cull=true;M[i].make(g);if(planet===2)add(cyl(3.8,1.6,1.4,10),0x8a92a8,0,-.75,0,g);const warn=add(new THREE.OctahedronGeometry(.9),0xff3a2a,0,9.5,0,g,0xc01000);warn.visible=false;scene.add(g);built.push({i,x,z,g,warn})}
+const clear=q=>Math.hypot(q.x,q.z)>9&&Math.abs(q.x)<900&&Math.abs(q.z)<900&&!built.some(b=>Math.hypot(b.x-q.x,b.z-q.z)<6);
+function place(){if(under)return say('지하는 인부들이 알아서 캐요.',2);const q=target(),m=M[sel];if(!q)return say('바닥을 바라봐 주세요.',2);if(!clear(q))return say('여기는 좁아요. 떨어진 곳을 고르세요.',2);
+if(Object.entries(m.c).some(([k,n])=>inv[k]<n))return say('자원이 부족해요: '+cost(m.c),2);
+if(planet!==2&&q.y<-2.5)return say('낮은 곳은 물에 잠겨요. 높은 곳에 설치하세요.',2);
+for(const k in m.c)inv[k]-=m.c[k];spawn(sel,q.x,q.z);const o=sel===1&&ore.find(o=>Math.hypot(o.x-q.x,o.z-q.z)<7);const short=built.reduce((n,b)=>n+M[b.i].pow,0)<0;say(m.n+' 설치'+(short?'\n전력이 부족해요! 태양광을 더 지으세요.':'')+(o?`\n광맥 발견! ${TYPES[o.t]}을 캡니다.`:''),2);save()}
+function remove(){if(under)return;const q=target();if(!q)return;const i=built.findIndex(b=>Math.hypot(b.x-q.x,b.z-q.z)<4);if(i<0)return say('해체할 기계를 바라봐 주세요.',2);
+const b=built[i];for(const k in M[b.i].c)inv[k]+=M[b.i].c[k];scene.remove(b.g);built.splice(i,1);while(folk.length>rooms())scene.remove(folk.pop().n);say('해체하고 자원을 돌려받았어요.',2);save()}
+const rooms=()=>built.filter(b=>b.i===5).length*3;
+function addFolk(){const h=built.filter(b=>b.i===5),b=h[Math.floor(folk.length/3)%h.length]||{x:0,z:0},n=new THREE.Group();n.userData.cull=true;scene.add(n);add(cyl(.4,.45,1.1),[0xff7a6b,0x6fd3ff,0x8ee07a,0xf0b64a][folk.length%4],0,1.1,0,n);add(ball(.45),0xf4f4f4,0,2,0,n);folk.push({n,x:b.x,z:b.z,a:folk.length*2})}
+function invite(){if(folk.length>=rooms())return say('주거 돔을 더 지어야 해요. (돔 1개에 3명)');if(inv.food<3)return say('식량 3이 필요해요. 온실을 지으세요.');if(terra<10)return say('테라포밍 10%가 넘어야 사람이 올 수 있어요.');inv.food-=3;addFolk();say(`주민 도착! (${folk.length}명)`+(folk.length===10?'\n마을이 완성됐어요!':''));save()}
+function save(){if(mode!=='ghost')return;try{localStorage.setItem('moon3',JSON.stringify({pl:planet,inv,terra,f:folk.length,b:built.map(b=>[b.i,b.x,b.z])}))}catch(e){}}
+function menu(){const el=$('menu');el.innerHTML='';
+const mk=(t,fn)=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>{e.blur();fn()};el.append(e);return e};
+M.forEach((m,i)=>mk(`${i+1}. ${m.n}: ${cost(m.c)}`,()=>{sel=i;follow=false;el.classList.remove('open');say(m.n+' 선택\n땅을 보고 설치(E)하세요.',3);menu()}).style.borderColor=i===sel?'var(--gold)':'');
+mk('주민 초대: 식량3',invite);mk(seen?'엔딩 다시 보기':'엔딩 미리 보기',()=>{el.classList.remove('open');ending()});mk('스토리 다시 보기',()=>{el.classList.remove('open');play()});let armed=false;mk('처음부터',()=>{if(!armed){armed=true;return say('한 번 더 누르면 저장이 지워져요.')}try{localStorage.removeItem('moon3');localStorage.removeItem('moon3end')}catch(e){}mode='reset';location.reload()})}
+$('shopbtn').onclick=e=>{e.target.blur();if(mode!=='ghost')return say('착륙한 뒤에 상점이 열려요.',2);menu();$('menu').classList.toggle('open')};
+$('dive').onclick=e=>{e.target.blur();if(mode==='ghost')dive();else say('착륙한 뒤에 내려갈 수 있어요.',2)};
+$('watch').onclick=e=>{e.target.blur();if(mode==='ghost'){if(under)dive();follow=!follow;say(follow?'로봇을 따라가요. 이동하면 해제돼요.':'자유 비행',2)}};
+const drift=new V(),plat=add(cyl(7,3,2,10),0x8a92a8,0,-1.1,0);plat.visible=false;
+function setPlanet(n){calm();planet=n;if(under)dive();
+built.forEach(b=>scene.remove(b.g));built.length=0;folk.forEach(f=>scene.remove(f.n));folk.length=0;bots.forEach(b=>scene.remove(b.g));bots.length=0;
+scene.children.filter(o=>o.userData.tree).forEach(o=>scene.remove(o));trees=0;terra=0;shade=-9;drift.set(0,0,0);
+chunks.forEach(m=>{scene.remove(m);m.geometry.dispose()});chunks.clear();
+ore.forEach(o=>o.og.position.y=H(o.x,o.z));ship.position.set(0,0,0);plat.visible=n===2;plat.position.y=-1.1;eye.set(0,14,40);yaw=0;look=-.25;follow=false;stream(eye,99)}
+$('travel').onclick=()=>{if(terra<100||planet>1)return;$('menu').classList.remove('open');setPlanet(planet+1);$('travel').style.display='none';save();
+say(planet===1?'화성 도착! 땅이 단단해서 로봇이 오래 캐지만\n한 번에 두 배를 가져와요.':'목성형 행성 도착! 땅이 없어 모두 둥둥 떠다녀요.\n관성 때문에 천천히 멈춰요.',7)};
+const me=new THREE.Group(),rotors=[];scene.add(cam);cam.add(me);me.visible=false;me.scale.setScalar(.48);
+{const part=(geo,c,x,y,z,e=0)=>{const m=add(geo,c,x,y,z,me,e);m.castShadow=m.receiveShadow=false;return m};
+part(box(.9,.35,.9),0xe8ecf4,0,0,0);part(box(.6,.16,.6),0xf0b64a,0,.24,0,0x3a2a08);part(ball(.17),0x6fd3ff,0,-.2,-.35,0x1a6a9a);part(ball(.08),0xff5a4a,0,.1,.48,0xa01000);
+for(const[x,z]of[[1,1],[1,-1],[-1,1],[-1,-1]]){part(box(.1,.1,1),0x5b6680,x*.55,0,z*.55).rotation.y=x*z*.785;part(cyl(.1,.1,.25,8),0x333a4a,x*.9,.14,z*.9);rotors.push(part(box(1,.03,.1),0x9aa8c8,x*.9,.3,z*.9))}}
+function start(){mode='ghost';flame.visible=false;ship.position.set(0,0,0);ship.rotation.set(0,0,0);padG.visible=false;ghost.visible=true;follow=true;me.visible=true;menu()}
+let pit=.5,drag=null;const cv=R.domElement;cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button===0){if(mode==='ghost')place();return}e.preventDefault();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}};
+cv.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;yaw-=dx*.006;look=Math.max(-1.45,Math.min(1.2,look-dy*.005));pit=Math.max(.1,Math.min(1.35,pit+dy*.005));drag.x=e.clientX;drag.y=e.clientY};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+const keys={},map={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d',shift:'c'};
+function key(k,on){k=k.toLowerCase();k=map[k]||k;if(intro&&on)return;if(on&&!keys[k]&&mode==='ghost'){if(k==='e')place();if(k==='x')remove();if(k>='1'&&k<='7'){sel=k-1;menu()}}keys[k]=on}
+const code=e=>e.code.startsWith('Key')?e.code[3]:e.key;
+addEventListener('keydown',e=>{if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();key(code(e),true)});addEventListener('keyup',e=>key(code(e),false));
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);key(b.dataset.k,true)};b.onpointerup=b.onpointercancel=()=>key(b.dataset.k,false)});
+let intro=false,scene_=0,st=0,script,seen=false;try{seen=!!localStorage.getItem('moon3end')}catch(e){}const film=$('film').getContext('2d');
+const LINES=['2040년, 지구는\n푸르고 평화로운 별이었습니다.','하지만 연기와 열기가\n하늘을 뒤덮기 시작했습니다.','2087년, 바다는 차오르고\n도시가 하나둘 잠겼습니다.','땅은 갈라지고\n식량을 키울 곳이 사라졌습니다.','인류는 결정했습니다.\n달, 화성, 그 너머를 새 터전으로.','사람이 가기엔 너무 위험한 곳.\n선발대 드론이 만들어졌습니다.','그 드론이 바로 당신입니다.\n전원 켜짐. 시스템 정상.','로봇들을 싣고\n선발대 로켓이 날아오릅니다.','긴 우주를 건너\n달이 가까워집니다.','첫 임무: 착륙 후\n인류의 새 집을 만드세요.'];
+function box2(c,x,y,w,h){film.fillStyle=c;film.fillRect(x|0,y|0,Math.ceil(w),Math.ceil(h))}
+function disc(x,y,r,f){r|=0;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r)box2(f(i,j),x+i,y+j,1,1)}
+function drone(x,y,t){box2('#8792a8',x-24,y-2,48,3);for(const k of[-24,24]){box2('#5b6680',x+k-2,y-7,4,6);const w=(t*30|0)%2?22:8;box2('#e8ecf4',x+k-w/2,y-9,w,2)}disc(x,y+2,10,()=>'#e8ecf4');box2('#f0b64a',x-10,y-2,20,3);disc(x,y+4,4,()=>t%1<.8?'#6fd3ff':'#1c4a66');box2('#5b6680',x-9,y+11,3,7);box2('#5b6680',x+6,y+11,3,7)}
+const earthAt=(x,y,R_,t,sea,land)=>disc(x,y,R_,(i,j)=>Math.sin((i+t*6)*.15+Math.sin(j*.13)*2)+Math.sin(j*.21)>.7?land:sea);
+function rocket(x,y,t){box2('#e8ecf4',x-6,y,12,24);box2('#f0b64a',x-3,y-7,6,7);box2('#6fd3ff',x-3,y+5,6,6);box2('#d04a3a',x-11,y+17,5,10);box2('#d04a3a',x+6,y+17,5,10);for(let n=0;n<18;n++)box2(n%2?'#ff9a3c':'#ffd860',x-2+Math.sin(n*9+t*20)*(2+n*.3),y+26+n*2,4,4)}
+function city(n0,h0){for(let n=0;n<11;n++){const h=h0+n*n0%40;box2('#1a1420',n*18,110-h,14,h+10);for(let y=0;y<h-6;y+=7)box2('#f0b64a',n*18+3,114-h+y,2,3)}}
+function frame(t){if(script===END)return endFrame(t);const S=scene_,k=Math.min(1,t/5),mix=(a,b)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),k).getHexString();
+box2('#05070d',0,0,192,120);for(let i=0;i<60;i++)box2(i%7?'#8898b8':'#fff',(Math.abs(Math.sin(i*12.9)*4375)+(S===8?t*40*(1+i%3):t*2))%192,Math.abs(Math.sin(i*78.2)*9631)%120,S===8?3:1,1);
+if(S===0){earthAt(96,60,26+k*14,t,'#2d6ed7','#50aa5a');disc(170,22,7,()=>'#c8c8cc')}
+if(S===1){earthAt(96,66,38,t,mix(0x2d6ed7,0x9a4a30),mix(0x50aa5a,0xd0a050));for(let n=0;n<26;n++)disc(48+n*37%100,100-(t*11+n*17)%85,2+n%3,()=>'#6a625c')}
+if(S===2){box2(mix(0x5a3a50,0xc0582a),0,0,192,120);disc(150,30,14+k*8,()=>'#ffd060');city(37,25);const y=110-k*42;for(let x=0;x<192;x+=4)box2('#2a6a9a',x,y+Math.sin(x*.1+t*3)*2,4,120-y)}
+if(S===3){box2(mix(0x7ab8e8,0xd8803a),0,0,192,120);disc(40,28,16,()=>'#fff0a0');box2(mix(0x50aa5a,0x9a6a3a),0,78,192,42);for(let n=0;n<12;n++){let x=n*17+4;for(let y=80;y<80+k*40;y+=3){x+=Math.sin(y+n*7)*2.5;box2('#4a2a18',x,y,2,3)}}for(let n=0;n<7;n++){const x=20+n*25,h=18-k*8;box2(mix(0x3a8a3a,0x7a5a2a),x,90-h,2,h);box2(mix(0x6cc85a,0x8a6a3a),x-3,90-h+k*6,8,3)}}
+if(S===4){const P=[[30,60,16,'#2d6ed7'],[76,60,7,'#c8c8cc'],[118,60,11,'#c0603a'],[164,60,21,'#d8a870']];P.forEach(([x,y,R_,c],n)=>{if(t>n*1.1){disc(x,y,R_,(i,j)=>n===3&&(j+40)%8<3?'#a87850':c);box2('#f0b64a',x-R_,y+28,R_*2,2)}});for(let x=48;x<48+Math.min(1,t/5)*90;x+=6)box2('#6fd3ff',x,30+Math.sin(x*.07)*6,3,2)}
+if(S===5){box2('#1c2744',0,0,192,120);box2('#444e68',0,92,192,28);for(let x=-(t*14%24);x<192;x+=24)box2('#2a3048',x,96,12,5);for(const x of[40,152]){const sw=Math.sin(t*3+x)*8;box2('#f0b64a',x,0,5,40+sw);box2('#c8d0e0',x-4,40+sw,13,4)}drone(96,66,t<4?0:t)}
+if(S===6){for(let y=0;y<100;y++)box2('#1c2744',96-12-y*.45,y,24+y*.9,1);box2('#444e68',40,100,112,4);drone(96,82-k*30+Math.sin(t*4)*2,t);for(let n=0;n<Math.min(10,t*2);n++)box2('#8ee07a',56+n*8,108,6,6)}
+if(S===7){disc(96,185+t*6,90,(i,j)=>Math.sin(i*.09)+Math.sin(j*.17+i*.05)>.8?'#50a05a':'#2d6ed7');const y=t<2?66:66-(t-2)**2*4;rocket(96+(t<2?Math.sin(t*50):0),y,t)}
+if(S===8){earthAt(30-t*3,28,16-t,t,'#2d6ed7','#50aa5a');disc(150,66,12+t*6,(i,j)=>(i*5+j*3)%11?'#c8c8cc':'#909098');film.save();film.translate(70+k*25,70);film.rotate(1.2);rocket(0,-12,t);film.restore()}
+if(S===9){disc(96,240,160,(i,j)=>(i*5+j*7)%23?'#a8a8b0':'#80808a');const y=Math.min(58,t*16);rocket(64,y,y<58?t:0);if(y>=58){box2('#a8a8b0',50,88,30,20);const u=Math.min(1,(t-3.7)/2);if(u>0)drone(64+u*68,66-u*30+Math.sin(t*4)*2,t)}}
+if(t<.6){film.globalAlpha=1-t/.6;box2('#000',0,0,192,120);film.globalAlpha=1}}
+const END=['세 개의 별에\n푸른 숨결이 돌아왔습니다.','그러나 우주의 어둠도\n그 빛을 보았습니다.','별이 하나씩 삼켜지고\n기지의 불빛이 흔들립니다.','돌아올 수 없다는 것을 알면서\n드론은 어둠을 향해 날아갑니다.','남은 전력을 모두 빛으로.\n……전원 꺼짐.','수십 년 뒤, 한 아이가\n밤하늘의 작은 별을 가리킵니다.\n"저 별이 우리를 지켜줬대."',''];
+function endFrame(t){const S=scene_,k=Math.min(1,t/5);box2('#05040c',0,0,192,120);
+for(let i=0;i<90;i++){const x=Math.abs(Math.sin(i*12.9)*4375)%192,y=Math.abs(Math.sin(i*78.2)*9631)%120;if((S===1||S===2)&&Math.hypot(x-180,y-20)<k*(S===1?80:190))continue;box2(i%6?'#8898c8':'#fff',x,y,1,1)}
+const P=[[40,72,15],[92,54,11],[140,78,20]];
+if(S<3){if(S)disc(186,14,S===1?10+k*30:44+k*14,(i,j)=>{const d=Math.hypot(i,j),R_=S===1?10+k*30:44+k*14;return d>R_-3?'#c0305a':d>R_-6?'#3a1060':'#000'});P.forEach(([x,y,r],n)=>{if(S===2&&t>1.4*(3-n)&&Math.sin(t*20)<.8)return;earthAt(x,y,r,t,'#2d6ed7','#5ac06a')})}
+if(S===3){disc(150,56,34+k*8,(i,j)=>Math.hypot(i,j)>31+k*8?'#c0305a':'#000');drone(30+k*100,80-k*22+Math.sin(t*4)*2,t)}
+if(S===4){if(t<2)drone(130,58,t*3);else{const r=(t-2)*55;disc(130,60,Math.min(150,r),(i,j)=>{const d=Math.hypot(i,j)/r;return d<.5?'#fff':d<.8?'#bfeaff':'#6fd3ff'})}}
+if(S===5){box2('#141a3a',0,0,192,70);for(let i=0;i<40;i++)box2('#dfe8ff',i*47%192,i*29%66,1,1);box2('#1e4a34',0,88,192,32);city(29,12);box2('#e8ecf4',164,76,7,12);disc(167,72,4,()=>'#f0c8a0');box2('#f0c8a0',169,70,8,2);disc(178,22,2+(Math.sin(t*3)>0),()=>'#6fd3ff')}
+if(S===6){if(t>1.5&&t%1<.6)box2('#6fd3ff',95,59,3,3);if(t>4&&t%3<2.6){box2('#ff1a2a',64,42,4,2);box2('#ff1a2a',124,42,4,2)}if(t>3)$('line').textContent=`신호 감지… 전원 켜짐.\n\n— 끝 —\n함께한 주민 ${folk.length}명 · 남긴 기계 ${built.length}대`}
+if(t<.8){film.globalAlpha=1-t/.8;box2('#000',0,0,192,120);film.globalAlpha=1}}
+function show(n){scene_=n;st=0;const last=script===END&&n===END.length-1;$('line').textContent=last?'':script[n]+`\n${n+1} / ${script.length}`;$('next').textContent=last?'마을로 돌아가기':'다음 ▶';$('skip').style.display=last?'none':''}
+function ending(real){intro=true;script=END;if(real){seen=true;try{localStorage.setItem('moon3end','1')}catch(e){}}$('msg').textContent='';$('travel').style.display='none';$('intro').style.display='flex';show(0)}
+function play(){script=LINES;intro=true;$('intro').style.display='flex';show(0)}
+function end(){intro=false;$('intro').style.display='none';for(const k in keys)keys[k]=false;if(mode==='land')reset()}
+$('skip').onclick=end;$('next').onclick=e=>{e.target.blur();scene_<script.length-1?show(scene_+1):end()};
+function reset(){mode='land';p=new V(45,80,40);v=new V(-2,0,-2);fuel=100;yaw=0;say('황금색 착륙장에 내려앉으세요.\n상승 버튼(Space)으로 감속합니다.',6)}
+function land(dt){const ix=(keys.d?1:0)-(keys.a?1:0),iz=(keys.s?1:0)-(keys.w?1:0),up=keys[' ']&&fuel>0,a=new V(ix,0,iz).applyAxisAngle(new V(0,1,0),yaw);
+v.y-=1.62*dt;if(up){v.y+=4.5*dt;fuel=Math.max(0,fuel-3.5*dt)}v.x+=a.x*2.5*dt;v.z+=a.z*2.5*dt;p.addScaledVector(v,dt);
+const gy=H(p.x,p.z);flame.visible=!!up;ship.position.copy(p);ship.rotation.set(a.z*.18,0,-a.x*.18);
+if(p.y<=gy){if(-v.y<=3.5&&Math.hypot(v.x,v.z)<=2&&Math.hypot(p.x,p.z)<=7){start();say('착륙 성공! 로봇 3대가 자원을 캐러 나가요.\n자원이 모이면 상점에서 기계를 사세요.',6);save()}else{reset();say('충돌했어요. 천천히, 착륙장 안에 내려앉으세요.',4)}return}
+cam.position.set(p.x+Math.sin(yaw)*Math.cos(pit)*28,p.y+Math.sin(pit)*28,p.z+Math.cos(yaw)*Math.cos(pit)*28);cam.lookAt(p.x,p.y-4,p.z);
+$('stat').textContent=`고도 ${(p.y-gy).toFixed(0)} m\n하강 ${(-v.y).toFixed(1)} (3.5 이하)\n수평 ${Math.hypot(v.x,v.z).toFixed(1)} (2 이하)\n연료 ${fuel.toFixed(0)}%`;
+$('goal').textContent=`착륙장까지 ${Math.hypot(p.x,p.z).toFixed(0)} m`}
+function paint(){sky();green=terra/100;sources=[[0,0],...built.filter(b=>M[b.i].air).map(b=>[b.x,b.z])];grassKey='';chunks.forEach(tint);scenery(green);scene.fog.color.set(PL[planet].base).multiplyScalar(.3).lerp(new THREE.Color(PL[planet].green),green);water.position.y=green<.3||planet===2?-30:-9+(green-.3)*9;
+while(trees<Math.floor((terra-25)*1.2)){const x=Math.random()*320-160,z=Math.random()*320-160,y=H(x,z)+(planet===2?Math.random()*10-4:0);trees++;if((planet!==2&&y<-2)||Math.hypot(x,z)<14)continue;const t=new THREE.Group();t.position.set(x,y,z);t.userData.cull=t.userData.tree=true;scene.add(t);if(planet===2)add(cyl(2,.4,1.6,7),0x8a6a4a,0,-.8,0,t);add(cyl(.22,.38,1.8,6),0x6a4a32,0,.9,0,t);const kind=trees%5;
+if(kind<2)for(let n=0;n<3;n++)add(new THREE.ConeGeometry(1.6-n*.35,1.8,8),[0x2f7a3a,0x3a8a42,0x4a9a4a][n],0,2.2+n*.9,0,t);
+else for(const[a,b,c,q]of[[0,2.9,0,1.3],[.8,2.4,.3,.8],[-.7,2.5,-.4,.9]])add(new THREE.IcosahedronGeometry(q,0),kind===4?0xf0a0b8:0x5aaa48,a,b,c,t);t.scale.setScalar(.05);t.userData.size=.7+Math.random()*.8}}
+const waterGeo=new THREE.PlaneGeometry(420,420,56,56);water.geometry.dispose();water.geometry=waterGeo;
+water.material=new THREE.MeshPhongMaterial({color:0x2f7fc0,specular:0xcfefff,shininess:70,transparent:true,opacity:.82,flatShading:true});
+const GN=2200,grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.3,.85,4),mat(0xffffff,0x2a4a18),GN),dummy=new THREE.Object3D(),tc=new THREE.Color();grass.frustumCulled=false;grass.receiveShadow=false;grass.setColorAt(0,tc.set(0x5ab04a));grass.count=0;scene.add(grass);let grassKey='';
+function sow(cx,cz){let n=0;if(planet!==2&&green>.04)for(let i=-24;i<24&&n<GN;i++)for(let j=-24;j<24&&n<GN;j++){const gx=cx*8+i*2.5,gz=cz*8+j*2.5,q=rnd(gx,gz),x=gx+q*2.4,z=gz+rnd(gz,gx)*2.4,y=H(x,z),g=greenAt(x,z);
+if(q>g*.85||y<water.position.y+.4||y>6||Math.hypot(x,z)<9||built.some(b=>Math.hypot(b.x-x,b.z-z)<4))continue;const fl=rnd(x,z)<.07&&green>.45;dummy.position.set(x,y+.35,z);dummy.rotation.y=q*9;dummy.scale.set(fl?1.5:1,fl?.7:.6+q,fl?1.5:1);dummy.updateMatrix();grass.setMatrixAt(n,dummy.matrix);tc.set(fl?[0xff8ab0,0xffe060,0xffffff][n%3]:n%2?0x8ee05a:0x6cc04a);grass.setColorAt(n++,tc)}
+grass.count=n;grass.instanceMatrix.needsUpdate=true;if(grass.instanceColor)grass.instanceColor.needsUpdate=true}
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x555a66,transparent:true,opacity:0}),puff=new THREE.IcosahedronGeometry(1,1);
+const clouds=Array.from({length:18},(_,i)=>{const g=new THREE.Group();for(let n=0;n<6;n++){const m=new THREE.Mesh(puff,cloudMat);m.position.set(n*4-10,Math.random()*2,Math.random()*6-3);m.scale.set(3+Math.random()*3,1.6+Math.random()*1.4,3+Math.random()*2);g.add(m)}g.position.set(Math.random()*360-180,34+Math.random()*14,Math.random()*360-180);scene.add(g);return g});
+const birds=Array.from({length:14},(_,i)=>{const g=new THREE.Group();for(const k of[-1,1])add(box(1.1,.08,.4),0xffffff,k*.55,0,0,g,0x333333).castShadow=false;scene.add(g);return g});
+const sparks=[],scorch=[],spGeo=new THREE.IcosahedronGeometry(.6,0),fire=[0xffe070,0xff8a30,0xd03a10,0x555050].map(c=>new THREE.MeshBasicMaterial({color:c}));
+function spark(at,v,life,c){const m=new THREE.Mesh(spGeo,fire[c]);m.position.copy(at);scene.add(m);sparks.push({m,v,life})}
+let meteor=null,nextHit=40,shake=0;
+function strike(){const gens=built.filter(b=>M[b.i].air===.12);if(!gens.length)return;const b=gens[Math.random()*gens.length|0],to=new V(b.x,H(b.x,b.z)+1,b.z),m=add(new THREE.DodecahedronGeometry(2.4),0x4a2a1a,0,0,0,scene,0xc04a10);meteor={b,to,from:to.clone().add(new V(70,100,-50)),m,t:0};say('⚠️ 운석 접근!\n산소 발생기를 향해 떨어집니다.',4)}
+function impact(){const{b,to,m}=meteor;scene.remove(m);meteor=null;shake=1;for(let i=0;i<60;i++)spark(to,new V(Math.random()*24-12,Math.random()*18,Math.random()*24-12),.6+Math.random(),i%4);
+const d=new THREE.Mesh(new THREE.CircleGeometry(5,14),new THREE.MeshBasicMaterial({color:0x1a120e,transparent:true,opacity:.75,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(to.x,to.y-.8,to.z);scene.add(d);scorch.push({m:d,life:60});
+const i=built.indexOf(b);if(i>=0){scene.remove(b.g);built.splice(i,1);terra=Math.max(0,terra-2);shade=-9;say('💥 산소 발생기가 부서졌어요!\n상점에서 다시 지어 주세요.',5);save()}}
+const TN=4000,TL=9,tPos=new Float32Array(TN*18),tBorn=new Float32Array(TN*6).fill(-99),tCol=new Float32Array(TN*18),tGeo=new THREE.BufferGeometry();
+tGeo.setAttribute('position',new THREE.BufferAttribute(tPos,3));tGeo.setAttribute('born',new THREE.BufferAttribute(tBorn,1));tGeo.setAttribute('col',new THREE.BufferAttribute(tCol,3));
+const tMat=new THREE.ShaderMaterial({uniforms:{now:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,
+vertexShader:'attribute float born;attribute vec3 col;uniform float now;varying float a;varying vec3 c;void main(){a=clamp(1.-(now-born)/'+TL+'.,0.,1.);c=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'varying float a;varying vec3 c;void main(){if(a<=0.)discard;gl_FragColor=vec4(c,a*.75);}'});
+const tracks=new THREE.Mesh(tGeo,tMat);tracks.frustumCulled=false;scene.add(tracks);let tHead=0,tTime=0;
+function mark(a,b,side,w,color){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l,c=new THREE.Color(color),q=[];
+for(const[t,e]of[[0,-1],[0,1],[.7,-1],[.7,-1],[0,1],[.7,1]]){const x=a.x+dx*t+nx*(side+e*w),z=a.z+dz*t+nz*(side+e*w);q.push(x,H(x,z)+.12,z)}
+tPos.set(q,tHead*18);tBorn.fill(tTime,tHead*6,tHead*6+6);for(let i=0;i<6;i++)tCol.set([c.r,c.g,c.b],tHead*18+i*3);tHead=(tHead+1)%TN;for(const k in tGeo.attributes)tGeo.attributes[k].needsUpdate=true}
+function detail(dt){tTime+=dt;tMat.uniforms.now.value=tTime;
+for(const{g}of bots){const p=g.position,last=g.userData.last||(g.userData.last=p.clone()),dist=Math.hypot(p.x-last.x,p.z-last.z);
+if(dist<.7)continue;if(dist<6&&planet!==2&&H(p.x,p.z)>=water.position.y){const col=new THREE.Color(PL[planet].base).multiplyScalar(.28).getHex();for(const k of[-.95,.95])mark(last,p,k,.24,col)}last.copy(p)}}
+function calm(){tBorn.fill(-99);tGeo.attributes.born.needsUpdate=true;if(meteor){scene.remove(meteor.m);meteor=null}for(const a of[sparks,scorch]){a.forEach(o=>scene.remove(o.m));a.length=0}nextHit=40;shake=0;grassKey=''}
+function eco(dt){const T=performance.now()/1000,cx=Math.floor(eye.x/8),cz=Math.floor(eye.z/8),key=cx+','+cz+','+built.length;if(key!==grassKey){grassKey=key;sow(cx,cz)}
+if(water.position.y>-20){const P=waterGeo.attributes.position;for(let i=0;i<P.count;i++){const x=P.getX(i)+water.position.x,z=water.position.z-P.getY(i);P.setZ(i,Math.sin(x*.18+T*1.6)*.22+Math.cos(z*.23+T*1.2)*.2)}P.needsUpdate=true}
+const wrap=(v,c)=>c+((v-c+180)%360+360)%360-180;cloudMat.opacity=Math.max(0,Math.min(.85,(terra-30)/40));clouds.forEach(c=>{c.visible=cloudMat.opacity>0&&!under;c.position.x=wrap(c.position.x+dt*2.5,eye.x);c.position.z=wrap(c.position.z,eye.z)});
+birds.forEach((b,i)=>{b.visible=terra>70&&!under;const a=T*.3+i*.22+(i>6?3:0),R_=30+i%5*4;b.position.set(Math.cos(a)*R_,22+i%4*2+Math.sin(T+i),Math.sin(a)*R_);b.rotation.y=-a;b.children.forEach((w,k)=>w.rotation.z=(k?-1:1)*Math.sin(T*9+i)*.6)});
+scene.children.forEach(o=>{if(o.userData.size&&o.scale.x<o.userData.size)o.scale.addScalar(dt*.4)});
+if(!meteor&&built.some(b=>M[b.i].air===.12)&&(nextHit-=dt)<=0){strike();nextHit=45+Math.random()*45}
+if(meteor){meteor.t+=dt/4.5;meteor.m.position.lerpVectors(meteor.from,meteor.to,Math.min(1,meteor.t));meteor.m.rotation.x+=dt*5;spark(meteor.m.position,new V(Math.random()*4-2,Math.random()*4,Math.random()*4-2),.5,Math.random()*3|0);if(meteor.t>=1)impact()}
+for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.v.y-=14*dt;p.m.position.addScaledVector(p.v,dt);p.m.scale.setScalar(Math.max(.05,p.life));if((p.life-=dt)<=0){scene.remove(p.m);sparks.splice(i,1)}}
+for(let i=scorch.length-1;i>=0;i--)if((scorch[i].life-=dt)<=0){scene.remove(scorch[i].m);scorch.splice(i,1)}
+if(shake>0){shake-=dt;cam.position.x+=(Math.random()-.5)*shake*1.5;cam.position.y+=(Math.random()-.5)*shake*1.5}}
+function fly(dt){const f=(keys.s?1:0)-(keys.w?1:0),r=(keys.d?1:0)-(keys.a?1:0),m=new V(r,0,f).applyAxisAngle(new V(0,1,0),yaw);drift.lerp(m.multiplyScalar(PL[planet].speed),planet===2?Math.min(1,dt*1.2):1);eye.addScaledVector(drift,dt);eye.y+=((keys[' ']?1:0)-(keys.c?1:0))*20*dt;
+eye.x=Math.max(-900,Math.min(900,eye.x));eye.z=Math.max(-900,Math.min(900,eye.z));if(!under)eye.y=Math.max(H(eye.x,eye.z)+4,Math.min(120,eye.y));
+robots(dt);miners(dt);if(follow&&(keys.w||keys.a||keys.s||keys.d||keys[' ']||keys.c))follow=false;
+if(under){eye.x=Math.max(-38,Math.min(38,eye.x));eye.z=Math.max(-38,Math.min(38,eye.z));eye.y=Math.max(IY+3,Math.min(IY+15,eye.y))}
+if(follow){const t=bots[0].g.position;eye.set(t.x+Math.sin(yaw)*16,t.y+8,t.z+Math.cos(yaw)*16);eye.y=Math.max(eye.y,H(eye.x,eye.z)+4);look=-.42}
+cam.position.copy(eye);cam.rotation.set(look,yaw,0,'YXZ');
+const sx_=(keys.d?1:0)-(keys.a?1:0),fz_=(keys.s?1:0)-(keys.w?1:0);me.position.set(0,-1.3+Math.sin(performance.now()/300)*.05,-4);me.rotation.x+=(.3+fz_*.25-me.rotation.x)*.12;me.rotation.z+=(-sx_*.35-me.rotation.z)*.12;rotors.forEach((o,i)=>o.rotation.y+=dt*(i%2?38:-38));
+const q=target();ghost.visible=!!q;if(q){ghost.position.set(q.x,q.y+.4,q.z);const ok=clear(q);ghost.visible=!under;ghost.material.color.set(ok?0x8ee07a:0xff5a4a);ghost.material.emissive.set(ok?0x2a6a20:0x701a10)}
+let supply=0;for(const b of built)if(M[b.i].pow>0)supply+=M[b.i].pow;
+const on=[];for(const b of [...built].sort((x,y)=>(M[y.i].air||0)-(M[x.i].air||0))){const u=-M[b.i].pow;if(u>0&&supply>=u){supply-=u;on.push(b)}}power=supply;for(const b of built)b.warn.visible=M[b.i].pow<0&&!on.includes(b);const rate=on.reduce((n,b)=>n+(M[b.i].air||0),0);
+for(const b of on){if(b.g.spin)b.g.spin.rotation.y+=dt*4;terra=Math.min(100,terra+(M[b.i].air||0)*PL[planet].air*dt)}
+if((tick+=dt)>=5){tick=0;for(const b of on){if(b.i===1){const o=ore.find(o=>Math.hypot(o.x-b.x,o.z-b.z)<7);if(o)inv[o.t]+=3;else inv.soil+=2}if(b.i===2)inv.food+=1}inv.metal+=Math.floor(folk.length/3)}
+if(Math.floor(terra)!==shade){shade=Math.floor(terra);paint()}eco(dt);
+for(const n of folk){n.a+=dt*.4;const x=n.x+Math.cos(n.a)*5,z=n.z+Math.sin(n.a)*5;n.n.position.set(x,Math.max(H(x,z),water.position.y),z)}
+if(planet===2){const T=performance.now()/1000,bob=o=>o.position.y=Math.sin(T*1.3+o.position.x*.3+o.position.z*.2)*1.3;built.forEach(b=>bob(b.g));folk.forEach(n=>bob(n.n));bots.forEach(b=>bob(b.g));ore.forEach(o=>bob(o.og));bob(ship);plat.position.y=ship.position.y-1.1;if(!under)cam.position.y+=Math.sin(T)*.7}
+detail(dt);
+$('travel').style.display=terra>=100&&planet<2?'block':'none';$('travel').textContent=`${PL[planet].n} 완성! ${['화성으로','목성형 행성으로'][planet]} 출발 🚀`;
+if(planet===2&&terra>=100&&!seen)ending(true);
+if((saveT+=dt)>5){saveT=0;save()}
+const off=built.filter(b=>M[b.i].pow<0).length-on.length;
+$('stat').textContent=`금속 ${inv.metal}  얼음 ${inv.ice}\n월석 ${inv.soil}  식량 ${inv.food}\n남는 전력 ${power}${off?`\n전력 부족: ${off}대 정지\n(태양광 필요)`:''}`;
+$('goal').textContent=`${PL[planet].n} 테라포밍 ${Math.floor(terra)}%${rate&&terra<100?` (+${+(rate*PL[planet].air).toFixed(1)}/초)`:''}\n주민 ${folk.length}/${rooms()}\n로봇 ${bots.length}대\n선택: ${M[sel].n}`}
+reset();
+try{const d=JSON.parse(localStorage.getItem('moon3'));if(d){start();if(d.pl)setPlanet(d.pl);inv=d.inv;terra=d.terra;d.b.forEach(b=>spawn(...b));for(let i=0;i<d.f;i++)addFolk();start();say('저장된 마을을 불러왔어요.')}}catch(e){}
+sky();stream(mode==='land'?p:eye,99);if(mode==='land')play();let last=performance.now();
+(function loop(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000)||0);last=t;
+if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
+if(intro){st+=dt;frame(st);if(st>7){if(scene_<script.length-1)show(scene_+1);else if(script===LINES)end()}requestAnimationFrame(loop);return}
+mode==='land'?land(dt):fly(dt);mood();const fc=mode==='land'?p:eye;stream(fc,2);water.position.x=fc.x;water.position.z=fc.z;const sx=Math.round(fc.x/8)*8,sz=Math.round(fc.z/8)*8,sy=under?IY:0;sun.target.position.set(sx,sy,sz);sun.position.set(sx+40,sy+60,sz+15);
+R.setRenderTarget(rt);R.setClearColor(0,0);R.clear();R.render(scene,cam);R.setRenderTarget(null);R.clear();
+farCam.fov=cam.fov;farCam.aspect=cam.aspect;farCam.updateProjectionMatrix();farCam.quaternion.copy(cam.quaternion);R.render(far,farCam);R.render(quad,qcam);requestAnimationFrame(loop)})(last);
+</script>
+</body>
+</html>

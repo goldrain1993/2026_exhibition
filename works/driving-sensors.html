@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음주운전 감지 시뮬레이션</title>
+<style>
+  :root{
+    --bg:#0b0f16; --panel:#121926; --panel2:#0f1520; --line:#223049;
+    --text:#e8eef7; --muted:#8da0ba; --accent:#6ea8fe;
+    --ok:#3ddc97; --warn:#ffd166; --alert:#ff9f43; --danger:#ff4d6d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",sans-serif;
+    font-size:15px;line-height:1.5}
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 16px 40px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  h1{margin:0 0 4px;font-size:24px;letter-spacing:-.02em}
+  .top p{margin:0;color:var(--muted);max-width:720px}
+  .note{border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--muted);font-size:13px;white-space:nowrap}
+  .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:960px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .side{display:grid;gap:16px}
+  .pad{padding:16px}
+  h2{margin:0 0 10px;font-size:13px;letter-spacing:.06em;color:var(--muted);font-weight:600;text-transform:none}
+  .stage{position:relative;background:#0d131c}
+  #road{display:block;width:100%;height:auto}
+  .banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;
+    padding:7px 16px;border-radius:999px;border:1px solid var(--c);color:var(--c);background:rgba(10,15,24,.85);
+    font-size:14px;white-space:nowrap;pointer-events:none;backdrop-filter:blur(4px)}
+  .banner b{font-weight:700}.banner span{color:var(--text);opacity:.8}
+  .l0{--c:#3ddc97}.l1{--c:#ffd166}.l2{--c:#ff9f43}.l3{--c:#ff4d6d}
+  .banner.l3{animation:pulse 1s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,77,109,.18)}}
+  .controls{padding:16px;display:grid;gap:14px;border-top:1px solid var(--line)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:560px){.row2{grid-template-columns:1fr}}
+  label.sl{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+  label.sl .hd{display:flex;justify-content:space-between;align-items:baseline}
+  label.sl output{color:var(--text);font-variant-numeric:tabular-nums;font-size:15px;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .chips,.btns{display:flex;flex-wrap:wrap;gap:8px}
+  button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:7px 13px;cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--accent)}
+  button.on{background:rgba(110,168,254,.16);border-color:var(--accent);color:#cfe1ff}
+  button.primary{background:var(--accent);color:#07111f;border-color:var(--accent);font-weight:600}
+  .tag{font-size:12px;color:var(--muted)}
+  /* status */
+  .status{display:grid;gap:10px}
+  .lvl{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .riskrow{display:flex;align-items:baseline;gap:6px}
+  .riskNum{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .riskrow small{color:var(--muted)}
+  .meter{position:relative;height:12px;background:#0a0f18;border:1px solid var(--line);border-radius:999px;overflow:visible}
+  .meter i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;transition:width .25s,background .25s}
+  .meter u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#55688a;text-decoration:none}
+  .ticklbl{position:relative;height:16px;font-size:11px;color:var(--muted)}
+  .ticklbl span{position:absolute;transform:translateX(-50%)}
+  .desc{margin:0;color:#c3d0e4;min-height:3em}
+  /* metrics */
+  .metrics{display:grid;gap:12px}
+  .m .top2{display:flex;justify-content:space-between;font-size:13px}
+  .m .top2 span:first-child{color:var(--muted)}
+  .m .top2 b{font-variant-numeric:tabular-nums}
+  .m .bar{height:6px;background:#0a0f18;border-radius:999px;margin-top:5px;overflow:hidden}
+  .m .bar i{display:block;height:100%;width:0;border-radius:999px;transition:width .25s,background .25s}
+  /* breath */
+  .breath{display:grid;gap:10px}
+  .pbar{height:8px;background:#0a0f18;border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .pbar i{display:block;height:100%;width:0;background:var(--accent)}
+  .result{min-height:2.6em;font-size:14px;color:#c3d0e4}
+  .result b{font-size:22px;font-variant-numeric:tabular-nums}
+  canvas#riskChart{display:block;width:100%;height:auto;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+  ul#log{list-style:none;margin:0;padding:0;max-height:210px;overflow:auto;font-size:13px;display:grid;gap:4px}
+  ul#log li{display:flex;gap:8px;align-items:baseline;color:#c3d0e4}
+  ul#log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  ul#log .dot{width:7px;height:7px;border-radius:50%;flex:none;transform:translateY(-1px)}
+  details{font-size:13px;color:#b7c5db}
+  details summary{cursor:pointer;color:var(--muted)}
+  details ul{margin:8px 0 0;padding-left:18px}
+  .legal{font-size:12px;color:var(--muted);margin-top:18px}
+  .bacbox{display:grid;gap:4px;padding:12px 14px;border:1px dashed #34455f;border-radius:12px;background:var(--panel2)}
+  .bacbox .lbl{font-size:13px;color:var(--muted)}
+  .bacbox b{font-size:17px;font-variant-numeric:tabular-nums}
+  .overlay{position:absolute;inset:0;background:rgba(8,12,19,.9);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+  .overlay[hidden],.ovbox[hidden]{display:none}
+  .ovbox{width:100%;max-width:430px;display:grid;gap:12px;margin:auto 0}
+  .ovbox h3{margin:0;font-size:19px}
+  .ovbox p{margin:0;color:#b9c7dc;font-size:13px}
+  .throw{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+  .throw .hd{display:flex;justify-content:space-between}
+  .throw output{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+  .grade{display:flex;align-items:baseline;gap:12px}
+  .grade b{font-size:56px;line-height:1}
+  .grade span{color:#c3d0e4}
+  .evl{list-style:none;padding:0;margin:0;display:grid;gap:7px;font-size:13.5px;color:#d3deee}
+  .evl li{padding-left:22px;position:relative}
+  .evl li::before{position:absolute;left:0;font-weight:700}
+  .evl li.ok::before{content:"✓";color:var(--ok)}
+  .evl li.bad::before{content:"✕";color:var(--danger)}
+  .evl li.neu::before{content:"△";color:var(--warn)}
+  .facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:0;color:#d3deee}
+  .facts dt{color:var(--muted)} .facts dd{margin:0}
+  .tips{border:1px dashed #34455f;border-radius:10px;padding:10px 12px;font-size:13px;color:#d3deee}
+  .tips ul{margin:6px 0 0;padding-left:18px}
+  /* 비상 대응 */
+  .steps{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px}
+  .steps li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+  .steps li i{width:16px;height:16px;border-radius:50%;border:2px solid #34455f;flex:none;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700}
+  .steps li.act{color:var(--text)}
+  .steps li.act i{border-color:var(--danger);background:rgba(255,77,109,.25);animation:pulse 1s infinite}
+  .steps li.done{color:#b9c7dc}
+  .steps li.done i{border-color:var(--ok);background:var(--ok);color:#06210f}
+  .steps li.done i::after{content:"✓"}
+  .dispatch{margin-top:10px;padding:10px 12px;border:1px solid #3a2330;background:rgba(255,77,109,.08);border-radius:10px;font-size:13px;color:#e6c9d1;line-height:1.7}
+  .dispatch[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>음주운전 감지 시뮬레이션</h1>
+      <p>혈중알코올농도(BAC)에 따라 달라지는 운전 행동(차선 유지·속도 조절·제동 반응)을 가상 센서 데이터로 분석해 음주운전 가능성을 판단하는 교육용 데모입니다.</p>
+    </div>
+    <div class="note">교육용 모델 · 실제 측정/단속과 무관</div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="stage">
+        <canvas id="road"></canvas>
+        <div class="banner l0" id="banner"><b>정상 주행</b><span>위험도 0</span></div>
+        <div class="overlay" id="overlay">
+          <div class="ovbox" id="ovSetup">
+            <h3>감지 기준(위험도) 정하기</h3>
+            <p>운전자의 혈중알코올농도는 비공개이며 시뮬레이션마다 무작위입니다. 단계별 위험도 기준을 정하고 시작하세요. 시작하면 기준을 바꿀 수 없고, 종료 후 기준을 잘 정했는지 평가해 드립니다.</p>
+            <label class="throw"><span class="hd"><span>주의 기준 (이상)</span><output id="oth0">10</output></span><input type="range" id="th0" min="1" max="100" step="1" value="10"></label>
+            <label class="throw"><span class="hd"><span>경고 기준 (이상)</span><output id="oth1">35</output></span><input type="range" id="th1" min="1" max="100" step="1" value="35"></label>
+            <label class="throw"><span class="hd"><span>음주운전 의심 기준 (이상)</span><output id="oth2">55</output></span><input type="range" id="th2" min="1" max="100" step="1" value="55"></label>
+            <label class="throw"><span class="hd"><span>비상 대응 기준 (갓길 정차 · 경찰 통보)</span><output id="oth3">80</output></span><input type="range" id="th3" min="1" max="100" step="1" value="80"></label>
+            <p>기준은 항상 주의 &lt; 경고 &lt; 의심 &lt; 비상 순서로 유지됩니다. 낮출수록 음주운전을 놓칠 가능성은 줄지만, 멀쩡한 운전자를 의심하는 오경보는 늘어납니다. 시뮬레이션은 최대 90초 진행됩니다.</p>
+            <button class="primary" id="btnStart">시뮬레이션 시작</button>
+          </div>
+          <div class="ovbox" id="ovResult" hidden></div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="bacbox">
+          <span class="lbl">운전자 혈중알코올농도 (BAC)</span>
+          <b id="bacOut">비공개 (매 시뮬레이션마다 무작위)</b>
+          <span class="tag" id="bacTag">호흡 측정 또는 시뮬레이션 종료 후 확인할 수 있습니다.</span>
+        </div>
+        <div class="btns">
+          <button id="btnPause" class="primary">일시정지</button>
+          <button id="btnReset">새 시뮬레이션</button>
+          <button id="btnEnd">종료 및 평가</button>
+          <button id="btnMul">배속 1×</button>
+          <button id="btnHazard">전방 급제동 발생</button>
+          <button id="btnSound">경고음 꺼짐</button>
+          <button id="btnReveal">실제 BAC 공개</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card pad status">
+        <h2>감지 결과</h2>
+        <div class="lvl" id="lvlName">정상 주행</div>
+        <div class="riskrow"><span class="riskNum" id="riskVal">0</span><small>/ 100 위험도</small></div>
+        <div>
+          <div class="meter"><i id="riskBar" style="width:0"></i><u id="tk0"></u><u id="tk1"></u><u id="tk2"></u><u id="tk3" style="background:#ff4d6d"></u></div>
+          <div class="ticklbl"><span id="tl0">주의</span><span id="tl1">경고</span><span id="tl2">의심</span><span id="tl3">비상</span></div>
+        </div>
+        <p class="desc" id="lvlDesc">데이터 수집 중... (약 3초)</p>
+      </section>
+
+      <section class="card pad">
+        <h2>비상 대응 · 갓길 정차 및 경찰 통보</h2>
+        <p class="tag" style="margin:0 0 10px" id="emgTag"></p>
+        <ol class="steps" id="steps"></ol>
+        <div class="dispatch" id="dispatch" hidden></div>
+        <p class="tag" style="margin:10px 0 0">※ 시뮬레이션입니다. 실제 112에는 연결되지 않습니다.</p>
+      </section>
+
+      <section class="card pad">
+        <h2>센서 특징값 (최근 12초 창)</h2>
+        <div class="metrics" id="metrics"></div>
+      </section>
+
+      <section class="card pad breath">
+        <h2>호흡 알코올 센서 (직접 측정)</h2>
+        <div class="btns"><button id="btnBreath">호흡 측정 시작</button></div>
+        <div class="pbar"><i id="breathBar"></i></div>
+        <div class="result" id="breathRes">행동 패턴 분석과 별개로, 호흡 센서는 낮은 농도도 직접 확인합니다.</div>
+      </section>
+
+      <section class="card pad">
+        <h2>위험도 추이 (최근 60초)</h2>
+        <canvas id="riskChart"></canvas>
+      </section>
+
+      <section class="card pad">
+        <h2>이벤트 로그</h2>
+        <ul id="log"></ul>
+      </section>
+
+      <section class="card pad">
+        <details>
+          <summary>감지 알고리즘 설명</summary>
+          <ul>
+            <li><b>횡방향 편차(30%)</b> 차로 중앙에서 벗어난 정도의 표준편차</li>
+            <li><b>조향 불안정도(15%)</b> 좌우 이동 속도의 RMS (사행 운전)</li>
+            <li><b>속도 편차(15%)</b> 주행 중 속도 변동 (급·감속 반복)</li>
+            <li><b>제동 반응 지연(20%)</b> 전방 급제동 후 브레이크까지 걸린 시간</li>
+            <li><b>차선 침범(20%)</b> 최근 12초간 차선 접촉 횟수</li>
+            <li>5개 점수를 가중 평균 후 지수 평활하여 위험도(0~100)를 만들고, 시작 전에 정한 기준(주의·경고·의심·비상 대응)으로 단계를 판정합니다. 설정 속도는 80km/h로 고정입니다.</li>
+            <li>행동 패턴만으로는 0.03% 수준의 낮은 농도를 구분하기 어렵습니다. 그래서 실제 시스템은 호흡 센서·시동 잠금장치와 함께 사용합니다.</li>
+          </ul>
+        </details>
+      </section>
+    </aside>
+  </main>
+  <p class="legal">※ 이 시뮬레이션의 운전자 모델·수치는 개념 설명을 위한 단순화된 가상 모델이며, 실제 음주 여부 판정이나 법적 판단의 근거가 될 수 없습니다. 참고: 국내 기준 혈중알코올농도 0.03% 이상은 면허정지, 0.08% 이상은 면허취소 대상입니다(법령은 변경될 수 있음). 음주 후에는 절대 운전하지 마세요.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const randn = () => { let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const mean = a => a.reduce((s,v)=>s+v,0)/(a.length||1);
+const std = a => { if(a.length<2) return 0; const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/(a.length-1)); };
+const rms = a => Math.sqrt(a.reduce((s,v)=>s+v*v,0)/(a.length||1));
+
+/* ---------- 상수 ---------- */
+const W=520, H=560;
+const LANE_W=110, CAR_W=56, CAR_L=96;
+const ROAD_W=LANE_W*3, ROAD_X=(W-ROAD_W)/2, CX=W/2, CAR_Y=440;
+const CM_PER_PX=350/LANE_W;           // 차로폭 3.5m 기준
+const MARGIN=(LANE_W-CAR_W)/2;        // 차선 접촉 한계(px)
+const DT=1/60;
+const GAP_PX=5.5;                     // 1m 간격당 화면 픽셀
+const SHOULDER_W=72, PULL_X=198;   // 갓길 폭 / 갓길 정차 위치(px)
+let TH=[10,35,55], EMG=80;                  // 주의/경고/의심 기준(민감도 1.0)
+const LV=[
+  {name:'정상 주행', color:'#3ddc97', desc:'차선 유지·속도·제동 반응이 모두 정상 범위입니다.'},
+  {name:'주의', color:'#ffd166', desc:'횡방향 편차나 속도 변동이 평소보다 커졌습니다. 피로·졸음·음주 가능성을 확인하세요.'},
+  {name:'경고', color:'#ff9f43', desc:'차선 침범과 제동 지연이 반복됩니다. 음주 가능성이 높아 휴식 또는 호흡 측정을 권고합니다.'},
+  {name:'음주운전 의심', color:'#ff4d6d', desc:'심한 사행 운전과 반응 지연이 지속됩니다. 안전한 곳에 즉시 정차하세요.'}
+];
+
+/* ---------- 캔버스 ---------- */
+function fit(c,w,h){ const d=Math.min(window.devicePixelRatio||1,2); c.width=Math.round(w*d); c.height=Math.round(h*d); c.getContext('2d').setTransform(d,0,0,d,0,0); }
+const cv=$('road'), ctx=cv.getContext('2d'); fit(cv,W,H);
+const rc=$('riskChart'), rctx=rc.getContext('2d'); fit(rc,360,130);
+
+/* ---------- 설정/상태 ---------- */
+let bac=0, setKmh=80, sens=1, mul=1, paused=false, autoRamp=false, soundOn=false;
+let t, acc, x, vx, ax, noise, hx, hv, hi, lapseT, overcT, crossing, crossT, lastCrossLog;
+let sn, v, vL, gap, braking, brakeLights, hz, rts, collisions;
+let samp, sampTick, histRisk, riskTick, risk, level, dist, trail, wheel, flash, feat;
+const HLEN=180;
+let breath={state:'idle',p:0};
+let actx=null, lastAlarm=0;
+let pull={stage:0,t:0,hold:0,bDone:false,ref:'',html:''}, patrol=null, autoRespond=true;
+let phase='setup', stat; const MAX_T=90;
+
+function reset(){
+  bac=newBac(); phase='setup'; paused=false; $('btnPause').textContent='일시정지';
+  stat={maxRisk:0,maxLevel:0,lv:[0,0,0,0],emgAt:null,cross:0};
+  $('bacOut').textContent='비공개 (매 시뮬레이션마다 무작위)';
+  $('bacTag').textContent='호흡 측정 또는 시뮬레이션 종료 후 확인할 수 있습니다.';
+  t=0; acc=0; x=0; vx=0; ax=0; noise=0; hx=new Float32Array(HLEN); hv=new Float32Array(HLEN); hi=0;
+  lapseT=0; overcT=0; crossing=false; crossT=[]; lastCrossLog=-9;
+  sn=0; v=setKmh/3.6; vL=v; gap=22; braking=false; brakeLights=false;
+  hz={mode:0,next:6,tStart:0,rtPlan:0,braked:false,holdT:0,endT:-99,minGap:99,warned:false};
+  rts=[]; collisions=0;
+  samp={x:[],v:[],s:[]}; sampTick=0; histRisk=[]; riskTick=0;
+  risk=0; level=0; dist=0; trail=[]; wheel=0; flash=0;
+  feat={ready:false};
+  pull={stage:0,t:0,hold:0,bDone:false,ref:'',html:''}; patrol=null;
+  $('dispatch').hidden=true; $('btnBreath').textContent='호흡 측정 시작';
+  $('log').innerHTML='';
+  addLog('새 시뮬레이션 준비 — 감지 기준을 정하고 시작하세요','info');
+  showSetup();
+  breath={state:'idle',p:0};
+  $('breathBar').style.width='0'; $('btnBreath').disabled=false;
+  $('breathRes').textContent='행동 패턴 분석과 별개로, 호흡 센서는 낮은 농도도 직접 확인합니다.';
+  syncTh();
+}
+
+/* ---------- 로그 ---------- */
+const LOGCOL={info:'#6ea8fe',ok:'#3ddc97',warn:'#ffd166',alert:'#ff9f43',danger:'#ff4d6d'};
+function fmtT(s){ const m=Math.floor(s/60), r=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
+function addLog(msg,type='info'){
+  const li=document.createElement('li');
+  li.innerHTML='<time>'+fmtT(t||0)+'</time><span class="dot" style="background:'+LOGCOL[type]+'"></span><span></span>';
+  li.lastChild.textContent=msg;
+  const ul=$('log'); ul.insertBefore(li, ul.firstChild);
+  while(ul.children.length>60) ul.removeChild(ul.lastChild);
+}
+
+/* ---------- 경고음 ---------- */
+function beep(freq=880,dur=.16,n=1){
+  if(!soundOn) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    for(let i=0;i<n;i++){
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type='square'; o.frequency.value=freq; g.gain.value=0.04;
+      o.connect(g); g.connect(actx.destination);
+      const st=actx.currentTime+i*0.26; o.start(st); o.stop(st+dur);
+    }
+  }catch(e){}
+}
+
+/* ---------- 시뮬레이션 한 스텝 ---------- */
+function step(){
+  t+=DT;
+  if(pull.stage>0){ stepPull(); return; }
+
+  /* 횡방향: 지연 PD 제어 + 상관 잡음 + 주의 소실 */
+  const tau=0.15+bac*3.5;
+  const kp=3.2-bac*9.3, kd=2.6-bac*9.3;
+  if(lapseT>0){ lapseT-=DT; if(lapseT<=0) overcT=0.6; }
+  else if(overcT>0){ overcT-=DT; }
+  else if(bac>0.01 && Math.random()<bac*2.5*DT){ lapseT=0.6+Math.random()*0.8; }
+  const gm = lapseT>0 ? 0.1 : (overcT>0 ? 1.4 : 1);
+  const A=8+bac*250, rho=0.97;
+  noise=noise*rho+randn()*A*Math.sqrt(1-rho*rho);
+  const nd=Math.min(HLEN-1, Math.round(tau/DT));
+  const idx=(hi-nd+HLEN)%HLEN;
+  ax=clamp(gm*(-kp*hx[idx]-kd*hv[idx])-0.6*vx+noise,-220,220);
+  vx+=ax*DT; x+=vx*DT;
+  if(Math.abs(x)>150){ x=Math.sign(x)*150; vx=-vx*0.3; }
+  hi=(hi+1)%HLEN; hx[hi]=x; hv[hi]=vx;
+
+  /* 차선 침범 */
+  if(!crossing && Math.abs(x)>MARGIN){
+    crossing=true; crossT.push(t); stat.cross++;
+    if(t-lastCrossLog>1.5){ addLog('차선 침범 감지 ('+(x>0?'우측':'좌측')+')', 'warn'); lastCrossLog=t; }
+  } else if(crossing && Math.abs(x)<MARGIN-8){ crossing=false; }
+
+  /* 속도 / 전방 차량 */
+  const Sms=setKmh/3.6;
+  const sig=(0.6+bac*50)/3.6;
+  sn=sn*0.99+randn()*sig*Math.sqrt(1-0.99*0.99);
+  const vLnorm=Sms+clamp(0.15*(gap-22),-3,3);
+
+  if(hz.mode===0){
+    vL+=clamp(vLnorm-vL,-3*DT,3*DT);
+    if(t>=hz.next){
+      hz.mode=1; hz.tStart=t; hz.braked=false; hz.minGap=gap; hz.warned=false;
+      hz.rtPlan=Math.max(0.35,0.5+bac*5.5+randn()*0.07);
+      brakeLights=true; addLog('전방 차량 급제동 — 운전자 반응 대기','info');
+    }
+  } else if(hz.mode===1){
+    vL-=6*DT;
+    if(vL<=0.4*Sms){ vL=0.4*Sms; hz.mode=2; hz.holdT=1.2; }
+  } else if(hz.mode===2){
+    hz.holdT-=DT;
+    if(hz.holdT<=0){ hz.mode=3; brakeLights=false; hz.endT=t; }
+  } else if(hz.mode===3){
+    vL+=clamp(vLnorm-vL,-3*DT,3*DT);
+    if(vL>=Sms*0.95){
+      hz.mode=0; hz.next=t+9+Math.random()*6; hz.endT=t;
+      addLog('급제동 상황 종료 — 최소 간격 '+hz.minGap.toFixed(1)+'m', hz.minGap<6?'alert':'ok');
+    }
+  }
+
+  if((hz.mode===1||hz.mode===2) && !hz.braked && t-hz.tStart>=hz.rtPlan){
+    hz.braked=true; braking=true;
+    const rt=t-hz.tStart; rts.push({t:t,rt:rt});
+    addLog('제동 반응 '+rt.toFixed(2)+'초 ('+(rt>1.0?'지연':'정상')+')', rt>1.0?'alert':'ok');
+  }
+  if(braking && hz.mode===3 && t-hz.endT>0.3) braking=false;
+
+  if(braking){
+    if(v>vL) v-=7*DT; else v=vL;
+  } else {
+    v+=clamp(Sms+sn-v,-3*DT,2*DT);
+  }
+  gap=clamp(gap+(vL-v)*DT,-5,60);
+  if(hz.mode>0) hz.minGap=Math.min(hz.minGap,gap);
+
+  if(gap<=0.5){
+    collisions++; flash=1; gap=22; v=vL; braking=false;
+    addLog('전방 차량과 추돌 발생! (제동 지연)','danger');
+  } else if(gap<6 && hz.mode>0 && !hz.warned){
+    hz.warned=true; addLog('추돌 위험 접근 (간격 '+gap.toFixed(1)+'m)','alert');
+  }
+
+  dist+=v*9*DT;
+  trail.push({d:dist,x:x});
+  while(trail.length && dist-trail[0].d>420) trail.shift();
+  wheel+=(clamp(ax/80,-1,1)*1.2-wheel)*0.15;
+  if(flash>0) flash=Math.max(0,flash-DT*1.2);
+
+  if(++sampTick>=6){ sampTick=0; sample(); }
+}
+
+/* ---------- 특징 추출 & 위험도 ---------- */
+function sample(){
+  if(pull.stage>0){
+    if(++riskTick>=5){ riskTick=0; histRisk.push(risk); if(histRisk.length>120) histRisk.shift(); }
+    updateUI(); return;
+  }
+  samp.x.push(x*CM_PER_PX); samp.v.push(vx*CM_PER_PX);
+  const calm=hz.mode===0 && !braking && (t-hz.endT>5);
+  if(calm) samp.s.push(v*3.6);
+  if(samp.x.length>120){ samp.x.shift(); samp.v.shift(); }
+  if(samp.s.length>120) samp.s.shift();
+  crossT=crossT.filter(tt=>t-tt<=12);
+
+
+  if(samp.x.length>=30){
+    const stdX=std(samp.x), rmsV=rms(samp.v);
+    const sdS=samp.s.length>=30?std(samp.s):null;
+    const recent=rts.filter(r=>t-r.t<=120).slice(-3);
+    const rt=recent.length?mean(recent.map(r=>r.rt)):null;
+    const cross=crossT.length;
+    feat={ready:true,stdX,rmsV,sdS,rt,cross,
+      s:[clamp((stdX-10)/70,0,1),
+         clamp((rmsV-20)/150,0,1),
+         sdS==null?null:clamp((sdS-1)/6,0,1),
+         rt==null?null:clamp((rt-0.7)/0.7,0,1),
+         clamp(cross/4,0,1)]};
+    const w=[.30,.15,.15,.20,.20];
+    let sw=0,sv=0;
+    feat.s.forEach((s,i)=>{ if(s!=null){ sw+=w[i]; sv+=w[i]*s; } });
+    const raw=sv/sw*100;
+    risk+=(raw-risk)*0.12;
+    const ths=TH.map(q=>q/sens);
+    let nl=0; ths.forEach((th,i)=>{ if(risk>=th) nl=i+1; });
+    if(nl<level && risk>ths[level-1]-3) nl=level;
+    if(nl!==level){
+      const up=nl>level; level=nl;
+      addLog('위험 단계 '+(up?'상승':'하강')+': '+LV[level].name+' (위험도 '+Math.round(risk)+')', ['ok','warn','alert','danger'][level]);
+      if(up) beep(660+level*180,.16,level);
+    }
+    stat.maxRisk=Math.max(stat.maxRisk,risk); stat.maxLevel=Math.max(stat.maxLevel,level); stat.lv[level]+=0.1;
+    if(pull.stage===0){
+      if(risk>=EMG) pull.hold+=0.1; else pull.hold=0;
+      if(pull.hold>=1.5) startPull('auto');
+    }
+  }
+  if(++riskTick>=5){ riskTick=0; histRisk.push(risk); if(histRisk.length>120) histRisk.shift(); }
+  updateUI();
+}
+
+/* ---------- UI ---------- */
+const METRICS=[
+  {id:'lat',label:'횡방향 편차 (표준편차)'},
+  {id:'str',label:'조향 불안정도 (RMS 횡속도)'},
+  {id:'spd',label:'속도 편차 (표준편차)'},
+  {id:'rt',label:'제동 반응 시간 (최근 평균)'},
+  {id:'crs',label:'차선 침범 (최근 12초)'}
+];
+$('metrics').innerHTML=METRICS.map(m=>'<div class="m"><div class="top2"><span>'+m.label+'</span><b id="m_'+m.id+'">—</b></div><div class="bar"><i id="b_'+m.id+'"></i></div></div>').join('');
+function setM(id,text,score){
+  $('m_'+id).textContent=text;
+  const b=$('b_'+id);
+  b.style.width=(score==null?0:score*100)+'%';
+  b.style.background=score==null?'#55688a':(score<.34?'#3ddc97':score<.67?'#ffd166':'#ff4d6d');
+}
+function updateUI(){
+  const L=LV[level];
+  $('riskVal').textContent=Math.round(risk);
+  $('riskBar').style.width=clamp(risk,0,100)+'%';
+  $('riskBar').style.background=L.color;
+  $('lvlName').textContent=L.name; $('lvlName').style.color=L.color;
+  $('lvlDesc').textContent=feat.ready?L.desc:'데이터 수집 중... (약 3초)';
+  const b=$('banner'); b.className='banner l'+level;
+  b.querySelector('b').textContent=L.name;
+  b.querySelector('span').textContent='위험도 '+Math.round(risk);
+  [TH[0],TH[1],TH[2],EMG].forEach((th,i)=>{
+    const p=Math.min(100,th/sens);
+    $('tk'+i).style.left=p+'%'; $('tl'+i).style.left=p+'%';
+  });
+  if(feat.ready){
+    const s=feat.s;
+    setM('lat',feat.stdX.toFixed(0)+' cm',s[0]);
+    setM('str',feat.rmsV.toFixed(0)+' cm/s',s[1]);
+    setM('spd',feat.sdS==null?'측정 중':feat.sdS.toFixed(1)+' km/h',s[2]);
+    setM('rt',feat.rt==null?'대기 중':feat.rt.toFixed(2)+' 초',s[3]);
+    setM('crs',feat.cross+' 회',s[4]);
+  }
+  renderSteps();
+  if(pull.stage>0){
+    b.className='banner l3';
+    b.querySelector('b').textContent=PULL_TXT[pull.stage];
+    $('lvlDesc').textContent=pull.stage===5
+      ? '경찰에 인계되었습니다. 초기화 버튼으로 처음부터 다시 시작할 수 있습니다.'
+      : '차량이 위험 상황을 감지해 제어를 인수하고, 안전하게 정차시킨 뒤 경찰에 통보하는 중입니다.';
+  }
+  drawChart();
+}
+function newBac(){
+  const r=Math.random();
+  const v=r<0.2 ? Math.random()*0.025 : 0.03+Math.random()*0.17;
+  return Math.round(v*1000)/1000;
+}
+function revealBac(){
+  $('bacOut').textContent='실제 '+bac.toFixed(3)+'%';
+  $('bacTag').textContent=(bac>=0.08?'면허취소 수준 (0.08% 이상)':bac>=0.03?'면허정지 수준 (0.03% 이상)':'기준 미만')+' · 호흡 측정값·감지 결과와 비교해 보세요';
+}
+
+function drawChart(){
+  const w=360,h=130; rctx.clearRect(0,0,w,h);
+  const ths=TH.map(q=>Math.min(100,q/sens));
+  const bands=[[0,ths[0],'#3ddc97'],[ths[0],ths[1],'#ffd166'],[ths[1],ths[2],'#ff9f43'],[ths[2],100,'#ff4d6d']];
+  bands.forEach(([a,b,c])=>{ rctx.fillStyle=c+'1c'; rctx.fillRect(0,h-b/100*h,w,(b-a)/100*h); });
+  rctx.strokeStyle='#33445f'; rctx.setLineDash([3,4]); rctx.lineWidth=1;
+  ths.forEach(th=>{ const y=h-th/100*h; rctx.beginPath(); rctx.moveTo(0,y); rctx.lineTo(w,y); rctx.stroke(); });
+  rctx.strokeStyle='#ff4d6d'; rctx.beginPath(); rctx.moveTo(0,h-EMG/100*h); rctx.lineTo(w,h-EMG/100*h); rctx.stroke();
+  rctx.setLineDash([]);
+  const n=histRisk.length;
+  if(n>1){
+    rctx.beginPath();
+    histRisk.forEach((r,i)=>{ const px=w-(n-1-i)/119*w, py=h-clamp(r,0,100)/100*h; i?rctx.lineTo(px,py):rctx.moveTo(px,py); });
+    rctx.strokeStyle='#6ea8fe'; rctx.lineWidth=2; rctx.stroke();
+    const lx=w, ly=h-clamp(histRisk[n-1],0,100)/100*h;
+    rctx.fillStyle=LV[level].color; rctx.beginPath(); rctx.arc(lx-3,ly,4,0,7); rctx.fill();
+  }
+}
+
+/* ---------- 그리기 ---------- */
+function rr(a,b,c,d,r){ ctx.beginPath(); ctx.moveTo(a+r,b); ctx.arcTo(a+c,b,a+c,b+d,r); ctx.arcTo(a+c,b+d,a,b+d,r); ctx.arcTo(a,b+d,a,b,r); ctx.arcTo(a,b,a+c,b,r); ctx.closePath(); }
+function drawCar(cx,cy,body,tilt,brake,haz){
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(tilt);
+  ctx.fillStyle='rgba(0,0,0,.35)'; rr(-CAR_W/2+3,-CAR_L/2+5,CAR_W,CAR_L,11); ctx.fill();
+  ctx.fillStyle=body; rr(-CAR_W/2,-CAR_L/2,CAR_W,CAR_L,11); ctx.fill();
+  ctx.fillStyle='rgba(10,16,26,.85)';
+  rr(-CAR_W/2+7,-CAR_L/2+16,CAR_W-14,20,5); ctx.fill();
+  rr(-CAR_W/2+8,CAR_L/2-32,CAR_W-16,14,4); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.08)'; rr(-CAR_W/2+10,-CAR_L/2+40,CAR_W-20,22,4); ctx.fill();
+  ctx.fillStyle='#ffe9a8'; ctx.fillRect(-CAR_W/2+5,-CAR_L/2+2,10,4); ctx.fillRect(CAR_W/2-15,-CAR_L/2+2,10,4);
+  if(brake){ ctx.shadowColor='#ff2d4d'; ctx.shadowBlur=18; }
+  ctx.fillStyle=brake?'#ff2d4d':'#7a1f2d';
+  ctx.fillRect(-CAR_W/2+4,CAR_L/2-6,13,4); ctx.fillRect(CAR_W/2-17,CAR_L/2-6,13,4);
+  if(haz && Math.floor(performance.now()/350)%2===0){
+    ctx.shadowColor='#ffb020'; ctx.shadowBlur=14; ctx.fillStyle='#ffb020';
+    ctx.fillRect(-CAR_W/2-2,-CAR_L/2+8,5,8); ctx.fillRect(CAR_W/2-3,-CAR_L/2+8,5,8);
+    ctx.fillRect(-CAR_W/2-2,CAR_L/2-16,5,8); ctx.fillRect(CAR_W/2-3,CAR_L/2-16,5,8);
+  }
+  ctx.restore(); ctx.shadowBlur=0;
+}
+function draw(){
+  ctx.fillStyle='#0f1620'; ctx.fillRect(0,0,W,H);
+  /* 길가 표지 */
+  const post=120, po=dist%post;
+  ctx.fillStyle='#16301f';
+  for(let y=-post+po;y<H;y+=post){
+    ctx.beginPath(); ctx.arc(ROAD_X-34,y,9,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(ROAD_X+ROAD_W+86,y+60,9,0,7); ctx.fill();
+  }
+  ctx.fillStyle='#2b313b'; ctx.fillRect(ROAD_X,0,ROAD_W,H);
+  ctx.fillStyle='#232a34'; ctx.fillRect(ROAD_X+ROAD_W+3,0,SHOULDER_W,H);
+  ctx.fillStyle='#3b4658'; ctx.fillRect(ROAD_X+ROAD_W+3+SHOULDER_W,0,2,H);
+  ctx.fillStyle='#e8ecf1'; ctx.fillRect(ROAD_X-3,0,3,H); ctx.fillRect(ROAD_X+ROAD_W,0,3,H);
+  const dash=36, gp=30, off=dist%(dash+gp);
+  ctx.fillStyle='#c9d1dc';
+  for(const lx of [ROAD_X+LANE_W,ROAD_X+2*LANE_W])
+    for(let y=-(dash+gp)+off;y<H;y+=dash+gp) ctx.fillRect(lx-1.5,y,3,dash);
+  /* 침범 중인 차선 강조 */
+  if(crossing){
+    ctx.fillStyle='#ff4d6d';
+    const lx=CX+Math.sign(x)*LANE_W/2;
+    ctx.fillRect(lx-2,0,4,H);
+  }
+  /* 궤적 */
+  const col=LV[level].color;
+  ctx.lineWidth=5; ctx.lineCap='round';
+  for(let i=1;i<trail.length;i++){
+    const a=trail[i-1], b=trail[i];
+    const ya=CAR_Y+CAR_L/2-6+(dist-a.d), yb=CAR_Y+CAR_L/2-6+(dist-b.d);
+    if(ya>H) continue;
+    const al=clamp(1-(dist-b.d)/420,0,1)*0.55;
+    ctx.strokeStyle=col; ctx.globalAlpha=al;
+    ctx.beginPath(); ctx.moveTo(CX+a.x,ya); ctx.lineTo(CX+b.x,yb); ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  /* 전방 차량 */
+  const leadCy=(CAR_Y-CAR_L/2)-clamp(gap,0,45)*GAP_PX-CAR_L/2;
+  if(!(pull.stage>0 && gap>=44)) drawCar(CX,leadCy,'#5b8def',0,brakeLights,false);
+  /* 내 차 */
+  drawCar(CX+x,CAR_Y,'#d9e2ef',clamp(vx/300,-.3,.3),braking||(pull.stage===1&&pull.t>0.8&&v>0.1),pull.stage>0);
+  if(patrol) drawPatrol();
+  /* 간격 표시 */
+  if(pull.stage===0){
+    ctx.fillStyle='rgba(232,238,247,.8)'; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('전방 간격 '+Math.max(0,gap).toFixed(1)+' m', ROAD_X+ROAD_W+10>W-110?W-118:ROAD_X+ROAD_W+10, leadCy+CAR_L/2+16);
+  }
+  /* 속도 */
+  ctx.fillStyle='rgba(232,238,247,.95)'; ctx.font='700 30px sans-serif'; ctx.textAlign='right';
+  ctx.fillText(Math.round(v*3.6),W-62,H-30);
+  ctx.font='12px sans-serif'; ctx.fillStyle='#8da0ba'; ctx.fillText('km/h',W-16,H-30);
+  /* 핸들 */
+  ctx.save(); ctx.translate(48,H-48); ctx.rotate(wheel);
+  ctx.strokeStyle='#8da0ba'; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.arc(0,0,24,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-24,0); ctx.lineTo(24,0); ctx.moveTo(0,0); ctx.lineTo(0,24); ctx.stroke();
+  ctx.fillStyle='#6ea8fe'; ctx.fillRect(-3,-27,6,7);
+  ctx.restore();
+  ctx.fillStyle='#8da0ba'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillText('조향',48,H-10);
+  ctx.fillStyle='#8da0ba'; ctx.font='12px sans-serif'; ctx.textAlign='left';
+  ctx.fillText('경과 '+fmtT(t)+' / '+fmtT(MAX_T),12,22);
+  /* 충돌 플래시 */
+  if(flash>0){ ctx.fillStyle='rgba(255,45,77,'+(flash*0.45)+')'; ctx.fillRect(0,0,W,H); }
+}
+
+/* ---------- 비상 대응: 갓길 정차 + 경찰 통보 (시뮬레이션) ---------- */
+const STEPS=['위험도 80 이상 감지','차량 제어 인수 · 비상등 점멸 · 갓길 이동','갓길 정차 완료','112 신고 전송 (위치·차량·위험도 정보)','순찰차 출동 · 현장 도착','호흡 측정 · 경찰 인계'];
+const PULL_TXT=['','비상 대응 · 갓길로 이동 중','비상 대응 · 112 신고 중','비상 대응 · 순찰차 출동 중','비상 대응 · 호흡 측정 중','비상 대응 · 경찰 인계 완료'];
+$('steps').innerHTML=STEPS.map((s,i)=>'<li id="st'+i+'"><i></i><span>'+s+'</span></li>').join('');
+function renderSteps(){
+  const done=[0,1,3,4,5,6][pull.stage];
+  STEPS.forEach((_,i)=>{ $('st'+i).className=i<done?'done':(pull.stage>0&&i===done?'act':''); });
+}
+function startPull(why){
+  if(pull.stage>0) return;
+  pull={stage:1,t:0,hold:0,bDone:false,ref:'',html:''};
+  stat.emgAt=t;
+  hz.mode=0; hz.next=1e9; braking=false; brakeLights=false; crossing=false; lapseT=0; overcT=0; patrol=null;
+  $('dispatch').hidden=true;
+  addLog((why==='manual'?'[수동 테스트] ':'')+'위험도 '+Math.round(risk)+' (기준 '+EMG+' 이상) — 차량 제어 인수, 비상등 점멸, 갓길로 이동합니다','danger');
+  beep(1040,.2,3);
+  updateUI();
+}
+function stepPull(){
+  pull.t+=DT;
+  const Sms=setKmh/3.6;
+  if(pull.stage===1){
+    if(pull.t<0.8){ x+=vx*DT; vx*=0.95; }
+    else{
+      const want=clamp((PULL_X-x)*1.2,-55,55);
+      vx+=(want-vx)*0.08; x+=vx*DT;
+      if(x>PULL_X){ x=PULL_X; vx=0; }
+      v=Math.max(0,v-2.8*DT);
+    }
+    if(x>=PULL_X-1.5 && v<=0.05){
+      v=0; vx=0; x=PULL_X; pull.stage=2; pull.t=0;
+      addLog('갓길 정차 완료 — 비상등 점멸 유지','ok');
+      addLog('112 신고 전송 중...','info');
+    }
+  } else if(pull.stage===2){
+    if(pull.t>=2.5){
+      pull.ref='SIM-'+String(Math.floor(Math.random()*900000)+100000);
+      const now=new Date().toLocaleTimeString('ko-KR',{hour12:false});
+      pull.html='<b>112 신고 접수 (시뮬레이션)</b><br>접수번호 '+pull.ref+' · '+now+
+        '<br>사유: 음주운전 의심 (위험도 '+Math.round(risk)+' / 100)'+
+        '<br>차량 상태: 갓길 정차 · 비상등 점멸'+
+        '<br>전송 정보: 가상 위치 좌표, 차량 정보, 최근 12초 센서 로그';
+      $('dispatch').innerHTML=pull.html; $('dispatch').hidden=false;
+      addLog('112 신고 전송 완료 — 접수번호 '+pull.ref,'alert');
+      addLog('순찰차 출동 — 현장 도착까지 대기','info');
+      pull.stage=3; pull.t=0; patrol={x:370,y:H+120};
+    }
+  } else if(pull.stage===3){
+    if(pull.t>=2){
+      let sp=140; if(patrol.y<420) sp=Math.max(50,(patrol.y-310)*1.8+20);
+      patrol.y-=sp*DT;
+      const k=clamp((350-patrol.y)/60,0,1);
+      patrol.x=370+88*k*k*(3-2*k);
+      if(patrol.y<=310){
+        patrol.y=310; patrol.x=458; pull.stage=4; pull.t=0;
+        addLog('순찰차 도착 — 현장 경찰관이 호흡 측정을 시작합니다','ok');
+        startBreath();
+      }
+    }
+  } else if(pull.stage===4){
+    if(breath.state==='done' && !pull.bDone){ pull.bDone=true; pull.t=0; }
+    if(pull.bDone && pull.t>=1.5){
+      pull.stage=5; pull.t=0;
+      const r=breath.reading||0;
+      $('dispatch').innerHTML=pull.html+'<br><b>조치 결과</b> 호흡 측정 '+r.toFixed(3)+'% · 경찰 인계 완료';
+      addLog('경찰 인계 완료 — 호흡 측정 '+r.toFixed(3)+'%','ok');
+      revealBac();
+    }
+  } else if(pull.stage===5){
+    if(pull.t>=2.5 && phase==='run') endRun('비상 대응이 끝났습니다.');
+  }
+  vL=Sms; gap=clamp(gap+(vL-v)*DT,-5,60);
+  dist+=v*9*DT;
+  if(v>0.05){ trail.push({d:dist,x:x}); while(trail.length && dist-trail[0].d>420) trail.shift(); }
+  wheel+=(clamp(vx/60,-1,1)*0.8-wheel)*0.15;
+  if(flash>0) flash=Math.max(0,flash-DT*1.2);
+  if(++sampTick>=6){ sampTick=0; sample(); }
+}
+function drawPatrol(){
+  const ph=Math.floor(performance.now()/180)%2;
+  drawCar(patrol.x,patrol.y,'#f1f4f9',0,false,false);
+  ctx.fillStyle=ph?'rgba(255,45,77,.12)':'rgba(45,107,255,.12)';
+  ctx.beginPath(); ctx.arc(patrol.x,patrol.y,90,0,7); ctx.fill();
+  ctx.save(); ctx.translate(patrol.x,patrol.y); ctx.shadowBlur=22;
+  ctx.shadowColor=ph?'#ff2d4d':'#2d6bff'; ctx.fillStyle=ph?'#ff2d4d':'#2d6bff'; ctx.fillRect(-15,-6,14,9);
+  ctx.shadowColor=ph?'#2d6bff':'#ff2d4d'; ctx.fillStyle=ph?'#2d6bff':'#ff2d4d'; ctx.fillRect(1,-6,14,9);
+  ctx.restore(); ctx.shadowBlur=0;
+  ctx.fillStyle='#1a2a4a'; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('경찰',patrol.x,patrol.y+24);
+}
+
+/* ---------- 기준 설정 · 실행 · 평가 ---------- */
+const THIDS=['th0','th1','th2','th3'];
+function syncTh(){
+  $('emgTag').textContent='위험도가 '+EMG+' 이상으로 1.5초 이상 유지되면 자동으로 작동합니다.';
+  const f=$('st0'); if(f) f.lastChild.textContent='위험도 '+EMG+' 이상 감지';
+  updateUI();
+}
+function readSliders(i){
+  const v=THIDS.map(id=>parseInt($(id).value,10));
+  const lo=i>0?v[i-1]+1:1, hi=i<3?v[i+1]-1:100;
+  v[i]=clamp(v[i],lo,hi);
+  $(THIDS[i]).value=v[i];
+  THIDS.forEach((id,k)=>{ $('o'+id).textContent=v[k]; });
+  TH=[v[0],v[1],v[2]]; EMG=v[3];
+  syncTh();
+}
+THIDS.forEach((id,i)=>$(id).addEventListener('input',()=>readSliders(i)));
+function showSetup(){
+  $('overlay').hidden=false; $('ovSetup').hidden=false; $('ovResult').hidden=true;
+}
+function startRun(){
+  if(phase!=='setup') return;
+  phase='run'; $('overlay').hidden=true;
+  addLog('시뮬레이션 시작 — 기준: 주의 '+TH[0]+' · 경고 '+TH[1]+' · 의심 '+TH[2]+' · 비상 '+EMG,'info');
+  syncTh();
+}
+function evaluate(){
+  const kind=bac>=0.08?'heavy':bac>=0.03?'light':'sober';
+  const emg=stat.emgAt!=null, mr=Math.round(stat.maxRisk), mx=Math.floor(stat.maxRisk);
+  const items=[], tips=[]; let score=100;
+  const add=(ok,text,pen)=>{ items.push({ok:ok,text:text}); score-=(pen||0); };
+  const LN=LV[stat.maxLevel].name;
+  if(t<20) add(null,'관찰 시간이 '+Math.round(t)+'초로 짧아 평가가 부정확할 수 있습니다.',0);
+  if(kind==='sober'){
+    if(emg){
+      add(false,'음주하지 않은 운전자에게 갓길 정차·경찰 통보가 발동했습니다(오신고). 이번 최고 위험도는 '+mr+', 비상 기준은 '+EMG+'이었습니다.',50);
+      tips.push('비상 대응 기준을 '+Math.min(100,mr+5)+' 이상으로 높여 보세요.');
+    } else if(stat.maxLevel>=3){
+      add(false,'의심 단계까지 올라갔습니다. 음주하지 않은 운전자를 의심한 오경보입니다. (최고 위험도 '+mr+')',30);
+      tips.push('의심 기준을 '+Math.min(99,mr+5)+' 이상으로 높여 보세요.');
+    } else if(stat.maxLevel===2){
+      add(false,'경고 단계까지 올라갔습니다(오경보). 최고 위험도는 '+mr+'였습니다.',20);
+      tips.push('경고 기준을 '+Math.min(99,mr+5)+' 이상으로 높여 보세요.');
+    } else if(stat.maxLevel===1){
+      add(null,'주의 단계가 한때 표시되었습니다(최고 위험도 '+mr+'). 허용 범위지만 주의 기준을 조금 높이면 더 안정적입니다.',5);
+    } else {
+      add(true,'맑은 정신의 운전자를 끝까지 정상으로 판정했습니다. (최고 위험도 '+mr+')');
+    }
+  } else if(kind==='light'){
+    if(stat.maxLevel===0){
+      add(false,'최고 위험도 '+mr+'로 주의 기준('+TH[0]+')에 못 미쳐 감지하지 못했습니다. (낮은 농도는 행동만으로 구분이 어려워 호흡 센서가 필요합니다)',30);
+      tips.push('주의 기준을 '+Math.max(1,mx)+' 이하로 낮추면 감지할 수 있습니다. 대신 오경보가 늘 수 있습니다.');
+    } else {
+      add(true,'최고 '+LN+' 단계로 감지했습니다. (최고 위험도 '+mr+')');
+    }
+    if(emg) add(null,'경미한 음주 수준에서 갓길 정차·경찰 통보가 발동했습니다. 다소 이른 개입일 수 있습니다.',10);
+  } else {
+    if(emg){
+      add(true,'위험도가 비상 기준 '+EMG+'을 넘어 갓길 정차·경찰 통보가 작동했습니다. (최고 단계: '+LN+')');
+      const d=stat.emgAt;
+      if(d<=30) add(true,'비상 대응이 '+fmtT(d)+'에 빠르게 작동했습니다.');
+      else if(d<=55) add(null,'비상 대응이 '+fmtT(d)+'에 작동했습니다. 조금 늦은 편입니다.',8);
+      else add(false,'비상 대응이 '+fmtT(d)+'에야 작동해 늦었습니다.',15);
+    } else {
+      add(false,'갓길 정차·경찰 통보가 작동하지 않았습니다. 최고 위험도 '+mr+'가 비상 기준 '+EMG+'에 못 미쳤습니다.',50);
+      tips.push('비상 대응 기준을 '+Math.max(1,mx)+' 이하로 낮추면 작동했을 것입니다.');
+      if(stat.maxLevel<2){
+        add(false,'경고 단계에도 도달하지 못했습니다. (최고 단계: '+LN+')',20);
+        tips.push('주의·경고 기준도 함께 낮춰 보세요.');
+      } else {
+        add(null,'최고 '+LN+' 단계까지 감지했지만 조치로 이어지지 않았습니다.',0);
+      }
+    }
+    if(collisions>0) add(false,'대응 전에 추돌 사고가 '+collisions+'회 발생했습니다.',Math.min(30,collisions*10));
+  }
+  score=Math.round(clamp(score,0,100));
+  const grade=score>=90?'A':score>=75?'B':score>=55?'C':'D';
+  const title={A:'기준을 아주 잘 정했습니다',B:'대체로 잘 조절했습니다',C:'보완이 필요합니다',D:'기준을 다시 조정해 보세요'}[grade];
+  return {score:score,grade:grade,title:title,items:items,tips:tips};
+}
+function renderResult(ev,reason){
+  const col={A:'#3ddc97',B:'#6ea8fe',C:'#ffd166',D:'#ff4d6d'}[ev.grade];
+  const kindTxt=bac>=0.08?'면허취소 수준':bac>=0.03?'면허정지 수준':'기준 미만 (음주 아님)';
+  const li=ev.items.map(i=>'<li class="'+(i.ok===true?'ok':i.ok===false?'bad':'neu')+'">'+i.text+'</li>').join('');
+  const tips=ev.tips.length?'<div class="tips"><b>조정 팁</b><ul>'+ev.tips.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'';
+  const lv=stat.lv.map((v,i)=>LV[i].name+' '+Math.round(v)+'초').join(' · ');
+  return '<p class="tag">'+reason+'</p>'+
+    '<div class="grade"><b style="color:'+col+'">'+ev.grade+'</b><span>'+ev.score+' / 100점 · '+ev.title+'</span></div>'+
+    '<ul class="evl">'+li+'</ul>'+
+    '<dl class="facts">'+
+      '<dt>실제 BAC</dt><dd>'+bac.toFixed(3)+'% ('+kindTxt+')</dd>'+
+      '<dt>내가 정한 기준</dt><dd>주의 '+TH[0]+' · 경고 '+TH[1]+' · 의심 '+TH[2]+' · 비상 '+EMG+'</dd>'+
+      '<dt>최고 위험도</dt><dd>'+Math.round(stat.maxRisk)+' (최고 단계: '+LV[stat.maxLevel].name+')</dd>'+
+      '<dt>단계별 시간</dt><dd>'+lv+'</dd>'+
+      '<dt>비상 대응</dt><dd>'+(stat.emgAt!=null?fmtT(stat.emgAt)+'에 작동':'작동하지 않음')+'</dd>'+
+      '<dt>차선 침범 / 추돌</dt><dd>'+stat.cross+'회 / '+collisions+'회</dd>'+
+    '</dl>'+tips+
+    '<p class="tag">기준을 낮추면 음주운전을 놓칠 가능성은 줄지만 오경보가 늘고, 높이면 그 반대입니다. 운전자는 매번 무작위이므로 여러 번 해보며 균형점을 찾아보세요.</p>'+
+    '<div class="btns"><button class="primary" id="rAgain">같은 기준으로 다시</button><button id="rNew">기준 다시 정하기</button></div>';
+}
+function endRun(reason){
+  if(phase!=='run') return;
+  phase='result';
+  const ev=evaluate();
+  revealBac();
+  addLog('시뮬레이션 종료 — 평가 '+ev.grade+' ('+ev.score+'점)', ev.grade==='A'||ev.grade==='B'?'ok':'alert');
+  $('ovSetup').hidden=true;
+  const r=$('ovResult'); r.innerHTML=renderResult(ev,reason); r.hidden=false;
+  $('overlay').hidden=false;
+  $('rAgain').onclick=()=>{ reset(); startRun(); };
+  $('rNew').onclick=()=>reset();
+}
+
+/* ---------- 호흡 측정 ---------- */
+function startBreath(){
+  if(breath.state==='testing') return;
+  breath={state:'testing',p:0}; $('btnBreath').disabled=true;
+  $('breathRes').textContent='측정 중... 3초간 센서에 숨을 불어넣는 중입니다.';
+  addLog('호흡 알코올 측정 시작','info');
+}
+$('btnBreath').onclick=startBreath;
+function finishBreath(){
+  const r=Math.max(0,bac+randn()*0.004);
+  breath.state='done'; breath.reading=r; $('btnBreath').disabled=false; $('btnBreath').textContent='다시 측정';
+  let verdict,type;
+  if(r>=0.08){ verdict='면허취소 수준 — 운행 제한 권고'; type='danger'; }
+  else if(r>=0.03){ verdict='면허정지 수준 — 운행 제한 권고'; type='alert'; }
+  else{ verdict='기준 미만 — 운행 가능'; type='ok'; }
+  const col=LOGCOL[type];
+  $('breathRes').innerHTML='<b style="color:'+col+'">'+r.toFixed(3)+'%</b><br>'+verdict+' <span class="tag">('+fmtT(t)+' 시점 측정)</span>';
+  addLog('호흡 측정 결과 '+r.toFixed(3)+'% — '+verdict,type);
+  if(r>=0.03) beep(740,.18,2);
+}
+
+/* ---------- 입력 ---------- */
+$('btnReveal').onclick=()=>{ revealBac(); addLog('실제 BAC 공개: '+bac.toFixed(3)+'%','info'); };
+$('btnPause').onclick=()=>{ paused=!paused; $('btnPause').textContent=paused?'재생':'일시정지'; };
+$('btnReset').onclick=()=>reset();
+$('btnMul').onclick=()=>{ mul=mul===1?2:mul===2?3:1; $('btnMul').textContent='배속 '+mul+'×'; };
+$('btnHazard').onclick=()=>{ if(hz.mode===0) hz.next=t; };
+$('btnEnd').onclick=()=>endRun('직접 종료했습니다.');
+$('btnStart').onclick=()=>startRun();
+$('btnSound').onclick=()=>{
+  soundOn=!soundOn; $('btnSound').textContent=soundOn?'경고음 켜짐':'경고음 꺼짐';
+  $('btnSound').classList.toggle('on',soundOn); if(soundOn) beep(880,.1,1);
+};
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !/INPUT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); $('btnPause').click(); }
+});
+
+/* ---------- 메인 루프 ---------- */
+let last=performance.now();
+function frame(now){
+  const dtr=Math.min(0.1,(now-last)/1000); last=now;
+  if(!paused && phase==='run'){
+    acc+=dtr*mul;
+    let n=0;
+    while(acc>=DT && n<30){ step(); acc-=DT; n++; }
+    if(n>=30) acc=0;
+    if(phase==='run' && t>=MAX_T) endRun('관찰 시간(90초)이 끝났습니다.');
+    if(breath.state==='testing'){
+      breath.p+=dtr/3; $('breathBar').style.width=Math.min(100,breath.p*100)+'%';
+      if(breath.p>=1) finishBreath();
+    }
+    if(level===3 && soundOn && now-lastAlarm>2500){ lastAlarm=now; beep(1040,.14,2); }
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+reset();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

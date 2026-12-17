@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Windows XP - H3LL0.exe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js CDN for 3D Wave 6 Boss -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=VT323&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Noto Sans KR', 'Gulim', 'Dotum', sans-serif;
+            background-color: #000;
+            width: 100vw;
+            height: 100vh;
+            touch-action: manipulation;
+        }
+
+        /* Hide real cursor when stunned */
+        body.is-stunned, body.is-stunned * {
+            cursor: none !important;
+        }
+
+        /* Windows XP Bliss Background */
+        .xp-desktop {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #245edb 0%, #5da1f0 38%, #a6d1fa 60%, #73a839 60%, #4e8c1e 100%);
+            overflow: hidden;
+        }
+
+        .bliss-hills {
+            position: absolute;
+            bottom: 36px;
+            left: 0;
+            width: 100%;
+            height: 55%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* XP Taskbar */
+        .xp-taskbar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 36px;
+            background: linear-gradient(180deg, #3168d5 0%, #4993e6 10%, #2157d7 30%, #245edb 88%, #1941a5 100%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 9000;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+
+        .xp-start-btn {
+            height: 100%;
+            padding: 0 18px 0 12px;
+            background: linear-gradient(180deg, #52b736 0%, #44a62a 15%, #378e20 85%, #246c11 100%);
+            border-radius: 0 12px 12px 0;
+            border: none;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.4), inset 0 1px 2px rgba(255,255,255,0.6);
+            color: white;
+            font-weight: 900;
+            font-style: italic;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+        }
+        .xp-start-btn:hover { filter: brightness(1.08); }
+        .xp-start-btn:active { filter: brightness(0.92); }
+
+        .xp-tray {
+            height: 100%;
+            background: linear-gradient(180deg, #1290e8 0%, #19b0ee 15%, #0c89df 85%, #0b6db5 100%);
+            border-left: 1px solid #095294;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            font-size: 12px;
+            box-shadow: inset 1px 0 2px rgba(255,255,255,0.3);
+        }
+
+        /* Desktop Icons */
+        .desktop-icon {
+            width: 82px;
+            padding: 6px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            position: relative;
+            z-index: 30;
+            pointer-events: auto;
+            transition: background 0.1s;
+        }
+        .desktop-icon:hover {
+            background: rgba(49, 106, 197, 0.35);
+            border-color: rgba(153, 193, 241, 0.6);
+        }
+        .desktop-icon.selected {
+            background: rgba(49, 106, 197, 0.65);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+        .desktop-icon span {
+            color: white;
+            font-size: 12px;
+            text-align: center;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.7);
+            line-height: 1.2;
+            word-break: keep-all;
+        }
+
+        /* H3LL0 Glitch Animation */
+        @keyframes glitchIcon {
+            0%, 88%, 100% { transform: translate(0); filter: none; }
+            90% { transform: translate(-2px, 1px); filter: hue-rotate(90deg) contrast(1.5); }
+            93% { transform: translate(2px, -1px); filter: hue-rotate(-90deg) invert(0.2); }
+            96% { transform: translate(-1px, -2px); }
+        }
+        .icon-glitch { animation: glitchIcon 2.4s infinite; }
+
+        /* Classic XP Window */
+        .xp-window {
+            position: absolute;
+            background: #ece9d8;
+            border: 3px solid #0054e3;
+            border-radius: 8px 8px 0 0;
+            box-shadow: 4px 6px 18px rgba(0,0,0,0.45);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .xp-titlebar {
+            height: 28px;
+            background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%);
+            padding: 0 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: white;
+            font-weight: 700;
+            font-size: 13px;
+            text-shadow: 1px 1px 1px rgba(0,0,0,0.6);
+            cursor: move;
+        }
+        .xp-close-btn {
+            width: 21px;
+            height: 21px;
+            background: linear-gradient(180deg, #f07d65 0%, #e04224 45%, #c72207 100%);
+            border: 1px solid #fff;
+            border-radius: 3px;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .xp-close-btn:hover { filter: brightness(1.15); }
+
+        .xp-btn {
+            background: linear-gradient(180deg, #fff 0%, #ece9d8 100%);
+            border: 1px solid #003c74;
+            border-radius: 3px;
+            padding: 4px 14px;
+            font-size: 12px;
+            color: #000;
+            cursor: pointer;
+            box-shadow: inset 0 1px 0 #fff;
+        }
+        .xp-btn:hover { background: linear-gradient(180deg, #fff8e7 0%, #e5e0c8 100%); }
+        .xp-btn:active { background: #dcd8c0; }
+
+        /* Virus Popup Windows */
+        .virus-window {
+            position: absolute;
+            border-radius: 6px 6px 0 0;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            cursor: crosshair;
+            transition: transform 0.08s;
+            animation: popIn 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .virus-window:active { transform: scale(0.92); }
+        @keyframes popIn {
+            0% { transform: scale(0.2); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .v-trojan { border: 3px solid #cc0000; background: #ffe6e6; }
+        .v-trojan .v-bar { background: linear-gradient(180deg, #ff4d4d 0%, #b30000 100%); }
+
+        .v-worm { border: 3px solid #00aa44; background: #e6ffed; }
+        .v-worm .v-bar { background: linear-gradient(180deg, #00e65c 0%, #006622 100%); }
+
+        .v-adware { border: 3px solid #ff9900; background: #fff8e1; }
+        .v-adware .v-bar { background: linear-gradient(180deg, #ffcc00 0%, #e67300 100%); }
+
+        .v-ransom { border: 3px solid #222222; background: #e5e5e5; }
+        .v-ransom .v-bar { background: linear-gradient(180deg, #4b4b4b 0%, #111111 100%); }
+
+        /* 3D Boss Canvas Layer (never blocks clicks) */
+        #bossCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 4500;
+            pointer-events: none;
+        }
+
+        /* Boss Skill Telegraphs */
+        .telegraph-slash {
+            position: fixed;
+            background: rgba(255, 0, 40, 0.25);
+            border-top: 3px dashed rgba(255, 50, 50, 0.9);
+            border-bottom: 3px dashed rgba(255, 50, 50, 0.9);
+            box-shadow: 0 0 25px rgba(255, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 4800;
+            transform-origin: center;
+            animation: pulseWarn 0.3s infinite alternate;
+        }
+        .telegraph-slash.active {
+            background: linear-gradient(90deg, rgba(255,255,255,0.9), rgba(255,30,30,0.95), rgba(255,255,255,0.9));
+            border-color: #fff;
+            box-shadow: 0 0 40px rgba(255, 0, 0, 1);
+            animation: none;
+        }
+
+        .telegraph-circle {
+            position: fixed;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,0,0,0.45) 0%, rgba(255,0,0,0.15) 70%, rgba(255,0,0,0.85) 100%);
+            border: 3px dashed #ff3333;
+            pointer-events: none;
+            z-index: 4800;
+            transform: translate(-50%, -50%);
+            animation: pulseWarn 0.28s infinite alternate;
+        }
+        .telegraph-circle.active {
+            background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,20,20,0.9) 60%, rgba(180,0,0,0.95) 100%);
+            border: 4px solid #ffffff;
+            box-shadow: 0 0 35px #ff0000;
+            animation: none;
+        }
+
+        @keyframes pulseWarn {
+            from { opacity: 0.55; }
+            to { opacity: 1; }
+        }
+
+        /* Stunned Fake Cursor */
+        #stunCursor {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            display: none;
+            transform: translate(-4px, -4px);
+        }
+
+        /* Screen Shake */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-7px, 5px); }
+            40% { transform: translate(7px, -5px); }
+            60% { transform: translate(-5px, -7px); }
+            80% { transform: translate(5px, 7px); }
+        }
+        .screen-shake { animation: shake 0.28s ease-in-out; }
+
+        /* CRT Scanlines */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9500;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
+            background-size: 100% 4px;
+            opacity: 0.42;
+        }
+
+        /* Glitch Flash */
+        .glitch-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9400;
+            background: rgba(255, 0, 0, 0.25);
+            mix-blend-mode: hard-light;
+            display: none;
+        }
+
+        .rgb-glitch {
+            text-shadow: 2px 0 #ff004c, -2px 0 #00e5ff;
+        }
+
+        /* Vaccine Pulse Wave */
+        .vaccine-wave {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 8px solid #00ffff;
+            box-shadow: 0 0 40px #00ffff, inset 0 0 30px #00ffff;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 7000;
+            animation: expandPulse 0.55s ease-out forwards;
+        }
+        @keyframes expandPulse {
+            0% { width: 40px; height: 40px; opacity: 1; }
+            100% { width: 160vmax; height: 160vmax; opacity: 0; border-width: 2px; }
+        }
+
+        /* Firewall Shield Overlay */
+        #firewallOverlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 7100;
+            border: 8px solid rgba(0, 195, 255, 0.9);
+            box-shadow: inset 0 0 60px rgba(0, 195, 255, 0.65), 0 0 30px rgba(0, 195, 255, 0.8);
+            display: none;
+            animation: shieldPulse 1s infinite alternate;
+        }
+
+        /* Overclock Overlay */
+        #overclockOverlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 7105;
+            border: 8px solid rgba(250, 204, 21, 0.9);
+            box-shadow: inset 0 0 70px rgba(34, 211, 238, 0.45), 0 0 30px rgba(250, 204, 21, 0.75);
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08), rgba(250, 204, 21, 0.08));
+            display: none;
+            animation: shieldPulse 0.45s infinite alternate;
+        }
+
+        @keyframes shieldPulse {
+            from { opacity: 0.65; }
+            to { opacity: 1; }
+        }
+
+        /* Floating Damage/Status Text */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 900;
+            font-size: 16px;
+            z-index: 9200;
+            animation: floatUp 0.65s ease-out forwards;
+            text-shadow: 1px 1px 2px #000;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-42px) scale(1.2); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Non-interactive Overlays -->
+    <div id="crtOverlay" class="crt-overlay"></div>
+    <div id="glitchFlash" class="glitch-flash"></div>
+    <div id="firewallOverlay"></div>
+    <div id="overclockOverlay"></div>
+
+    <!-- Stunned Fake Cursor -->
+    <div id="stunCursor">
+        <svg class="w-7 h-7 drop-shadow-[0_0_6px_rgba(255,0,0,1)]" viewBox="0 0 24 24">
+            <path d="M4,2 L4,20 L9,15 L13,22 L16,20.5 L12,13.5 L19,13.5 Z" fill="#ff3333" stroke="#ffffff" stroke-width="1.5"/>
+        </svg>
+        <div class="bg-red-700 text-white text-[10px] font-black px-1.5 py-0.5 rounded border border-white whitespace-nowrap -mt-1 ml-3 rgb-glitch">
+            STUNNED <span id="stunTimerText">2.0s</span>
+        </div>
+    </div>
+
+    <!-- Main Windows XP Desktop -->
+    <div id="desktop" class="xp-desktop">
+
+        <!-- Bliss Hills SVG -->
+        <svg class="bliss-hills" viewBox="0 0 1440 500" preserveAspectRatio="none">
+            <ellipse cx="220" cy="60" rx="140" ry="26" fill="rgba(255,255,255,0.65)" />
+            <ellipse cx="320" cy="70" rx="90" ry="20" fill="rgba(255,255,255,0.5)" />
+            <ellipse cx="1080" cy="40" rx="180" ry="28" fill="rgba(255,255,255,0.6)" />
+            <path d="M0,260 Q360,120 760,240 T1440,200 L1440,500 L0,500 Z" fill="#5b9c23" />
+            <path d="M0,320 Q420,210 900,340 T1440,280 L1440,500 L0,500 Z" fill="#498718" />
+            <path d="M0,370 Q500,290 1050,390 T1440,350 L1440,500 L0,500 Z" fill="#3f7812" />
+        </svg>
+
+        <!-- Three.js 3D Boss Canvas -->
+        <canvas id="bossCanvas"></canvas>
+
+        <!-- Boss Skill Telegraph Layer -->
+        <div id="telegraphLayer" class="fixed inset-0 pointer-events-none z-[4800]"></div>
+
+        <!-- Top Game HUD -->
+        <div id="gameHud" class="hidden fixed top-2 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl bg-[#ece9d8] border-2 border-[#0054e3] rounded-md shadow-xl z-[8500] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div class="font-black text-[#003399] flex items-center gap-1">
+                    <span id="hudWave">WAVE 1/6</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-red-700">감염 수치</span>
+                    <div class="w-24 sm:w-36 h-4 bg-gray-900 rounded overflow-hidden border border-gray-600 relative">
+                        <div id="hudInfBar" class="h-full bg-gradient-to-r from-green-500 to-lime-400 transition-all duration-200" style="width: 0%;"></div>
+                        <span id="hudInfText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 font-bold">
+                <span class="text-blue-800">삭제: <span id="hudScore">0</span></span>
+                <span class="text-gray-700 hidden sm:inline">남은 바이러스: <span id="hudRemain">0</span></span>
+                <button id="muteBtnHud" class="xp-btn !px-2 !py-0.5 text-xs">🔊</button>
+            </div>
+        </div>
+
+        <!-- Wave 6 Boss Health Bar HUD -->
+        <div id="bossHud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 w-[92%] max-w-2xl z-[8400] pointer-events-none">
+            <div class="bg-[#1a0000]/90 border-2 border-red-500 rounded-md p-2 shadow-[0_0_20px_rgba(255,0,0,0.7)] text-center">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-black text-red-200 mb-1 px-1">
+                    <span id="bossNameLabel" class="rgb-glitch tracking-widest">⚔️ N1C3 T0 M337 Y0U.</span>
+                    <span id="bossHpText" class="text-white">2500 / 2500</span>
+                </div>
+                <div class="w-full h-4 bg-black border border-red-400 rounded overflow-hidden">
+                    <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-700 via-rose-500 to-white transition-all duration-100" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Wave Announcement Banner -->
+        <div id="waveBanner" class="hidden fixed top-28 left-1/2 -translate-x-1/2 z-[8800] pointer-events-none w-[90%] max-w-lg">
+            <div class="bg-black/90 border-2 border-red-500 text-white px-6 py-3 rounded shadow-2xl text-center">
+                <div id="waveBannerTitle" class="text-xl sm:text-3xl font-black tracking-wider text-red-400">WAVE 1</div>
+                <div id="waveBannerSub" class="text-xs sm:text-sm text-gray-200 mt-1">트로이 목마 팝업이 출현했습니다!</div>
+            </div>
+        </div>
+
+        <!-- Desktop App Icons -->
+        <div id="iconGrid" class="relative z-30 pointer-events-auto p-3 sm:p-5 flex flex-col flex-wrap gap-3 h-[calc(100%-36px)] w-fit content-start">
+            <div class="desktop-icon" data-app="mycomputer">
+                <svg class="w-10 h-10 drop-shadow" viewBox="0 0 48 48">
+                    <rect x="6" y="8" width="36" height="26" rx="3" fill="#dce7f5" stroke="#3b5e8c" stroke-width="2"/>
+                    <rect x="9" y="11" width="30" height="20" fill="#2474d6"/>
+                    <rect x="18" y="34" width="12" height="4" fill="#99a8bd"/>
+                    <rect x="12" y="38" width="24" height="4" rx="1" fill="#c0cbdc" stroke="#3b5e8c" stroke-width="1"/>
+                </svg>
+                <span>내 컴퓨터</span>
+            </div>
+
+            <div class="desktop-icon" data-app="recycle">
+                <svg class="w-10 h-10 drop-shadow" viewBox="0 0 48 48">
+                    <path d="M12,14 L36,14 L33,42 L15,42 Z" fill="#e6f0fa" stroke="#4a74a8" stroke-width="2"/>
+                    <ellipse cx="24" cy="14" rx="12" ry="4" fill="#b3d1f0" stroke="#4a74a8" stroke-width="2"/>
+                    <line x1="19" y1="20" x2="20" y2="36" stroke="#7aa4d6" stroke-width="2"/>
+                    <line x1="24" y1="20" x2="24" y2="36" stroke="#7aa4d6" stroke-width="2"/>
+                    <line x1="29" y1="20" x2="28" y2="36" stroke="#7aa4d6" stroke-width="2"/>
+                </svg>
+                <span>휴지통</span>
+            </div>
+
+            <div class="desktop-icon" data-app="notepad">
+                <svg class="w-10 h-10 drop-shadow" viewBox="0 0 48 48">
+                    <rect x="10" y="6" width="28" height="36" rx="2" fill="#fffdf0" stroke="#5b7a9c" stroke-width="2"/>
+                    <rect x="10" y="6" width="28" height="8" fill="#46a3ff"/>
+                    <line x1="15" y1="20" x2="33" y2="20" stroke="#7c96b0" stroke-width="2"/>
+                    <line x1="15" y1="26" x2="33" y2="26" stroke="#7c96b0" stroke-width="2"/>
+                    <line x1="15" y1="32" x2="27" y2="32" stroke="#cc3333" stroke-width="2"/>
+                </svg>
+                <span>메모장</span>
+            </div>
+
+            <div class="desktop-icon" data-app="internet">
+                <svg class="w-10 h-10 drop-shadow" viewBox="0 0 48 48">
+                    <circle cx="24" cy="24" r="16" fill="#2990ff" stroke="#185a9e" stroke-width="2"/>
+                    <ellipse cx="24" cy="24" rx="20" ry="8" fill="none" stroke="#ffd83b" stroke-width="3" transform="rotate(-25 24 24)"/>
+                    <text x="16" y="31" fill="white" font-size="22" font-weight="900" font-style="italic">e</text>
+                </svg>
+                <span>인터넷</span>
+            </div>
+
+            <div class="desktop-icon icon-glitch mt-2" data-app="h3ll0">
+                <div class="relative">
+                    <svg class="w-11 h-11 drop-shadow-[0_0_8px_rgba(255,0,0,0.85)]" viewBox="0 0 48 48">
+                        <rect x="6" y="8" width="36" height="32" rx="3" fill="#1a0000" stroke="#ff2222" stroke-width="2.5"/>
+                        <rect x="6" y="8" width="36" height="8" fill="#cc0000"/>
+                        <circle cx="19" cy="25" r="3" fill="#ff3333"/>
+                        <circle cx="29" cy="25" r="3" fill="#ff3333"/>
+                        <path d="M16,33 L20,30 L24,33 L28,30 L32,33" fill="none" stroke="#ff3333" stroke-width="2.5"/>
+                    </svg>
+                    <span class="absolute -top-1 -right-2 bg-red-600 text-white text-[9px] font-black px-1 rounded border border-white animate-pulse">!</span>
+                </div>
+                <span class="!text-red-200 font-black tracking-wider">H3LL0</span>
+            </div>
+        </div>
+
+        <!-- Open XP Windows Layer -->
+        <div id="windowLayer" class="absolute inset-0 pointer-events-none z-20"></div>
+
+        <!-- Virus Popups Layer -->
+        <div id="virusLayer" class="absolute inset-0 pointer-events-none z-[5000] overflow-hidden"></div>
+
+        <!-- Start Menu -->
+        <div id="startMenu" class="hidden fixed bottom-[36px] left-0 w-64 bg-white border-2 border-[#0054e3] rounded-tr-lg shadow-2xl z-[9100] overflow-hidden">
+            <div class="bg-gradient-to-r from-[#0054e3] to-[#2e87f5] p-3 flex items-center gap-3 text-white font-bold">
+                <div class="w-10 h-10 bg-white/20 rounded-md border border-white/60 flex items-center justify-center text-xl">👤</div>
+                <span>사용자 (Admin)</span>
+            </div>
+            <div class="p-2 flex flex-col gap-1 text-sm bg-[#eef3fa]">
+                <button class="text-left px-3 py-2 hover:bg-[#316ac5] hover:text-white rounded" onclick="openApp('mycomputer'); toggleStartMenu(false);">💻 내 컴퓨터</button>
+                <button class="text-left px-3 py-2 hover:bg-[#316ac5] hover:text-white rounded" onclick="openApp('notepad'); toggleStartMenu(false);">📝 메모장</button>
+                <button class="text-left px-3 py-2 hover:bg-[#316ac5] hover:text-white rounded" onclick="openApp('internet'); toggleStartMenu(false);">🌐 인터넷</button>
+                <hr class="my-1 border-gray-300">
+                <button class="text-left px-3 py-2 text-red-700 font-bold hover:bg-red-600 hover:text-white rounded" onclick="toggleStartMenu(false); triggerInfection();">⚠️ H3LL0.exe 실행</button>
+                <hr class="my-1 border-gray-300">
+                <button class="text-left px-3 py-2 hover:bg-[#316ac5] hover:text-white rounded flex items-center justify-between" onclick="toggleCRT()">
+                    <span>📺 CRT 스캔라인</span>
+                    <span id="crtStatus" class="text-xs font-bold">ON</span>
+                </button>
+                <button class="text-left px-3 py-2 hover:bg-[#316ac5] hover:text-white rounded flex items-center justify-between" onclick="toggleMute()">
+                    <span>🔊 효과음</span>
+                    <span id="muteStatus" class="text-xs font-bold">ON</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Taskbar (with 3 Player Skill Buttons during gameplay) -->
+        <div class="xp-taskbar">
+            <button id="startBtn" class="xp-start-btn">
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path d="M2,4 L11,2.5 L11,11 L2,11 Z" fill="#f35325"/>
+                    <path d="M12.5,2.3 L22,1 L22,11 L12.5,11 Z" fill="#81bc06"/>
+                    <path d="M2,12.5 L11,12.5 L11,21 L2,19.5 Z" fill="#05a6f0"/>
+                    <path d="M12.5,12.5 L22,12.5 L22,22.5 L12.5,21.2 Z" fill="#ffba08"/>
+                </svg>
+                시작
+            </button>
+
+            <!-- Center Area: Tip when idle, 3 Skill Buttons during game -->
+            <div class="flex-1 px-2 flex items-center gap-1.5 sm:gap-2 overflow-hidden">
+                <span id="taskbarTip" class="text-xs text-blue-100 hidden sm:inline-flex items-center bg-blue-900/50 px-2 py-0.5 rounded border border-blue-400/40">
+                    팁: H3LL0 아이콘을 클릭해 게임을 시작하세요!
+                </span>
+
+                <div id="skillBar" class="hidden flex items-center gap-1.5 sm:gap-2">
+                    <button id="vaccineBtn" onclick="useVaccinePulse()" class="bg-gradient-to-b from-cyan-400 to-blue-600 text-white font-black px-2 sm:px-2.5 py-0.5 rounded border border-blue-900 shadow hover:brightness-110 active:scale-95 text-[11px] sm:text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                        🛡️ 백신 펄스 <span id="vaccineCd" class="text-[10px] bg-black/40 px-1 rounded">Q</span>
+                    </button>
+                    <button id="firewallBtn" onclick="useFirewallShield()" class="bg-gradient-to-b from-sky-400 to-indigo-700 text-white font-black px-2 sm:px-2.5 py-0.5 rounded border border-indigo-950 shadow hover:brightness-110 active:scale-95 text-[11px] sm:text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                        🔒 방화벽 실드 <span id="firewallCd" class="text-[10px] bg-black/40 px-1 rounded">E</span>
+                    </button>
+                    <button id="overclockBtn" onclick="useOverclock()" class="bg-gradient-to-b from-amber-300 to-yellow-600 text-gray-950 font-black px-2 sm:px-2.5 py-0.5 rounded border border-yellow-900 shadow hover:brightness-110 active:scale-95 text-[11px] sm:text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                        ⚡ 오버클럭 <span id="overclockCd" class="text-[10px] bg-black/25 px-1 rounded">R</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="xp-tray">
+                <button id="muteBtnTray" class="cursor-pointer hover:scale-110 transition" title="소리 끄기/켜기">🔊</button>
+                <button onclick="toggleCRT()" class="cursor-pointer hover:scale-110 transition" title="CRT 효과">📺</button>
+                <span id="clockText" class="font-medium tracking-tight">오후 2:30</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over: Blue Screen of Death (BSOD) -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 bg-[#0000aa] text-white z-[9800] p-6 sm:p-12 font-mono overflow-y-auto flex flex-col justify-center">
+        <div class="max-w-3xl mx-auto w-full">
+            <div class="bg-[#aaaaaa] text-[#0000aa] font-bold inline-block px-3 py-1 mb-6 text-lg">Windows XP</div>
+            <p class="text-base sm:text-xl leading-relaxed mb-4">
+                감염 수치가 100%에 도달하여 Windows가 강제 종료되었습니다.
+            </p>
+            <p class="text-sm sm:text-base leading-relaxed mb-6 text-gray-200">
+                치명적인 개체 <span class="text-yellow-300 font-bold">N1C3 T0 M337 Y0U.</span> 및 <span class="text-yellow-300 font-bold">H3LL0.exe</span>에 의해 커널이 손상되었습니다.<br>
+                도달 웨이브: <span id="overWave" class="font-bold text-white">1</span> / 6 &nbsp;|&nbsp;
+                제거한 바이러스: <span id="overScore" class="font-bold text-white">0</span>개
+            </p>
+            <p class="text-xs sm:text-sm text-gray-300 mb-8">
+                *** STOP: 0x000000D1 (0xH3LL0EXE, 0xN1C3M337, 0x00000000, 0xF86B5A89)
+            </p>
+            <button onclick="restartGame()" class="bg-white text-[#0000aa] font-black px-6 py-3 rounded shadow-lg hover:bg-yellow-300 transition text-base sm:text-lg cursor-pointer">
+                🔄 다시 시작 (시스템 재부팅)
+            </button>
+        </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victoryScreen" class="hidden fixed inset-0 bg-gradient-to-b from-[#1e5799] via-[#2989d8] to-[#207cca] text-white z-[9800] p-6 flex items-center justify-center">
+        <div class="bg-[#ece9d8] text-gray-900 border-4 border-[#0054e3] rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="xp-titlebar !cursor-default">
+                <span>🛡️ 시스템 복구 완료</span>
+            </div>
+            <div class="p-6 text-center">
+                <div class="text-6xl mb-3">🏆</div>
+                <h2 class="text-2xl font-black text-[#003399] mb-2">N1C3 T0 M337 Y0U. 격파!</h2>
+                <p class="text-sm text-gray-700 mb-5">
+                    거대한 창백한 기사 바이러스를 물리치고 Windows XP 시스템을 완벽하게 지켜냈습니다!
+                </p>
+                <div class="bg-white border border-gray-400 rounded p-3 mb-6 text-sm flex justify-around font-bold">
+                    <div>
+                        <div class="text-gray-500 text-xs">총 삭제 수</div>
+                        <div id="vicScore" class="text-blue-700 text-lg">0</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500 text-xs">최종 감염도</div>
+                        <div id="vicInf" class="text-red-600 text-lg">0%</div>
+                    </div>
+                </div>
+                <button onclick="restartGame()" class="xp-btn !bg-gradient-to-b !from-green-500 !to-green-700 !text-white !border-green-900 !font-bold !px-6 !py-2.5 !text-base w-full shadow">
+                    🔄 다시 플레이하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Web Audio API Retro Sound Effects
+        // ==========================================
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {}
+        }
+
+        function playTone(freq, type = 'square', duration = 0.08, gainVal = 0.08, slideTo = null) {
+            if (isMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxClick() { playTone(880, 'sine', 0.05, 0.06, 440); }
+        function sfxDelete() { playTone(520, 'square', 0.08, 0.07, 1080); }
+        function sfxError() { playTone(200, 'sawtooth', 0.18, 0.09, 130); }
+        function sfxSlash() { playTone(320, 'sawtooth', 0.25, 0.11, 70); }
+        function sfxPulse() { playTone(440, 'triangle', 0.35, 0.12, 1320); }
+        function sfxShield() { playTone(600, 'sine', 0.25, 0.1, 1200); }
+        function sfxOverclock() {
+            playTone(330, 'sawtooth', 0.18, 0.08, 990);
+            setTimeout(() => playTone(660, 'triangle', 0.28, 0.09, 1320), 90);
+        }
+        function sfxStun() { playTone(150, 'square', 0.4, 0.1, 60); }
+        function sfxGlitch() {
+            if (isMuted) return;
+            for (let i = 0; i < 4; i++) {
+                setTimeout(() => playTone(120 + Math.random() * 880, 'sawtooth', 0.05, 0.06), i * 35);
+            }
+        }
+        function sfxVictory() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+                setTimeout(() => playTone(n, 'triangle', 0.28, 0.1), i * 130);
+            });
+        }
+
+        // ==========================================
+        // 2. Desktop Clock, CRT, Mute, Start Menu
+        // ==========================================
+        function updateClock() {
+            const now = new Date();
+            let h = now.getHours();
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const ampm = h >= 12 ? '오후' : '오전';
+            h = h % 12 || 12;
+            const el = document.getElementById('clockText');
+            if (el) el.textContent = `${ampm} ${h}:${m}`;
+        }
+        updateClock();
+        setInterval(updateClock, 10000);
+
+        let crtEnabled = true;
+        function toggleCRT() {
+            crtEnabled = !crtEnabled;
+            document.getElementById('crtOverlay').style.display = crtEnabled ? 'block' : 'none';
+            document.getElementById('crtStatus').textContent = crtEnabled ? 'ON' : 'OFF';
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = isMuted ? '🔇' : '🔊';
+            document.getElementById('muteBtnTray').textContent = icon;
+            document.getElementById('muteBtnHud').textContent = icon;
+            document.getElementById('muteStatus').textContent = isMuted ? 'OFF' : 'ON';
+        }
+
+        function toggleStartMenu(force) {
+            const menu = document.getElementById('startMenu');
+            const show = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !show);
+            if (show) sfxClick();
+        }
+
+        // Pointer tracking
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        window.addEventListener('pointermove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // ==========================================
+        // 3. Draggable XP App Windows & Icons
+        // ==========================================
+        const windowLayer = document.getElementById('windowLayer');
+        let zIndexCounter = 100;
+
+        const appContents = {
+            mycomputer: {
+                title: '💻 내 컴퓨터',
+                width: '320px',
+                html: `
+                    <div class="p-4 text-xs sm:text-sm space-y-2 text-gray-800">
+                        <div class="font-bold text-blue-900 border-b pb-1">로컬 디스크 및 드라이브</div>
+                        <div class="flex items-center gap-2 bg-white p-2 border border-gray-300 rounded">
+                            <span class="text-xl">💾</span>
+                            <div><strong>로컬 디스크 (C:)</strong><div class="text-xs text-gray-500">남은 공간: 12.4 GB / 40.0 GB</div></div>
+                        </div>
+                        <div class="flex items-center gap-2 bg-white p-2 border border-gray-300 rounded">
+                            <span class="text-xl">💿</span>
+                            <div><strong>CD 드라이브 (D:)</strong><div class="text-xs text-gray-500">디스크 없음</div></div>
+                        </div>
+                    </div>
+                `
+            },
+            recycle: {
+                title: '🗑️ 휴지통',
+                width: '300px',
+                html: `
+                    <div class="p-4 text-xs sm:text-sm text-gray-800">
+                        <div class="bg-white border border-gray-400 p-3 space-y-1.5 mb-3">
+                            <div class="text-gray-500">📄 과제_진짜최종.hwp</div>
+                            <div class="text-gray-500">📄 스타크래프트_치트키.txt</div>
+                            <div class="text-red-600 font-bold">⚠️ unknown_knight.bin</div>
+                        </div>
+                        <div class="text-right">
+                            <button class="xp-btn" onclick="this.closest('.xp-window').remove()">닫기</button>
+                        </div>
+                    </div>
+                `
+            },
+            notepad: {
+                title: '📝 메모장 - 경고.txt',
+                width: '330px',
+                html: `
+                    <textarea class="w-full h-36 p-3 font-mono text-sm text-gray-900 outline-none resize-none bg-white">절대 H3LL0를 실행하지 마세요.
+
+마지막 웨이브에 'N1C3 T0 M337 Y0U.'라는
+창백한 기사가 나타납니다.
+
+스킬 안내:
+[Q] 백신 펄스 (바이러스 제거 + 감염도 -12%)
+[E] 방화벽 실드 (3.5초 무적/스턴 면역)
+[R] 오버클럭 (4초 보스 정지 + 2배 대미지)</textarea>
+                `
+            },
+            internet: {
+                title: '🌐 Internet Explorer',
+                width: '340px',
+                html: `
+                    <div class="bg-white p-5 text-center text-gray-800">
+                        <div class="text-3xl mb-2">🌐</div>
+                        <div class="font-bold text-base mb-1">레트로 포털 검색</div>
+                        <p class="text-xs text-gray-600 mb-3">오프라인 모드입니다. H3LL0 바이러스에 주의하세요!</p>
+                        <button class="xp-btn" onclick="this.closest('.xp-window').remove()">닫기</button>
+                    </div>
+                `
+            }
+        };
+
+        function makeDraggable(winEl, handleEl) {
+            let isDrag = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+            handleEl.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.xp-close-btn')) return;
+                isDrag = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = winEl.offsetLeft;
+                origTop = winEl.offsetTop;
+                winEl.style.zIndex = ++zIndexCounter;
+                try { handleEl.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+            handleEl.addEventListener('pointermove', (e) => {
+                if (!isDrag) return;
+                winEl.style.left = `${origLeft + (e.clientX - startX)}px`;
+                winEl.style.top = `${origTop + (e.clientY - startY)}px`;
+            });
+            handleEl.addEventListener('pointerup', () => { isDrag = false; });
+        }
+
+        function openApp(appKey) {
+            if (gameState.running) return;
+            initAudio();
+            if (appKey === 'h3ll0') {
+                triggerInfection();
+                return;
+            }
+            sfxClick();
+            const info = appContents[appKey];
+            if (!info) return;
+
+            const win = document.createElement('div');
+            win.className = 'xp-window pointer-events-auto';
+            win.style.width = `min(92vw, ${info.width})`;
+            win.style.zIndex = ++zIndexCounter;
+            const offset = (zIndexCounter % 5) * 18;
+            win.style.left = `max(12px, calc(50% - 160px + ${offset}px))`;
+            win.style.top = `max(24px, calc(26% + ${offset}px))`;
+
+            win.innerHTML = `
+                <div class="xp-titlebar">
+                    <span>${info.title}</span>
+                    <button class="xp-close-btn" aria-label="닫기">×</button>
+                </div>
+                <div>${info.html}</div>
+            `;
+            win.querySelector('.xp-close-btn').addEventListener('click', () => {
+                sfxClick();
+                win.remove();
+            });
+            makeDraggable(win, win.querySelector('.xp-titlebar'));
+            windowLayer.appendChild(win);
+        }
+
+        function bindUIEvents() {
+            document.getElementById('muteBtnTray').addEventListener('click', toggleMute);
+            document.getElementById('muteBtnHud').addEventListener('click', toggleMute);
+            document.getElementById('startBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleStartMenu();
+            });
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#startMenu') && !e.target.closest('#startBtn')) {
+                    document.getElementById('startMenu').classList.add('hidden');
+                }
+            });
+
+            document.querySelectorAll('.desktop-icon').forEach((icon) => {
+                icon.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    document.querySelectorAll('.desktop-icon').forEach((i) => i.classList.remove('selected'));
+                    icon.classList.add('selected');
+                    openApp(icon.dataset.app);
+                });
+                icon.addEventListener('dblclick', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            });
+        }
+
+        // ==========================================
+        // 4. Game State, Player Skills & Virus Waves
+        // ==========================================
+        const desktop = document.getElementById('desktop');
+        const virusLayer = document.getElementById('virusLayer');
+        const telegraphLayer = document.getElementById('telegraphLayer');
+        const glitchFlash = document.getElementById('glitchFlash');
+
+        const gameState = {
+            running: false,
+            infection: 0,
+            score: 0,
+            wave: 1,
+            activeViruses: new Set(),
+            moveTimer: null,
+            // Player Skill 1: Vaccine Pulse (Q)
+            vaccineCooldown: 0,
+            vaccineInterval: null,
+            // Player Skill 2: Firewall Shield (E)
+            firewallCooldown: 0,
+            firewallInterval: null,
+            firewallActive: false,
+            firewallTimer: null,
+            // Player Skill 3: Overclock (R)
+            overclockCooldown: 0,
+            overclockInterval: null,
+            overclockActive: false,
+            overclockTimer: null,
+            // Stun state
+            stunned: false,
+            stunTimer: null,
+            stunCountdownInterval: null,
+            // Boss state
+            bossActive: false,
+            bossHp: 2500,
+            bossMaxHp: 2500,
+            bossEnraged: false,
+            bossAttackInterval: null,
+            bossSkillCount: 0
+        };
+
+        const WAVE_INFO = {
+            1: { title: 'WAVE 1', sub: '느린 트로이 목마 팝업이 출현했습니다!' },
+            2: { title: 'WAVE 2', sub: '트로이 목마 + 튕겨다니는 웜 바이러스!' },
+            3: { title: 'WAVE 3', sub: '증식하는 애드웨어 팝업 출현!' },
+            4: { title: 'WAVE 4', sub: '다중 클릭이 필요한 랜섬웨어 등장!' },
+            5: { title: 'WAVE 5', sub: '모든 바이러스 총출동! 버텨내세요!' },
+            6: { title: 'WAVE 6 - BOSS', sub: 'N1C3 T0 M337 Y0U. 강림!' }
+        };
+
+        function shakeScreen() {
+            desktop.classList.remove('screen-shake');
+            void desktop.offsetWidth;
+            desktop.classList.add('screen-shake');
+        }
+
+        function flashGlitch(ms = 140) {
+            glitchFlash.style.display = 'block';
+            setTimeout(() => { glitchFlash.style.display = 'none'; }, ms);
+        }
+
+        function showFloatingText(x, y, text, color = '#ffff00') {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.color = color;
+            el.textContent = text;
+            desktop.appendChild(el);
+            setTimeout(() => el.remove(), 650);
+        }
+
+        function updateHud() {
+            document.getElementById('hudWave').textContent = `WAVE ${gameState.wave}/6`;
+            const pct = Math.min(100, Math.max(0, Math.round(gameState.infection)));
+            const bar = document.getElementById('hudInfBar');
+            bar.style.width = `${pct}%`;
+            if (pct < 40) bar.className = 'h-full bg-gradient-to-r from-green-500 to-lime-400 transition-all duration-200';
+            else if (pct < 75) bar.className = 'h-full bg-gradient-to-r from-yellow-500 to-orange-400 transition-all duration-200';
+            else bar.className = 'h-full bg-gradient-to-r from-red-600 to-rose-500 transition-all duration-200';
+
+            document.getElementById('hudInfText').textContent = `${pct}%`;
+            document.getElementById('hudScore').textContent = gameState.score;
+            document.getElementById('hudRemain').textContent = gameState.activeViruses.size;
+        }
+
+        function addInfection(amount) {
+            if (!gameState.running) return;
+            if (gameState.firewallActive) {
+                showFloatingText(mouseX, mouseY, 'BLOCKED!', '#00e5ff');
+                return;
+            }
+            gameState.infection = Math.min(100, gameState.infection + amount);
+            shakeScreen();
+            flashGlitch(120);
+            updateHud();
+            if (gameState.infection >= 100) {
+                endGame(false);
+            }
+        }
+
+        function showWaveBanner(w) {
+            const info = WAVE_INFO[w];
+            document.getElementById('waveBannerTitle').textContent = info.title;
+            document.getElementById('waveBannerSub').textContent = info.sub;
+            const b = document.getElementById('waveBanner');
+            b.classList.remove('hidden');
+            setTimeout(() => b.classList.add('hidden'), 2400);
+        }
+
+        // 2-second cursor stun
+        function triggerStun() {
+            if (gameState.stunned || !gameState.running) return;
+            if (gameState.firewallActive) {
+                showFloatingText(mouseX, mouseY, 'IMMUNE!', '#00e5ff');
+                return;
+            }
+            gameState.stunned = true;
+            sfxStun();
+            document.body.classList.add('is-stunned');
+
+            const stunCursor = document.getElementById('stunCursor');
+            const stunText = document.getElementById('stunTimerText');
+            stunCursor.style.left = `${mouseX}px`;
+            stunCursor.style.top = `${mouseY}px`;
+            stunCursor.style.display = 'block';
+
+            let remain = 2.0;
+            stunText.textContent = `${remain.toFixed(1)}s`;
+            clearInterval(gameState.stunCountdownInterval);
+            gameState.stunCountdownInterval = setInterval(() => {
+                remain = Math.max(0, remain - 0.1);
+                stunText.textContent = `${remain.toFixed(1)}s`;
+            }, 100);
+
+            clearTimeout(gameState.stunTimer);
+            gameState.stunTimer = setTimeout(() => {
+                gameState.stunned = false;
+                clearInterval(gameState.stunCountdownInterval);
+                document.body.classList.remove('is-stunned');
+                stunCursor.style.display = 'none';
+            }, 2000);
+        }
+
+        // Skill 1 [Q]: Vaccine Pulse (8s CD, clears viruses, 180 boss dmg, -12% infection)
+        function useVaccinePulse() {
+            if (!gameState.running || gameState.stunned || gameState.vaccineCooldown > 0) return;
+            sfxPulse();
+            gameState.vaccineCooldown = 8;
+
+            const pulse = document.createElement('div');
+            pulse.className = 'vaccine-wave';
+            desktop.appendChild(pulse);
+            setTimeout(() => pulse.remove(), 600);
+
+            gameState.infection = Math.max(0, gameState.infection - 12);
+            showFloatingText(window.innerWidth / 2, window.innerHeight / 2 - 40, '감염도 -12%', '#00ffcc');
+            updateHud();
+
+            Array.from(gameState.activeViruses).forEach((v) => destroyVirus(v, true));
+
+            if (gameState.bossActive) {
+                damageBoss(180, window.innerWidth / 2, window.innerHeight / 2);
+            }
+
+            const cdEl = document.getElementById('vaccineCd');
+            const btn = document.getElementById('vaccineBtn');
+            btn.classList.add('opacity-60');
+            cdEl.textContent = `${gameState.vaccineCooldown}s`;
+            clearInterval(gameState.vaccineInterval);
+            gameState.vaccineInterval = setInterval(() => {
+                gameState.vaccineCooldown -= 1;
+                if (gameState.vaccineCooldown <= 0) {
+                    clearInterval(gameState.vaccineInterval);
+                    cdEl.textContent = 'Q';
+                    btn.classList.remove('opacity-60');
+                } else {
+                    cdEl.textContent = `${gameState.vaccineCooldown}s`;
+                }
+            }, 1000);
+        }
+
+        // Skill 2 [E]: Firewall Shield (12s CD, 3.5s immunity to boss attacks, infection, stun)
+        function useFirewallShield() {
+            if (!gameState.running || gameState.stunned || gameState.firewallCooldown > 0) return;
+            sfxShield();
+            gameState.firewallCooldown = 12;
+            gameState.firewallActive = true;
+            document.getElementById('firewallOverlay').style.display = 'block';
+            showFloatingText(mouseX, mouseY, '방화벽 실드 활성! (3.5s)', '#00e5ff');
+
+            clearTimeout(gameState.firewallTimer);
+            gameState.firewallTimer = setTimeout(() => {
+                gameState.firewallActive = false;
+                document.getElementById('firewallOverlay').style.display = 'none';
+            }, 3500);
+
+            const cdEl = document.getElementById('firewallCd');
+            const btn = document.getElementById('firewallBtn');
+            btn.classList.add('opacity-60');
+            cdEl.textContent = `${gameState.firewallCooldown}s`;
+            clearInterval(gameState.firewallInterval);
+            gameState.firewallInterval = setInterval(() => {
+                gameState.firewallCooldown -= 1;
+                if (gameState.firewallCooldown <= 0) {
+                    clearInterval(gameState.firewallInterval);
+                    cdEl.textContent = 'E';
+                    btn.classList.remove('opacity-60');
+                } else {
+                    cdEl.textContent = `${gameState.firewallCooldown}s`;
+                }
+            }, 1000);
+        }
+
+        // Skill 3 [R]: Overclock (15s CD, 4s boss freeze + 2x click damage)
+        function useOverclock() {
+            if (!gameState.running || gameState.stunned || gameState.overclockCooldown > 0) return;
+            sfxOverclock();
+            gameState.overclockCooldown = 15;
+            gameState.overclockActive = true;
+            document.getElementById('overclockOverlay').style.display = 'block';
+            showFloatingText(mouseX, mouseY, '오버클럭! 보스 정지 & 2x DMG (4s)', '#facc15');
+
+            clearTimeout(gameState.overclockTimer);
+            gameState.overclockTimer = setTimeout(() => {
+                gameState.overclockActive = false;
+                document.getElementById('overclockOverlay').style.display = 'none';
+            }, 4000);
+
+            const cdEl = document.getElementById('overclockCd');
+            const btn = document.getElementById('overclockBtn');
+            btn.classList.add('opacity-60');
+            cdEl.textContent = `${gameState.overclockCooldown}s`;
+            clearInterval(gameState.overclockInterval);
+            gameState.overclockInterval = setInterval(() => {
+                gameState.overclockCooldown -= 1;
+                if (gameState.overclockCooldown <= 0) {
+                    clearInterval(gameState.overclockInterval);
+                    cdEl.textContent = 'R';
+                    btn.classList.remove('opacity-60');
+                } else {
+                    cdEl.textContent = `${gameState.overclockCooldown}s`;
+                }
+            }, 1000);
+        }
+
+        // Keyboard shortcuts for player skills
+        window.addEventListener('keydown', (e) => {
+            if (!gameState.running || gameState.stunned) return;
+            if (e.code === 'KeyQ' || e.code === 'Space') {
+                e.preventDefault();
+                useVaccinePulse();
+            } else if (e.code === 'KeyE') {
+                e.preventDefault();
+                useFirewallShield();
+            } else if (e.code === 'KeyR') {
+                e.preventDefault();
+                useOverclock();
+            }
+        });
+
+        // Start infection sequence when H3LL0 is clicked
+        function triggerInfection() {
+            if (gameState.running) return;
+            initAudio();
+            windowLayer.innerHTML = '';
+            document.getElementById('iconGrid').style.opacity = '0.35';
+            document.getElementById('iconGrid').style.pointerEvents = 'none';
+
+            sfxGlitch();
+            shakeScreen();
+            flashGlitch(300);
+
+            setTimeout(() => { sfxError(); flashGlitch(220); shakeScreen(); }, 300);
+            setTimeout(() => { startGame(); }, 850);
+        }
+
+        function startGame() {
+            gameState.running = true;
+            gameState.infection = 0;
+            gameState.score = 0;
+            gameState.wave = 1;
+            gameState.bossActive = false;
+            gameState.bossEnraged = false;
+            gameState.vaccineCooldown = 0;
+            gameState.firewallCooldown = 0;
+            gameState.firewallActive = false;
+            gameState.overclockCooldown = 0;
+            gameState.overclockActive = false;
+
+            document.getElementById('firewallOverlay').style.display = 'none';
+            document.getElementById('overclockOverlay').style.display = 'none';
+            document.getElementById('vaccineCd').textContent = 'Q';
+            document.getElementById('vaccineBtn').classList.remove('opacity-60');
+            document.getElementById('firewallCd').textContent = 'E';
+            document.getElementById('firewallBtn').classList.remove('opacity-60');
+            document.getElementById('overclockCd').textContent = 'R';
+            document.getElementById('overclockBtn').classList.remove('opacity-60');
+
+            document.getElementById('gameHud').classList.remove('hidden');
+            document.getElementById('taskbarTip').classList.add('hidden');
+            document.getElementById('skillBar').classList.remove('hidden');
+            document.getElementById('bossHud').classList.add('hidden');
+
+            virusLayer.innerHTML = '';
+            telegraphLayer.innerHTML = '';
+            gameState.activeViruses.clear();
+            updateHud();
+
+            clearInterval(gameState.moveTimer);
+            gameState.moveTimer = setInterval(moveVirusesLoop, 30);
+            startWave(1);
+        }
+
+        function startWave(w) {
+            if (!gameState.running) return;
+            gameState.wave = w;
+            showWaveBanner(w);
+            sfxGlitch();
+            updateHud();
+
+            if (w === 1) {
+                spawnBatch('trojan', 6);
+            } else if (w === 2) {
+                spawnBatch('trojan', 5);
+                spawnBatch('worm', 5);
+            } else if (w === 3) {
+                spawnBatch('trojan', 4);
+                spawnBatch('worm', 4);
+                spawnBatch('adware', 4);
+            } else if (w === 4) {
+                spawnBatch('trojan', 4);
+                spawnBatch('worm', 4);
+                spawnBatch('adware', 4);
+                spawnBatch('ransom', 3);
+            } else if (w === 5) {
+                spawnBatch('trojan', 6);
+                spawnBatch('worm', 6);
+                spawnBatch('adware', 5);
+                spawnBatch('ransom', 4);
+            } else if (w === 6) {
+                startBossWave();
+            }
+            updateHud();
+        }
+
+        function spawnBatch(type, count) {
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    if (gameState.running && gameState.wave < 6) {
+                        spawnVirus(type);
+                        updateHud();
+                    }
+                }, i * 240);
+            }
+        }
+
+        function spawnVirus(type) {
+            const maxW = window.innerWidth;
+            const maxH = window.innerHeight;
+            const el = document.createElement('div');
+            el.className = 'virus-window pointer-events-auto';
+
+            let title = '트로이 목마';
+            let msg = '클릭해서 제거';
+            let w = 152;
+            let hp = 1;
+
+            if (type === 'trojan') {
+                el.classList.add('v-trojan');
+                title = '⚠️ 트로이 목마';
+                msg = '시스템 감염 중!';
+            } else if (type === 'worm') {
+                el.classList.add('v-worm');
+                title = '🐛 웜 바이러스';
+                msg = '이동 중!';
+                w = 138;
+            } else if (type === 'adware') {
+                el.classList.add('v-adware');
+                title = '🎁 애드웨어';
+                msg = '늦으면 증식!';
+                w = 148;
+            } else if (type === 'ransom') {
+                el.classList.add('v-ransom');
+                title = '🔒 랜섬웨어';
+                msg = '남은 클릭: 3';
+                w = 166;
+                hp = 3;
+            }
+
+            const x = Math.max(10, Math.random() * Math.max(10, maxW - w - 20));
+            const y = Math.max(85, Math.random() * Math.max(85, maxH - 160));
+            el.style.width = `${w}px`;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.zIndex = ++zIndexCounter;
+
+            el.innerHTML = `
+                <div class="v-bar px-2 py-1 flex items-center justify-between text-white text-xs font-bold">
+                    <span class="truncate">${title}</span>
+                    <span class="bg-red-700 px-1 rounded border border-white/70 text-[10px]">X</span>
+                </div>
+                <div class="p-2.5 text-center text-xs font-bold text-gray-900">
+                    <div class="v-msg">${msg}</div>
+                </div>
+            `;
+
+            const vObj = {
+                el, type, hp, x, y,
+                vx: type === 'worm' ? (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 1.4) : 0,
+                vy: type === 'worm' ? (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 1.3) : 0,
+                adTimer: null
+            };
+
+            if (type === 'adware') {
+                vObj.adTimer = setTimeout(() => {
+                    if (gameState.running && gameState.activeViruses.has(vObj) && gameState.activeViruses.size < 28) {
+                        spawnVirus('adware');
+                        addInfection(3);
+                    }
+                }, 7000);
+            }
+
+            el.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                if (!gameState.running || gameState.stunned) return;
+                const dmg = gameState.overclockActive ? 2 : 1;
+                vObj.hp -= dmg;
+                if (vObj.hp <= 0) {
+                    destroyVirus(vObj, false, e.clientX, e.clientY);
+                } else {
+                    sfxClick();
+                    el.querySelector('.v-msg').textContent = `남은 클릭: ${vObj.hp}`;
+                    showFloatingText(e.clientX, e.clientY, gameState.overclockActive ? '2x CRACK!' : 'CRACK!', '#ffcc00');
+                }
+            });
+
+            gameState.activeViruses.add(vObj);
+            virusLayer.appendChild(el);
+        }
+
+        function destroyVirus(vObj, fromPulse = false, fx = null, fy = null) {
+            if (!gameState.activeViruses.has(vObj)) return;
+            clearTimeout(vObj.adTimer);
+            gameState.activeViruses.delete(vObj);
+            vObj.el.remove();
+            gameState.score += 1;
+            if (!fromPulse) {
+                sfxDelete();
+                if (fx !== null) showFloatingText(fx, fy, '+1', '#a3ff00');
+            }
+            updateHud();
+
+            if (gameState.running && gameState.wave < 6 && gameState.activeViruses.size === 0) {
+                setTimeout(() => {
+                    if (gameState.running && gameState.wave < 6 && gameState.activeViruses.size === 0) {
+                        startWave(gameState.wave + 1);
+                    }
+                }, 700);
+            }
+        }
+
+        function moveVirusesLoop() {
+            if (!gameState.running) return;
+            const maxW = window.innerWidth;
+            const maxH = window.innerHeight;
+            gameState.activeViruses.forEach((v) => {
+                if (v.vx === 0 && v.vy === 0) return;
+                v.x += v.vx;
+                v.y += v.vy;
+                if (v.x < 8 || v.x > maxW - 148) v.vx *= -1;
+                if (v.y < 75 || v.y > maxH - 125) v.vy *= -1;
+                v.el.style.left = `${v.x}px`;
+                v.el.style.top = `${v.y}px`;
+            });
+        }
+
+        // ==========================================
+        // 5. Three.js Wave 6 Boss: "N1C3 T0 M337 Y0U."
+        // ==========================================
+        let scene, camera, renderer, knightGroup;
+        let leftLeg, rightLeg, leftArm, rightArm, swordGroup;
+        let bladeMat, eyeMat;
+        let bossWalkAngle = 0;
+        let bossDir = 1;
+        let bossX = 0;
+        let raycaster = null;
+        let pointerNdc = null;
+
+        function initBoss3D() {
+            if (typeof THREE === 'undefined') return;
+            const canvas = document.getElementById('bossCanvas');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 2.2, 9.5);
+            camera.lookAt(0, 1.5, 0);
+
+            renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            raycaster = new THREE.Raycaster();
+            pointerNdc = new THREE.Vector2();
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambient);
+            const dirLight = new THREE.DirectionalLight(0xffe0e0, 1.0);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+            const rimLight = new THREE.DirectionalLight(0xff2222, 0.7);
+            rimLight.position.set(-5, 3, -4);
+            scene.add(rimLight);
+
+            knightGroup = new THREE.Group();
+            const paleArmor = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.35, metalness: 0.45 });
+            const darkMetal = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.5, metalness: 0.6 });
+            eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1e3c });
+            const capeMat = new THREE.MeshStandardMaterial({ color: 0x991122, roughness: 0.9, side: THREE.DoubleSide });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.0, 0.9), paleArmor);
+            torso.position.y = 2.4;
+            knightGroup.add(torso);
+
+            const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.8), capeMat);
+            cape.position.set(0, 2.0, -0.52);
+            cape.rotation.x = 0.12;
+            knightGroup.add(cape);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.95), paleArmor);
+            head.position.y = 3.95;
+            knightGroup.add(head);
+
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.28, 0.1), darkMetal);
+            visor.position.set(0, 3.95, 0.46);
+            knightGroup.add(visor);
+
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.12), eyeMat);
+            eyeL.position.set(-0.2, 3.95, 0.48);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = 0.2;
+            knightGroup.add(eyeL, eyeR);
+
+            const pGeo = new THREE.SphereGeometry(0.55, 12, 12);
+            const pL = new THREE.Mesh(pGeo, paleArmor);
+            pL.position.set(-1.1, 3.15, 0);
+            const pR = pL.clone();
+            pR.position.x = 1.1;
+            knightGroup.add(pL, pR);
+
+            leftArm = new THREE.Group();
+            leftArm.position.set(-1.1, 3.0, 0);
+            const armMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.5, 0.45), paleArmor);
+            armMeshL.position.y = -0.6;
+            leftArm.add(armMeshL);
+            knightGroup.add(leftArm);
+
+            rightArm = new THREE.Group();
+            rightArm.position.set(1.1, 3.0, 0);
+            const armMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.5, 0.45), paleArmor);
+            armMeshR.position.y = -0.6;
+            rightArm.add(armMeshR);
+
+            swordGroup = new THREE.Group();
+            swordGroup.position.set(0, -1.25, 0.25);
+            const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), darkMetal);
+            bladeMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0x330000, metalness: 0.85, roughness: 0.2 });
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.08), bladeMat);
+            blade.position.y = -1.6;
+            swordGroup.add(hilt, blade);
+            swordGroup.rotation.x = Math.PI / 2.2;
+            rightArm.add(swordGroup);
+            knightGroup.add(rightArm);
+
+            leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), paleArmor);
+            leftLeg.position.set(-0.42, 0.75, 0);
+            rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.5, 0.55), paleArmor);
+            rightLeg.position.set(0.42, 0.75, 0);
+            knightGroup.add(leftLeg, rightLeg);
+
+            knightGroup.visible = false;
+            scene.add(knightGroup);
+
+            window.addEventListener('resize', () => {
+                if (!camera || !renderer) return;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            animateBoss3D();
+        }
+
+        function animateBoss3D() {
+            requestAnimationFrame(animateBoss3D);
+            if (gameState.bossActive && knightGroup) {
+                knightGroup.visible = true;
+                if (!gameState.overclockActive) {
+                    const moveSpeed = gameState.bossEnraged ? 0.056 : 0.032;
+                    bossX += bossDir * moveSpeed;
+                    if (bossX > 3.6) bossDir = -1;
+                    if (bossX < -3.6) bossDir = 1;
+                    knightGroup.position.x = bossX;
+                    knightGroup.rotation.y = bossDir > 0 ? 0.35 : -0.35;
+
+                    bossWalkAngle += gameState.bossEnraged ? 0.14 : 0.085;
+                    leftLeg.rotation.x = Math.sin(bossWalkAngle) * 0.5;
+                    rightLeg.rotation.x = -Math.sin(bossWalkAngle) * 0.5;
+                    leftArm.rotation.x = -Math.sin(bossWalkAngle) * 0.35;
+                    rightArm.rotation.x = Math.sin(bossWalkAngle) * 0.25 - 0.3;
+                    knightGroup.position.y = Math.abs(Math.sin(bossWalkAngle)) * 0.14;
+                }
+            } else if (knightGroup) {
+                knightGroup.visible = false;
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        function startBossWave() {
+            gameState.bossActive = true;
+            gameState.bossHp = gameState.bossMaxHp;
+            gameState.bossEnraged = false;
+            gameState.bossSkillCount = 0;
+            bossX = 0;
+            bossDir = 1;
+
+            if (bladeMat) bladeMat.emissive.setHex(0x330000);
+            if (eyeMat) eyeMat.color.setHex(0xff1e3c);
+            document.getElementById('bossNameLabel').textContent = '⚔️ N1C3 T0 M337 Y0U.';
+            document.getElementById('bossHpBar').style.width = '100%';
+            document.getElementById('bossHpText').textContent = `${gameState.bossHp} / ${gameState.bossMaxHp}`;
+            document.getElementById('bossHud').classList.remove('hidden');
+
+            startBossAttackLoop(3000);
+        }
+
+        // Click detection on 3D boss
+        desktop.addEventListener('pointerdown', (e) => {
+            if (!gameState.running || !gameState.bossActive || gameState.stunned) return;
+            if (!raycaster || !pointerNdc || !camera || !knightGroup) return;
+            pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            const hits = raycaster.intersectObjects(knightGroup.children, true);
+            if (hits.length > 0) {
+                const dmg = gameState.overclockActive ? 50 : 25;
+                damageBoss(dmg, e.clientX, e.clientY);
+            }
+        });
+
+        function damageBoss(dmg, fx, fy) {
+            if (!gameState.bossActive) return;
+            gameState.bossHp = Math.max(0, gameState.bossHp - dmg);
+            sfxDelete();
+            flashGlitch(50);
+            showFloatingText(fx, fy, `-${dmg}`, '#00ffff');
+
+            const pct = (gameState.bossHp / gameState.bossMaxHp) * 100;
+            document.getElementById('bossHpBar').style.width = `${pct}%`;
+            document.getElementById('bossHpText').textContent = `${gameState.bossHp} / ${gameState.bossMaxHp}`;
+
+            if (!gameState.bossEnraged && gameState.bossHp <= gameState.bossMaxHp * 0.5) {
+                gameState.bossEnraged = true;
+                sfxGlitch();
+                shakeScreen();
+                flashGlitch(350);
+                document.getElementById('bossNameLabel').textContent = '🔥 N1C3 T0 M337 Y0U. [광폭화]';
+                if (bladeMat) bladeMat.emissive.setHex(0xff0000);
+                if (eyeMat) eyeMat.color.setHex(0xff0000);
+                startBossAttackLoop(2300);
+            }
+
+            if (gameState.bossHp <= 0) {
+                gameState.score += 100;
+                endGame(true);
+            }
+        }
+
+        function startBossAttackLoop(intervalMs) {
+            clearInterval(gameState.bossAttackInterval);
+            gameState.bossAttackInterval = setInterval(() => {
+                if (!gameState.running || !gameState.bossActive || gameState.overclockActive) return;
+                gameState.bossSkillCount++;
+                addInfection(10);
+                if (gameState.infection >= 100) return;
+
+                if (gameState.bossSkillCount % 2 === 1) {
+                    castPaleSlash();
+                } else {
+                    castSystemSpike();
+                }
+            }, intervalMs);
+        }
+
+        // Exact point-to-line-segment distance calculation
+        function distPointToSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        }
+
+        // Boss Skill 1: Pale Slash (2 intersecting beams with exact segment hitbox)
+        function castPaleSlash() {
+            const slashes = [];
+            const halfHeight = 52;
+            const w = window.innerWidth * 1.4;
+            const cx = -window.innerWidth * 0.2 + w / 2;
+
+            for (let i = 0; i < 2; i++) {
+                const slash = document.createElement('div');
+                slash.className = 'telegraph-slash';
+                const yPos = Math.max(100, Math.min(window.innerHeight - 140, mouseY + (i === 0 ? -35 : 35)));
+                const angleDeg = i === 0 ? 18 : -18;
+                const rad = angleDeg * (Math.PI / 180);
+
+                slash.style.width = `${w}px`;
+                slash.style.height = `${halfHeight * 2}px`;
+                slash.style.left = `${-window.innerWidth * 0.2}px`;
+                slash.style.top = `${yPos - halfHeight}px`;
+                slash.style.transform = `rotate(${angleDeg}deg)`;
+                telegraphLayer.appendChild(slash);
+
+                const halfLen = w / 2;
+                const x1 = cx - Math.cos(rad) * halfLen;
+                const y1 = yPos - Math.sin(rad) * halfLen;
+                const x2 = cx + Math.cos(rad) * halfLen;
+                const y2 = yPos + Math.sin(rad) * halfLen;
+                slashes.push({ el: slash, x1, y1, x2, y2, halfHeight });
+            }
+
+            setTimeout(() => {
+                if (!gameState.running || !gameState.bossActive || gameState.overclockActive) {
+                    slashes.forEach((s) => s.el.remove());
+                    return;
+                }
+                sfxSlash();
+                let hit = false;
+                slashes.forEach((s) => {
+                    s.el.classList.add('active');
+                    const dist = distPointToSegment(mouseX, mouseY, s.x1, s.y1, s.x2, s.y2);
+                    if (dist <= s.halfHeight) hit = true;
+                });
+                if (hit) {
+                    triggerStun();
+                }
+                setTimeout(() => slashes.forEach((s) => s.el.remove()), 350);
+            }, 900);
+        }
+
+        // Boss Skill 2: System Spike (AoE circles around cursor)
+        function castSystemSpike() {
+            const circles = [];
+            const count = gameState.bossEnraged ? 5 : 4;
+            for (let i = 0; i < count; i++) {
+                const c = document.createElement('div');
+                c.className = 'telegraph-circle';
+                const cx = i === 0 ? mouseX : Math.max(60, Math.min(window.innerWidth - 60, mouseX + (Math.random() - 0.5) * 320));
+                const cy = i === 0 ? mouseY : Math.max(100, Math.min(window.innerHeight - 80, mouseY + (Math.random() - 0.5) * 240));
+                const radius = 72;
+                c.style.width = `${radius * 2}px`;
+                c.style.height = `${radius * 2}px`;
+                c.style.left = `${cx}px`;
+                c.style.top = `${cy}px`;
+                telegraphLayer.appendChild(c);
+                circles.push({ el: c, cx, cy, r: radius });
+            }
+
+            setTimeout(() => {
+                if (!gameState.running || !gameState.bossActive || gameState.overclockActive) {
+                    circles.forEach((o) => o.el.remove());
+                    return;
+                }
+                sfxSlash();
+                let hit = false;
+                circles.forEach((o) => {
+                    o.el.classList.add('active');
+                    const dist = Math.hypot(mouseX - o.cx, mouseY - o.cy);
+                    if (dist <= o.r) hit = true;
+                });
+                if (hit) triggerStun();
+                setTimeout(() => circles.forEach((o) => o.el.remove()), 350);
+            }, 900);
+        }
+
+        // ==========================================
+        // 6. Game Over & Restart
+        // ==========================================
+        function endGame(isVictory) {
+            gameState.running = false;
+            gameState.bossActive = false;
+            gameState.firewallActive = false;
+            gameState.overclockActive = false;
+
+            clearInterval(gameState.moveTimer);
+            clearInterval(gameState.bossAttackInterval);
+            clearInterval(gameState.vaccineInterval);
+            clearInterval(gameState.firewallInterval);
+            clearInterval(gameState.overclockInterval);
+            clearTimeout(gameState.firewallTimer);
+            clearTimeout(gameState.overclockTimer);
+            clearTimeout(gameState.stunTimer);
+            clearInterval(gameState.stunCountdownInterval);
+
+            document.body.classList.remove('is-stunned');
+            document.getElementById('stunCursor').style.display = 'none';
+            document.getElementById('firewallOverlay').style.display = 'none';
+            document.getElementById('overclockOverlay').style.display = 'none';
+            telegraphLayer.innerHTML = '';
+
+            document.getElementById('gameHud').classList.add('hidden');
+            document.getElementById('bossHud').classList.add('hidden');
+            document.getElementById('skillBar').classList.add('hidden');
+            document.getElementById('taskbarTip').classList.remove('hidden');
+
+            if (isVictory) {
+                sfxVictory();
+                document.getElementById('vicScore').textContent = gameState.score;
+                document.getElementById('vicInf').textContent = `${Math.round(gameState.infection)}%`;
+                document.getElementById('victoryScreen').classList.remove('hidden');
+            } else {
+                sfxError();
+                document.getElementById('overWave').textContent = gameState.wave;
+                document.getElementById('overScore').textContent = gameState.score;
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+            }
+        }
+
+        function restartGame() {
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('victoryScreen').classList.add('hidden');
+            document.getElementById('iconGrid').style.opacity = '1';
+            document.getElementById('iconGrid').style.pointerEvents = 'auto';
+            windowLayer.innerHTML = '';
+            virusLayer.innerHTML = '';
+            telegraphLayer.innerHTML = '';
+        }
+
+        // Safe Initialization
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bindUIEvents);
+        } else {
+            bindUIEvents();
+        }
+        window.addEventListener('load', initBoss3D);
+    </script>
+</body>
+</html>

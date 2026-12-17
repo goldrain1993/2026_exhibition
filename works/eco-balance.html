@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>생태계 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        /* 슬라이더 스타일 */
+        input[type=range] {
+            accent-color: #10b981;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 헤더 -->
+    <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🌿</span>
+            <h1 class="text-xl font-bold tracking-tight text-emerald-400">생태계 시뮬레이션</h1>
+        </div>
+        <div class="flex items-center gap-4 text-sm font-medium">
+            <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                <span class="text-slate-300">식물:</span>
+                <span id="stat-plants" class="text-emerald-400 font-bold w-8">0</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
+                <span class="text-slate-300">초식동물:</span>
+                <span id="stat-herbivores" class="text-sky-400 font-bold w-8">0</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                <span class="text-slate-300">육식동물:</span>
+                <span id="stat-carnivores" class="text-rose-400 font-bold w-8">0</span>
+            </div>
+            <!-- 생존 타이머 표시 -->
+            <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-3 py-1 rounded-lg">
+                <span>⏱️</span>
+                <span class="text-slate-300 text-xs">남은 시간:</span>
+                <span id="stat-countdown" class="text-amber-400 font-bold tabular-nums w-12 text-right">60.0초</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-1 flex flex-col lg:flex-row p-4 gap-4 max-w-[1600px] w-full mx-auto">
+        
+        <!-- 왼쪽: 시뮬레이션 캔버스 & 실시간 그래프 -->
+        <div class="flex-1 flex flex-col gap-4 min-w-0">
+            <!-- 시뮬레이션 영역 -->
+            <div class="relative bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-2xl h-[55vh] lg:h-[62vh]">
+                <canvas id="simCanvas"></canvas>
+                <!-- 캔버스 위 안내/상태 오버레이 -->
+                <div class="absolute top-3 left-3 bg-slate-900/75 backdrop-blur-sm border border-slate-700/50 rounded-lg px-3 py-1.5 text-xs text-slate-300 pointer-events-none">
+                    클릭하여 선택한 개체를 추가할 수 있습니다 (<span id="click-mode-label" class="text-emerald-400 font-bold">식물</span>)
+                </div>
+                <div id="paused-badge" class="hidden absolute top-3 right-3 bg-amber-500/20 border border-amber-500/50 text-amber-300 rounded-lg px-3 py-1 text-xs font-bold backdrop-blur-sm">
+                    일시정지됨
+                </div>
+
+                <!-- 시작 대기 오버레이 -->
+                <div id="start-overlay" class="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-10">
+                    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+                        <div class="text-5xl mb-3">🌿</div>
+                        <h3 class="text-xl font-bold text-emerald-400 mb-2">생태계 시뮬레이션</h3>
+                        <p class="text-xs text-slate-300 mb-5 leading-relaxed">
+                            어느 한 종이라도 <span class="text-amber-400 font-bold">10 이하</span> 또는 <span class="text-amber-400 font-bold">200 이상</span>이 되지 않고 60초를 버텨보세요!
+                        </p>
+                        <button id="btn-start" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition cursor-pointer shadow-lg">
+                            ▶️ 시뮬레이션 시작
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 미션 결과(성공/실패) 오버레이 모달 -->
+                <div id="result-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+                    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl transform transition-all">
+                        <div id="result-icon" class="text-5xl mb-2">🎉</div>
+                        <h3 id="result-title" class="text-2xl font-bold mb-1.5 text-emerald-400">성공! 1분 생존 완료!</h3>
+                        <p id="result-desc" class="text-sm text-slate-300 mb-4 leading-relaxed">
+                            모든 종이 멸종하지 않고 생태계를 유지했습니다.
+                        </p>
+                        <div id="result-stats" class="grid grid-cols-3 gap-2 mb-4 bg-slate-800/70 rounded-xl p-3 text-xs">
+                            <div>
+                                <div class="text-slate-400 mb-1">식물</div>
+                                <div id="res-plants" class="text-emerald-400 font-bold text-base">0</div>
+                            </div>
+                            <div>
+                                <div class="text-slate-400 mb-1">초식동물</div>
+                                <div id="res-herbivores" class="text-sky-400 font-bold text-base">0</div>
+                            </div>
+                            <div>
+                                <div class="text-slate-400 mb-1">육식동물</div>
+                                <div id="res-carnivores" class="text-rose-400 font-bold text-base">0</div>
+                            </div>
+                        </div>
+                        <!-- 그래프 분석 리포트 영역 -->
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 mb-5 text-left text-xs space-y-2">
+                            <div class="font-bold text-slate-200 flex items-center gap-1.5">
+                                <span>📊</span> 그래프 분석 리포트
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-center bg-slate-900/80 rounded-lg p-2">
+                                <div>
+                                    <div class="text-emerald-400 font-semibold mb-0.5">식물</div>
+                                    <div id="ana-p" class="text-[11px] text-slate-300">평균 0 (0~0)</div>
+                                </div>
+                                <div>
+                                    <div class="text-sky-400 font-semibold mb-0.5">초식</div>
+                                    <div id="ana-h" class="text-[11px] text-slate-300">평균 0 (0~0)</div>
+                                </div>
+                                <div>
+                                    <div class="text-rose-400 font-semibold mb-0.5">육식</div>
+                                    <div id="ana-c" class="text-[11px] text-slate-300">평균 0 (0~0)</div>
+                                </div>
+                            </div>
+                            <p id="ana-summary" class="text-[11px] text-slate-400 leading-relaxed pt-1"></p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-retry" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition cursor-pointer shadow-lg">
+                                ▶️ 시작 (다시 도전)
+                            </button>
+                            <button id="btn-to-start" class="w-full py-3 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition cursor-pointer shadow-lg">
+                                🏠 처음 화면
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 실시간 개체 수 그래프 -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg h-40 flex flex-col">
+                <div class="flex justify-between items-center mb-1 px-1">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">실시간 개체 수 변화</h2>
+                    <span class="text-xs text-slate-500">시간: <span id="stat-time">0</span>초</span>
+                </div>
+                <div class="flex-1 relative w-full">
+                    <canvas id="chartCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽: 제어 패널 -->
+        <aside class="w-full lg:w-80 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col gap-5 overflow-y-auto max-h-[85vh]">
+            
+            <!-- 재생 제어 -->
+            <section class="flex flex-col gap-2">
+                <h2 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-1.5">시뮬레이션 제어</h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-play-pause" class="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>⏸️</span> 일시정지
+                    </button>
+                    <button id="btn-reset" class="py-2.5 px-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>🔄</span> 초기화
+                    </button>
+                </div>
+                <div class="mt-2">
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>시뮬레이션 배속</span>
+                        <span id="val-speed" class="text-emerald-400 font-bold">1.0x</span>
+                    </div>
+                    <input type="range" id="input-speed" min="0.5" max="3" step="0.5" value="1" class="w-full cursor-pointer">
+                </div>
+            </section>
+
+            <!-- 개체 추가 -->
+            <section class="flex flex-col gap-2">
+                <h2 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-1.5">개체 추가 (클릭/버튼)</h2>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-spawn-plant" class="spawn-btn py-2 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer ring-2 ring-emerald-400" data-type="plant">
+                        <span>🌱</span> +10 식물
+                    </button>
+                    <button id="btn-spawn-herb" class="spawn-btn py-2 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer" data-type="herbivore">
+                        <span>🐇</span> +5 초식
+                    </button>
+                    <button id="btn-spawn-carn" class="spawn-btn py-2 px-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer" data-type="carnivore">
+                        <span>🦊</span> +2 육식
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                    버튼을 누르면 즉시 개체가 추가되며, 시뮬레이션 화면을 클릭하면 해당 위치에 선택한 종이 생성됩니다.
+                </p>
+            </section>
+
+            <!-- 환경 변수 조절 -->
+            <section class="flex flex-col gap-3">
+                <h2 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-1.5">환경 변수 설정</h2>
+                
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>식물 성장 속도</span>
+                        <span id="val-plant-rate" class="text-emerald-400 font-bold">3</span>
+                    </div>
+                    <input type="range" id="input-plant-rate" min="0" max="10" step="1" value="3" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>식물 영양가 (회복량)</span>
+                        <span id="val-plant-energy" class="text-emerald-400 font-bold">28</span>
+                    </div>
+                    <input type="range" id="input-plant-energy" min="10" max="60" step="2" value="28" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>초식동물 번식 에너지</span>
+                        <span id="val-herb-repro" class="text-sky-400 font-bold">120</span>
+                    </div>
+                    <input type="range" id="input-herb-repro" min="60" max="250" step="10" value="120" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>초식동물 이동 속도</span>
+                        <span id="val-herb-speed" class="text-sky-400 font-bold">1.0x</span>
+                    </div>
+                    <input type="range" id="input-herb-speed" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>육식동물 번식 에너지</span>
+                        <span id="val-carn-repro" class="text-rose-400 font-bold">180</span>
+                    </div>
+                    <input type="range" id="input-carn-repro" min="100" max="350" step="10" value="180" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>육식동물 이동 속도</span>
+                        <span id="val-carn-speed" class="text-rose-400 font-bold">1.0x</span>
+                    </div>
+                    <input type="range" id="input-carn-speed" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>육식동물 사냥 에너지</span>
+                        <span id="val-carn-gain" class="text-rose-400 font-bold">65</span>
+                    </div>
+                    <input type="range" id="input-carn-gain" min="30" max="150" step="5" value="65" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>동물 에너지 소모율</span>
+                        <span id="val-energy-drain" class="text-amber-400 font-bold">1.0x</span>
+                    </div>
+                    <input type="range" id="input-energy-drain" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full cursor-pointer">
+                </div>
+            </section>
+
+            <!-- 생태계 범례 -->
+            <section class="mt-auto bg-slate-800/50 rounded-lg p-3 text-xs text-slate-400 space-y-1.5">
+                <div class="font-bold text-slate-300 mb-1">생태계 규칙</div>
+                <p>• <span class="text-emerald-400 font-semibold">식물</span>: 시간이 지나면 무작위로 자랍니다.</p>
+                <p>• <span class="text-sky-400 font-semibold">초식동물</span>: 식물을 찾아 먹고 번식합니다. 에너지가 고갈되면 사망합니다.</p>
+                <p>• <span class="text-rose-400 font-semibold">육식동물</span>: 초식동물을 사냥하여 에너지를 얻고 번식합니다.</p>
+                <p class="text-amber-400 font-semibold pt-1">• 실패 조건: 어느 한 종이라도 10 이하 또는 200 이상</p>
+            </section>
+        </aside>
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. 설정 및 상태 변수
+        // ==========================================
+        const simCanvas = document.getElementById('simCanvas');
+        const simCtx = simCanvas.getContext('2d');
+        const chartCanvas = document.getElementById('chartCanvas');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        let width = 800;
+        let height = 500;
+        let chartW = 800;
+        let chartH = 120;
+
+        let isRunning = false;
+        let simSpeed = 1.0;
+        let elapsedTime = 0;
+        const SURVIVAL_GOAL = 60.0; // 1분(60초) 생존 목표
+        let isGameOver = false;
+        let lastFrameTime = 0;
+        let chartTimer = 0;
+        let spawnMode = 'plant'; // 클릭 시 생성할 개체
+
+        // 환경 파라미터
+        const params = {
+            plantGrowthRate: 3,    // 초당 생성 시도 확률 관련
+            plantEnergy: 28,       // 식물 섭취 시 얻는 에너지
+            herbReproEnergy: 120,
+            herbSpeedMult: 1.0,    // 초식동물 속도 배율
+            carnReproEnergy: 180,
+            carnSpeedMult: 1.0,    // 육식동물 속도 배율
+            carnHuntGain: 65,      // 육식동물 사냥 시 얻는 에너지
+            energyDrainMult: 1.0,  // 에너지 소모 배율
+            maxPlants: 350,
+            maxAnimals: 250
+        };
+
+        // 개체 배열
+        let plants = [];
+        let herbivores = [];
+        let carnivores = [];
+        let history = []; // {p, h, c}
+        const MAX_HISTORY = 120;
+
+        // ==========================================
+        // 2. 유틸리티 함수
+        // ==========================================
+        function dist(x1, y1, x2, y2) {
+            return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        function randomRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // ==========================================
+        // 3. 개체 클래스 정의
+        // ==========================================
+        class Plant {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = randomRange(3, 5.5);
+                this.energy = 28;
+            }
+            draw(ctx) {
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Herbivore {
+            constructor(x, y, energy = 75) {
+                this.x = x;
+                this.y = y;
+                this.energy = energy;
+                this.speed = randomRange(1.4, 2.0);
+                this.vision = 110;
+                this.angle = randomRange(0, Math.PI * 2);
+                this.size = 6;
+            }
+
+            update(dt) {
+                // 시야 내 가장 가까운 식물 찾기
+                let closestPlant = null;
+                let minDist = this.vision;
+
+                for (let i = 0; i < plants.length; i++) {
+                    const d = dist(this.x, this.y, plants[i].x, plants[i].y);
+                    if (d < minDist) {
+                        minDist = d;
+                        closestPlant = plants[i];
+                    }
+                }
+
+                // 시야 내 가장 가까운 육식동물 회피
+                let closestPred = null;
+                let minPredDist = 75;
+                for (let i = 0; i < carnivores.length; i++) {
+                    const d = dist(this.x, this.y, carnivores[i].x, carnivores[i].y);
+                    if (d < minPredDist) {
+                        minPredDist = d;
+                        closestPred = carnivores[i];
+                    }
+                }
+
+                if (closestPred) {
+                    // 도망가기
+                    this.angle = Math.atan2(this.y - closestPred.y, this.x - closestPred.x);
+                } else if (closestPlant) {
+                    // 식물 쪽으로 이동
+                    this.angle = Math.atan2(closestPlant.y - this.y, closestPlant.x - this.x);
+                } else {
+                    // 무작위 배회
+                    this.angle += randomRange(-0.2, 0.2);
+                }
+
+                // 이동 적용
+                const moveStep = this.speed * params.herbSpeedMult * dt * 60;
+                this.x += Math.cos(this.angle) * moveStep;
+                this.y += Math.sin(this.angle) * moveStep;
+
+                // 화면 경계 반사
+                if (this.x < 10) { this.x = 10; this.angle = Math.PI - this.angle; }
+                if (this.x > width - 10) { this.x = width - 10; this.angle = Math.PI - this.angle; }
+                if (this.y < 10) { this.y = 10; this.angle = -this.angle; }
+                if (this.y > height - 10) { this.y = height - 10; this.angle = -this.angle; }
+
+                // 에너지 소모
+                this.energy -= (0.12 + this.speed * 0.03) * params.energyDrainMult * dt * 60;
+
+                // 식물 섭취
+                for (let i = plants.length - 1; i >= 0; i--) {
+                    if (dist(this.x, this.y, plants[i].x, plants[i].y) < this.size + plants[i].size + 2) {
+                        this.energy += params.plantEnergy;
+                        plants.splice(i, 1);
+                        break;
+                    }
+                }
+
+                // 번식
+                if (this.energy >= params.herbReproEnergy && herbivores.length + carnivores.length < params.maxAnimals) {
+                    this.energy /= 2;
+                    herbivores.push(new Herbivore(
+                        this.x + randomRange(-12, 12),
+                        this.y + randomRange(-12, 12),
+                        this.energy
+                    ));
+                }
+            }
+
+            draw(ctx) {
+                // 에너지 비율에 따른 투명도/크기 미세 조정
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 방향 표시 작은 눈
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.arc(
+                    this.x + Math.cos(this.angle) * 3,
+                    this.y + Math.sin(this.angle) * 3,
+                    1.8, 0, Math.PI * 2
+                );
+                ctx.fill();
+            }
+        }
+
+        class Carnivore {
+            constructor(x, y, energy = 110) {
+                this.x = x;
+                this.y = y;
+                this.energy = energy;
+                this.speed = randomRange(1.7, 2.3);
+                this.vision = 150;
+                this.angle = randomRange(0, Math.PI * 2);
+                this.size = 8;
+            }
+
+            update(dt) {
+                // 시야 내 가장 가까운 초식동물 찾기
+                let closestHerb = null;
+                let minDist = this.vision;
+
+                for (let i = 0; i < herbivores.length; i++) {
+                    const d = dist(this.x, this.y, herbivores[i].x, herbivores[i].y);
+                    if (d < minDist) {
+                        minDist = d;
+                        closestHerb = herbivores[i];
+                    }
+                }
+
+                if (closestHerb) {
+                    this.angle = Math.atan2(closestHerb.y - this.y, closestHerb.x - this.x);
+                } else {
+                    this.angle += randomRange(-0.25, 0.25);
+                }
+
+                const moveStep = this.speed * params.carnSpeedMult * dt * 60;
+                this.x += Math.cos(this.angle) * moveStep;
+                this.y += Math.sin(this.angle) * moveStep;
+
+                // 화면 경계 반사
+                if (this.x < 12) { this.x = 12; this.angle = Math.PI - this.angle; }
+                if (this.x > width - 12) { this.x = width - 12; this.angle = Math.PI - this.angle; }
+                if (this.y < 12) { this.y = 12; this.angle = -this.angle; }
+                if (this.y > height - 12) { this.y = height - 12; this.angle = -this.angle; }
+
+                // 에너지 소모
+                this.energy -= (0.16 + this.speed * 0.04) * params.energyDrainMult * dt * 60;
+
+                // 초식동물 사냥
+                for (let i = herbivores.length - 1; i >= 0; i--) {
+                    if (dist(this.x, this.y, herbivores[i].x, herbivores[i].y) < this.size + herbivores[i].size + 2) {
+                        this.energy += params.carnHuntGain;
+                        herbivores.splice(i, 1);
+                        break;
+                    }
+                }
+
+                // 번식
+                if (this.energy >= params.carnReproEnergy && herbivores.length + carnivores.length < params.maxAnimals) {
+                    this.energy /= 2;
+                    carnivores.push(new Carnivore(
+                        this.x + randomRange(-15, 15),
+                        this.y + randomRange(-15, 15),
+                        this.energy
+                    ));
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(this.size + 2, 0);
+                ctx.lineTo(-this.size, -this.size * 0.75);
+                ctx.lineTo(-this.size, this.size * 0.75);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 4. 캔버스 리사이즈 및 초기화
+        // ==========================================
+        function resizeCanvases() {
+            const simRect = simCanvas.parentElement.getBoundingClientRect();
+            width = simRect.width;
+            height = simRect.height;
+            simCanvas.width = width;
+            simCanvas.height = height;
+
+            const chartRect = chartCanvas.parentElement.getBoundingClientRect();
+            chartW = chartRect.width;
+            chartH = chartRect.height;
+            chartCanvas.width = chartW;
+            chartCanvas.height = chartH;
+        }
+
+        function initEcosystem(autoStart = false) {
+            plants = [];
+            herbivores = [];
+            carnivores = [];
+            history = [];
+            elapsedTime = 0;
+            chartTimer = 0;
+            isGameOver = false;
+            isRunning = autoStart;
+
+            // 결과 모달 및 시작 오버레이 상태 설정
+            document.getElementById('result-overlay').classList.add('hidden');
+            const startOverlay = document.getElementById('start-overlay');
+            if (autoStart) {
+                startOverlay.classList.add('hidden');
+                pausedBadge.classList.add('hidden');
+                btnPlayPause.innerHTML = '<span>⏸️</span> 일시정지';
+                btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+            } else {
+                startOverlay.classList.remove('hidden');
+                pausedBadge.classList.add('hidden');
+                btnPlayPause.innerHTML = '<span>▶️</span> 시작';
+                btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+            }
+
+            for (let i = 0; i < 80; i++) {
+                plants.push(new Plant(randomRange(20, width - 20), randomRange(20, height - 20)));
+            }
+            for (let i = 0; i < 30; i++) {
+                herbivores.push(new Herbivore(randomRange(20, width - 20), randomRange(20, height - 20)));
+            }
+            for (let i = 0; i < 15; i++) {
+                carnivores.push(new Carnivore(randomRange(20, width - 20), randomRange(20, height - 20)));
+            }
+
+            recordHistory();
+            updateStatsUI();
+        }
+
+        function showResultModal(isSuccess, message) {
+            isGameOver = true;
+            isRunning = false;
+
+            btnPlayPause.innerHTML = '<span>▶️</span> 시작';
+            btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+
+            const overlay = document.getElementById('result-overlay');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const desc = document.getElementById('result-desc');
+
+            if (isSuccess) {
+                icon.textContent = '🎉';
+                title.textContent = '성공! 1분 생존 완료!';
+                title.className = 'text-2xl font-bold mb-2 text-emerald-400';
+                desc.textContent = '축하합니다! 어떤 종도 멸종하지 않고 60초 동안 생태계의 균형을 지켜냈습니다.';
+            } else {
+                icon.textContent = '💥';
+                title.textContent = '실패!';
+                title.className = 'text-2xl font-bold mb-2 text-rose-400';
+                desc.textContent = message;
+            }
+
+            document.getElementById('res-plants').textContent = plants.length;
+            document.getElementById('res-herbivores').textContent = herbivores.length;
+            document.getElementById('res-carnivores').textContent = carnivores.length;
+
+            // 그래프 데이터 기반 통계 분석
+            const getStats = (key) => {
+                if (history.length === 0) return { avg: 0, min: 0, max: 0, spread: 0 };
+                const vals = history.map(d => d[key]);
+                const sum = vals.reduce((a, b) => a + b, 0);
+                const min = Math.min(...vals);
+                const max = Math.max(...vals);
+                return { avg: Math.round(sum / vals.length), min, max, spread: max - min };
+            };
+
+            const pStat = getStats('p');
+            const hStat = getStats('h');
+            const cStat = getStats('c');
+
+            document.getElementById('ana-p').textContent = `평균 ${pStat.avg} (${pStat.min}~${pStat.max})`;
+            document.getElementById('ana-h').textContent = `평균 ${hStat.avg} (${hStat.min}~${hStat.max})`;
+            document.getElementById('ana-c').textContent = `평균 ${cStat.avg} (${cStat.min}~${cStat.max})`;
+
+            // 변동 폭이 가장 큰 종과 간단한 해석
+            const maxSpread = Math.max(pStat.spread, hStat.spread, cStat.spread);
+            let volatileName = '식물';
+            if (maxSpread === hStat.spread) volatileName = '초식동물';
+            else if (maxSpread === cStat.spread) volatileName = '육식동물';
+
+            const summaryText = isSuccess
+                ? `전체적으로 안정적인 먹이사슬을 유지했습니다. 가장 변동 폭이 컸던 종은 ${volatileName}(변동폭 ${maxSpread})입니다.`
+                : `시뮬레이션 동안 가장 급격하게 변한 종은 ${volatileName}(변동폭 ${maxSpread})이며, 개체 수 조절에 실패해 균형이 무너졌습니다.`;
+            document.getElementById('ana-summary').textContent = summaryText;
+
+            overlay.classList.remove('hidden');
+            pausedBadge.classList.add('hidden');
+        }
+
+        function recordHistory() {
+            history.push({
+                p: plants.length,
+                h: herbivores.length,
+                c: carnivores.length
+            });
+            if (history.length > MAX_HISTORY) {
+                history.shift();
+            }
+        }
+
+        // ==========================================
+        // 5. 업데이트 및 렌더링 루프
+        // ==========================================
+        function update(dt) {
+            const scaledDt = dt * simSpeed;
+            elapsedTime += scaledDt;
+            chartTimer += scaledDt;
+
+            // 식물 자연 성장
+            if (plants.length < params.maxPlants) {
+                const spawnChance = params.plantGrowthRate * scaledDt * 4.5;
+                if (Math.random() < spawnChance) {
+                    plants.push(new Plant(randomRange(15, width - 15), randomRange(15, height - 15)));
+                }
+            }
+
+            // 초식동물 업데이트 및 사망 처리
+            for (let i = herbivores.length - 1; i >= 0; i--) {
+                herbivores[i].update(scaledDt);
+                if (herbivores[i].energy <= 0) {
+                    herbivores.splice(i, 1);
+                }
+            }
+
+            // 육식동물 업데이트 및 사망 처리
+            for (let i = carnivores.length - 1; i >= 0; i--) {
+                carnivores[i].update(scaledDt);
+                if (carnivores[i].energy <= 0) {
+                    carnivores.splice(i, 1);
+                }
+            }
+
+            // 0.5초마다 그래프 데이터 기록
+            if (chartTimer >= 0.5) {
+                chartTimer = 0;
+                recordHistory();
+            }
+
+            // 실패 조건 체크 (하나라도 10 이하 또는 200 이상 시)
+            let failReason = null;
+            if (plants.length <= 10) failReason = '식물 개체 수가 10 이하가 되었습니다.';
+            else if (plants.length >= 200) failReason = '식물 개체 수가 200 이상이 되었습니다.';
+            else if (herbivores.length <= 10) failReason = '초식동물 개체 수가 10 이하가 되었습니다.';
+            else if (herbivores.length >= 200) failReason = '초식동물 개체 수가 200 이상이 되었습니다.';
+            else if (carnivores.length <= 10) failReason = '육식동물 개체 수가 10 이하가 되었습니다.';
+            else if (carnivores.length >= 200) failReason = '육식동물 개체 수가 200 이상이 되었습니다.';
+
+            if (failReason) {
+                const survived = elapsedTime.toFixed(1);
+                showResultModal(false, `${failReason} (${survived}초 생존)`);
+                return;
+            }
+
+            // 성공 조건 체크 (1분 생존 완료)
+            if (elapsedTime >= SURVIVAL_GOAL) {
+                elapsedTime = SURVIVAL_GOAL;
+                showResultModal(true, '');
+                return;
+            }
+        }
+
+        function drawSimulation() {
+            // 배경 클리어
+            simCtx.fillStyle = '#090d16';
+            simCtx.fillRect(0, 0, width, height);
+
+            // 미세한 그리드 패턴
+            simCtx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+            simCtx.lineWidth = 1;
+            const gridSize = 40;
+            simCtx.beginPath();
+            for (let x = 0; x < width; x += gridSize) {
+                simCtx.moveTo(x, 0);
+                simCtx.lineTo(x, height);
+            }
+            for (let y = 0; y < height; y += gridSize) {
+                simCtx.moveTo(0, y);
+                simCtx.lineTo(width, y);
+            }
+            simCtx.stroke();
+
+            // 개체 그리기
+            for (let i = 0; i < plants.length; i++) plants[i].draw(simCtx);
+            for (let i = 0; i < herbivores.length; i++) herbivores[i].draw(simCtx);
+            for (let i = 0; i < carnivores.length; i++) carnivores[i].draw(simCtx);
+        }
+
+        function drawChart() {
+            chartCtx.clearRect(0, 0, chartW, chartH);
+
+            if (history.length < 2) return;
+
+            // 최대값 계산
+            let maxVal = 50;
+            for (let i = 0; i < history.length; i++) {
+                maxVal = Math.max(maxVal, history[i].p, history[i].h, history[i].c);
+            }
+            maxVal = Math.ceil(maxVal * 1.15);
+
+            // 가로 기준선
+            chartCtx.strokeStyle = '#1e293b';
+            chartCtx.lineWidth = 1;
+            chartCtx.beginPath();
+            for (let i = 1; i <= 3; i++) {
+                const y = (chartH / 4) * i;
+                chartCtx.moveTo(0, y);
+                chartCtx.lineTo(chartW, y);
+            }
+            chartCtx.stroke();
+
+            // 선 그래프 그리기 헬퍼
+            const drawLine = (key, color) => {
+                chartCtx.strokeStyle = color;
+                chartCtx.lineWidth = 2;
+                chartCtx.beginPath();
+                const stepX = chartW / (MAX_HISTORY - 1);
+                for (let i = 0; i < history.length; i++) {
+                    const x = i * stepX;
+                    const y = chartH - (history[i][key] / maxVal) * chartH;
+                    if (i === 0) chartCtx.moveTo(x, y);
+                    else chartCtx.lineTo(x, y);
+                }
+                chartCtx.stroke();
+            };
+
+            drawLine('p', '#10b981');
+            drawLine('h', '#38bdf8');
+            drawLine('c', '#f43f5e');
+        }
+
+        function updateStatsUI() {
+            document.getElementById('stat-plants').textContent = plants.length;
+            document.getElementById('stat-herbivores').textContent = herbivores.length;
+            document.getElementById('stat-carnivores').textContent = carnivores.length;
+            document.getElementById('stat-time').textContent = Math.floor(elapsedTime);
+            const remaining = Math.max(0, SURVIVAL_GOAL - elapsedTime);
+            document.getElementById('stat-countdown').textContent = remaining.toFixed(1) + '초';
+        }
+
+        function loop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = timestamp;
+
+            if (isRunning) {
+                update(dt);
+                updateStatsUI();
+            }
+
+            drawSimulation();
+            drawChart();
+            requestAnimationFrame(loop);
+        }
+
+        // ==========================================
+        // 6. UI 이벤트 바인딩
+        // ==========================================
+        const btnPlayPause = document.getElementById('btn-play-pause');
+        const pausedBadge = document.getElementById('paused-badge');
+        const startOverlay = document.getElementById('start-overlay');
+
+        function startSimulation() {
+            if (isGameOver) return;
+            isRunning = true;
+            startOverlay.classList.add('hidden');
+            btnPlayPause.innerHTML = '<span>⏸️</span> 일시정지';
+            btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+            pausedBadge.classList.add('hidden');
+        }
+
+        document.getElementById('btn-start').addEventListener('click', startSimulation);
+
+        btnPlayPause.addEventListener('click', () => {
+            if (isGameOver) {
+                initEcosystem(true);
+                return;
+            }
+            if (!isRunning && !startOverlay.classList.contains('hidden')) {
+                startSimulation();
+                return;
+            }
+            isRunning = !isRunning;
+            if (isRunning) {
+                btnPlayPause.innerHTML = '<span>⏸️</span> 일시정지';
+                btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+                pausedBadge.classList.add('hidden');
+            } else {
+                btnPlayPause.innerHTML = '<span>▶️</span> 재생';
+                btnPlayPause.className = 'py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5 cursor-pointer';
+                pausedBadge.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            initEcosystem(false);
+        });
+
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            initEcosystem(true);
+        });
+
+        document.getElementById('btn-to-start').addEventListener('click', () => {
+            initEcosystem(false);
+        });
+
+        // 슬라이더 제어
+        document.getElementById('input-speed').addEventListener('input', (e) => {
+            simSpeed = parseFloat(e.target.value);
+            document.getElementById('val-speed').textContent = simSpeed.toFixed(1) + 'x';
+        });
+
+        document.getElementById('input-plant-rate').addEventListener('input', (e) => {
+            params.plantGrowthRate = parseInt(e.target.value, 10);
+            document.getElementById('val-plant-rate').textContent = params.plantGrowthRate;
+        });
+
+        document.getElementById('input-plant-energy').addEventListener('input', (e) => {
+            params.plantEnergy = parseInt(e.target.value, 10);
+            document.getElementById('val-plant-energy').textContent = params.plantEnergy;
+        });
+
+        document.getElementById('input-herb-repro').addEventListener('input', (e) => {
+            params.herbReproEnergy = parseInt(e.target.value, 10);
+            document.getElementById('val-herb-repro').textContent = params.herbReproEnergy;
+        });
+
+        document.getElementById('input-herb-speed').addEventListener('input', (e) => {
+            params.herbSpeedMult = parseFloat(e.target.value);
+            document.getElementById('val-herb-speed').textContent = params.herbSpeedMult.toFixed(1) + 'x';
+        });
+
+        document.getElementById('input-carn-repro').addEventListener('input', (e) => {
+            params.carnReproEnergy = parseInt(e.target.value, 10);
+            document.getElementById('val-carn-repro').textContent = params.carnReproEnergy;
+        });
+
+        document.getElementById('input-carn-speed').addEventListener('input', (e) => {
+            params.carnSpeedMult = parseFloat(e.target.value);
+            document.getElementById('val-carn-speed').textContent = params.carnSpeedMult.toFixed(1) + 'x';
+        });
+
+        document.getElementById('input-carn-gain').addEventListener('input', (e) => {
+            params.carnHuntGain = parseInt(e.target.value, 10);
+            document.getElementById('val-carn-gain').textContent = params.carnHuntGain;
+        });
+
+        document.getElementById('input-energy-drain').addEventListener('input', (e) => {
+            params.energyDrainMult = parseFloat(e.target.value);
+            document.getElementById('val-energy-drain').textContent = params.energyDrainMult.toFixed(1) + 'x';
+        });
+
+        document.getElementById('input-carn-repro').addEventListener('input', (e) => {
+            params.carnReproEnergy = parseInt(e.target.value, 10);
+            document.getElementById('val-carn-repro').textContent = params.carnReproEnergy;
+        });
+
+        // 개체 추가 버튼 및 클릭 모드 변경
+        const spawnBtns = document.querySelectorAll('.spawn-btn');
+        const clickModeLabel = document.getElementById('click-mode-label');
+
+        spawnBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.type;
+                spawnMode = type;
+
+                // 활성화 테두리 업데이트
+                spawnBtns.forEach(b => b.classList.remove('ring-2', 'ring-emerald-400', 'ring-sky-400', 'ring-rose-400'));
+                if (type === 'plant') {
+                    btn.classList.add('ring-2', 'ring-emerald-400');
+                    clickModeLabel.textContent = '식물';
+                    clickModeLabel.className = 'text-emerald-400 font-bold';
+                    for (let i = 0; i < 10; i++) {
+                        plants.push(new Plant(randomRange(20, width - 20), randomRange(20, height - 20)));
+                    }
+                } else if (type === 'herbivore') {
+                    btn.classList.add('ring-2', 'ring-sky-400');
+                    clickModeLabel.textContent = '초식동물';
+                    clickModeLabel.className = 'text-sky-400 font-bold';
+                    for (let i = 0; i < 5; i++) {
+                        herbivores.push(new Herbivore(randomRange(20, width - 20), randomRange(20, height - 20)));
+                    }
+                } else if (type === 'carnivore') {
+                    btn.classList.add('ring-2', 'ring-rose-400');
+                    clickModeLabel.textContent = '육식동물';
+                    clickModeLabel.className = 'text-rose-400 font-bold';
+                    for (let i = 0; i < 2; i++) {
+                        carnivores.push(new Carnivore(randomRange(20, width - 20), randomRange(20, height - 20)));
+                    }
+                }
+                updateStatsUI();
+            });
+        });
+
+        // 캔버스 클릭 시 개체 생성
+        simCanvas.addEventListener('click', (e) => {
+            const rect = simCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (spawnMode === 'plant') {
+                plants.push(new Plant(x, y));
+            } else if (spawnMode === 'herbivore') {
+                herbivores.push(new Herbivore(x, y));
+            } else if (spawnMode === 'carnivore') {
+                carnivores.push(new Carnivore(x, y));
+            }
+            updateStatsUI();
+        });
+
+        // 윈도우 리사이즈 및 로드 이벤트
+        window.addEventListener('resize', resizeCanvases);
+        window.onload = function () {
+            resizeCanvases();
+            initEcosystem();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>

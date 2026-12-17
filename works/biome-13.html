@@ -1686,6 +1686,41 @@
       return { x: 0, y: Math.max(2, getHeight(0, 0)), z: -20 };
     }
 
+    // 동물 고유 행동용 파티클/이펙트 풀 (코끼리 물줄기, 고래 분수, 포효/울음 파동 등)
+    const fxParticles = [];
+    const waterDropGeo = new THREE.SphereGeometry(0.11, 6, 6);
+    const waterDropMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 });
+    const roarRingGeo = new THREE.RingGeometry(0.35, 0.52, 20);
+    const roarRingMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+
+    function spawnWaterSpray(originX, originY, originZ, yaw, count = 8, isWhaleSpout = false) {
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(waterDropGeo, waterDropMat);
+        mesh.position.set(
+          originX + (Math.random() - 0.5) * 0.25,
+          originY,
+          originZ + (Math.random() - 0.5) * 0.25
+        );
+        const speed = isWhaleSpout ? 4.8 + Math.random() * 2.4 : 2.6 + Math.random() * 1.4;
+        const spread = (Math.random() - 0.5) * 0.55;
+        const vx = isWhaleSpout ? (Math.random() - 0.5) * 1.4 : Math.sin(yaw + spread) * speed;
+        const vy = isWhaleSpout ? speed : 2.2 + Math.random() * 1.5;
+        const vz = isWhaleSpout ? (Math.random() - 0.5) * 1.4 : Math.cos(yaw + spread) * speed;
+        scene.add(mesh);
+        fxParticles.push({ mesh, vx, vy, vz, life: 0.9 + Math.random() * 0.45, maxLife: 1.35, gravity: 7.5, type: 'water' });
+      }
+    }
+
+    function spawnSoundWave(x, y, z, colorHex = 0xfde047) {
+      const mat = roarRingMat.clone();
+      mat.color.setHex(colorHex);
+      const mesh = new THREE.Mesh(roarRingGeo, mat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.x = -Math.PI / 2;
+      scene.add(mesh);
+      fxParticles.push({ mesh, vx: 0, vy: 0.2, vz: 0, life: 0.9, maxLife: 0.9, gravity: 0, type: 'ring' });
+    }
+
     function spawnCreature(species, idxInSpecies) {
       const def = SPECIES_DEFS[species];
       const { root, parts } = createCreatureMesh(species, def);
@@ -1715,7 +1750,10 @@
         grazeTimer: 0,
         respawnTimer: 0,
         isUnderground: ['cave', 'burrow'].includes(def.biome),
-        portalCooldown: 0
+        portalCooldown: 0,
+        traitTimer: 2 + Math.random() * 6,
+        traitActiveTimer: 0,
+        hopOffset: 0
       };
       creatures.push(c);
       return c;
@@ -1941,6 +1979,26 @@
       }
       amazonFireflies.geometry.attributes.position.needsUpdate = true;
 
+      // 고유 행동 파티클(물줄기, 고래 분수, 포효/울음 파동) 업데이트
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.life -= step;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          fxParticles.splice(i, 1);
+          continue;
+        }
+        p.mesh.position.x += p.vx * step;
+        p.mesh.position.y += p.vy * step;
+        p.mesh.position.z += p.vz * step;
+        p.vy -= p.gravity * step;
+        if (p.type === 'ring') {
+          const s = 1 + (1 - p.life / p.maxLife) * 4.5;
+          p.mesh.scale.setScalar(s);
+          p.mesh.material.opacity = (p.life / p.maxLife) * 0.75;
+        }
+      }
+
       let cntHerb = 0, cntCarn = 0, cntMarine = 0, cntSub = 0;
 
       for (const c of creatures) {
@@ -1973,6 +2031,71 @@
         let moveSpeed = c.def.speed;
         let isSprinting = false;
         let isDiving = false;
+
+        // 각 동물별 고유 생태 특징(시그니처 행동) 실행
+        c.traitTimer -= step;
+        if (c.traitActiveTimer > 0) c.traitActiveTimer -= step;
+        c.hopOffset = 0;
+
+        if (c.traitTimer <= 0) {
+          if (c.species === 'elephant') {
+            c.traitActiveTimer = 2.0;
+            c.traitTimer = 7 + Math.random() * 5;
+            c.stateText = '🐘 코로 물 뿌리며 샤워 중!';
+            spawnWaterSpray(c.x + Math.sin(c.yaw) * 1.1, c.y + 1.35, c.z + Math.cos(c.yaw) * 1.1, c.yaw, 14, false);
+          } else if (c.species === 'whale') {
+            c.traitActiveTimer = 2.2;
+            c.traitTimer = 6 + Math.random() * 5;
+            c.stateText = '🐋 등 분수공으로 물기둥 분출!';
+            spawnWaterSpray(c.x, Math.max(c.y + 1.6, 0.3), c.z, c.yaw, 18, true);
+          } else if (c.species === 'lion' || c.species === 'tiger') {
+            c.traitActiveTimer = 1.6;
+            c.traitTimer = 9 + Math.random() * 6;
+            c.stateText = c.species === 'lion' ? '🦁 초원에 울려퍼지는 포효!' : '🐯 영역을 알리는 어흥 포효!';
+            spawnSoundWave(c.x, c.y + 0.6, c.z, 0xfbbf24);
+          } else if (c.species === 'wolf') {
+            c.traitActiveTimer = 1.8;
+            c.traitTimer = 10 + Math.random() * 6;
+            c.stateText = '🐺 달을 향해 아우~ 하울링!';
+            spawnSoundWave(c.x, c.y + 0.7, c.z, 0x93c5fd);
+          } else if (c.species === 'penguin') {
+            c.traitActiveTimer = 2.4;
+            c.traitTimer = 7 + Math.random() * 5;
+            c.stateText = '🐧 얼음 위 배 슬라이딩!';
+          } else if (c.species === 'marmot' || c.species === 'quokka') {
+            c.traitActiveTimer = 2.0;
+            c.traitTimer = 7 + Math.random() * 5;
+            c.stateText = c.species === 'marmot' ? '🦫 두 발로 서서 망보는 중!' : '🐨 방긋 미소 지으며 주변 살피기!';
+          } else if (c.species === 'sloth') {
+            c.traitActiveTimer = 3.0;
+            c.traitTimer = 8 + Math.random() * 5;
+            c.stateText = '🦥 느긋하게 낮잠·휴식 중';
+          } else if (c.species === 'hippo' || c.species === 'waterBuffalo') {
+            c.traitActiveTimer = 2.0;
+            c.traitTimer = 8 + Math.random() * 5;
+            c.stateText = c.species === 'hippo' ? '🦛 물속에서 크게 하품·물장구!' : '🐃 진흙·물 목욕으로 더위 식히는 중!';
+            spawnWaterSpray(c.x, c.y + 0.9, c.z, c.yaw, 9, false);
+          } else if (c.species === 'owl' || c.species === 'eagle') {
+            c.traitActiveTimer = 2.0;
+            c.traitTimer = 8 + Math.random() * 5;
+            c.stateText = c.species === 'eagle' ? '🦅 상승 기류 타고 우아한 활공!' : '🦉 고개 180도 돌려 야간 정찰!';
+          } else {
+            c.traitTimer = 8 + Math.random() * 6;
+            c.stateText = '자유 활동 중';
+          }
+        }
+
+        // 고유 행동에 따른 이동 속도·자세 보정
+        if (c.species === 'penguin' && c.traitActiveTimer > 0) {
+          moveSpeed *= 1.85;
+          c.pitchAngle = THREE.MathUtils.lerp(c.pitchAngle, 0.95, 0.2);
+        } else if ((c.species === 'sloth' || c.species === 'marmot') && c.traitActiveTimer > 0) {
+          moveSpeed = 0;
+        } else if (c.species === 'frog' || c.species === 'rabbit') {
+          c.hopOffset = Math.max(0, Math.sin(c.animPhase * 0.9)) * (c.species === 'frog' ? 0.55 : 0.38);
+        } else if (c.species === 'elephant' && c.traitActiveTimer > 0) {
+          moveSpeed *= 0.25;
+        }
 
         // 지상 <-> 지하 입구 통과 전환 (오소리, 땅다람쥐, 관박쥐, 두더지, 여우, 토끼 및 플레이어 직접 조종 생물)
         const canUsePortal = isPossessed || ['badger', 'groundSquirrel', 'bat', 'mole', 'fox', 'rabbit'].includes(c.species);
@@ -2150,7 +2273,7 @@
           c.parts.head.rotation.y = 0;
         }
 
-        c.mesh.position.set(c.x, c.y, c.z);
+        c.mesh.position.set(c.x, c.y + c.hopOffset, c.z);
         c.mesh.rotation.set(c.pitchAngle, c.yaw, c.bankAngle, 'YXZ');
       }
 

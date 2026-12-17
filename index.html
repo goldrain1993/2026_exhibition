@@ -31,8 +31,12 @@ h1{margin:0;font-size:19px;line-height:1.25;font-weight:800}
 .th{position:relative;width:100%;aspect-ratio:49/40;border-radius:10px;overflow:hidden;background:var(--thumb)}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .num{position:absolute;left:8px;top:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:800;border-radius:12px;padding:2px 9px}
-.cats{position:absolute;right:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:75%}
-.cat{color:#fff;font-size:12px;font-weight:800;border-radius:10px;padding:2px 8px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.item{position:relative}
+.cats{position:absolute;right:2px;top:2px;z-index:3;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:80%;pointer-events:none}
+.cat{color:#fff;font-size:14px;font-weight:900;letter-spacing:-.2px;border-radius:9px;padding:3px 10px 4px;
+  border:2.5px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.38),0 1px 0 rgba(0,0,0,.25);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%);text-shadow:0 1px 1px rgba(0,0,0,.35);transform:rotate(-3deg)}
+.cat:nth-child(2){transform:rotate(2deg)}
 .tags{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
 .tag{background:rgba(20,20,24,.78);color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 7px}
 .t{margin-top:8px;font-size:16px;font-weight:800;line-height:1.3}
@@ -99,7 +103,7 @@ const WORKS = [
    desc:'3D 급식실의 배식 담당이 되어 학생마다 알맞은 양을 배식하고, 남길 것 같은 메뉴는 협상으로 줄이며 잔반을 0으로 만드는 게임입니다. 중간중간 음식물 쓰레기 퀴즈도 나와요.'},
   {file:'ocean-3d', cat:['생명과학','환경'], title:'바닷속 생태계 3D 시뮬레이터', by:'10731 장혜원 · 10725 박정윤',
    desc:'수온·수심·산성도·염분·해류·오염도를 조절하면 바닷속 산호와 물고기들이 어떻게 변하는지 3D로 관찰하는 시뮬레이션입니다. 먹이 투하, 산호 복원 같은 개입도 해 볼 수 있어요.'},
-  {file:'busan-shark', cat:['게임'], title:'부캉이 피하기 3D — 서퍼 에디션', by:'11102 김민서',
+  {file:'busan-shark', cat:['게임','이슈'], title:'부캉이 피하기 3D — 서퍼 에디션', by:'11102 김민서',
    desc:'서핑보드를 타고 달리며 바다에서 덮쳐 오는 부캉이를 좌우 이동·점프·숙이기로 피하는 3D 달리기 게임입니다. 화면 아래 버튼으로 조작하고, 상점과 랭킹도 있어요.'},
   {file:'plastic-zero', cat:['환경','경제'], title:'플라스틱 제로 24시 편의점', by:'10932 장서은',
    desc:'동네 편의점 점장이 되어 손님에게 다회용기를 권하고, 리필 코너와 분리배출을 관리하며 동네 플라스틱 오염도를 15% 아래로 낮추는 제로 웨이스트 경영 게임입니다.'},
@@ -159,10 +163,10 @@ let sel = -1;
 $('count').textContent = WORKS.length;
 $('list').innerHTML = WORKS.map((w, i) => `
   <button class="item" data-i="${i}">
+    <span class="cats">${(w.cat || []).map(c => `<span class="cat" style="background-color:${CAT_COLOR[c] || '#555'}">${esc(c)}</span>`).join('')}</span>
     <div class="th">
       <img src="${thumb(w)}" alt="" loading="lazy">
       <span class="num">${i + 1}</span>
-      <span class="cats">${(w.cat || []).map(c => `<span class="cat" style="background:${CAT_COLOR[c] || '#555'}">${esc(c)}</span>`).join('')}</span>
       <span class="tags">${w.pad ? '<span class="tag">🎮 조작 패드</span>' : ''}${w.cam ? '<span class="tag">📷 카메라</span>' : ''}</span>
     </div>
     <div class="t">${esc(w.title)}</div>

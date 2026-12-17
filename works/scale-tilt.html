@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>저울의 기울기</title>
+<meta name="claude:search" content="가상의 보리아 공화국을 배경으로 한 법정 학습 게임. 가짜 사건 카드로 판단 기준을 만들어 보는 연습 모드와 도전 모드, 그리고 재판관이 되어 5일간 선택하는 이야기 모드가 있다. 쉬운 말로 쓰여 중학생도 할 수 있다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;800&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dde3e8;--panel:#f6f8fa;--ink:#18222e;--sub:#4b5a69;--line:#b9c4ce;--green:#2f7d6b;--rose:#a63d5a;--gold:#8a6a1f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141b23;--panel:#1d2733;--ink:#e6ebf0;--sub:#9fb0c0;--line:#33424f;--green:#58b59f;--rose:#e07a98;--gold:#d2ae5a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141b23;--panel:#1d2733;--ink:#e6ebf0;--sub:#9fb0c0;--line:#33424f;--green:#58b59f;--rose:#e07a98;--gold:#d2ae5a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.75 "Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+h1,h2,h3{font-family:"Noto Serif KR",Georgia,serif;margin:0;line-height:1.35}
+h1{font-size:2.2rem;font-weight:800}h2{font-size:1.4rem;font-weight:800;margin:4px 0 10px}h3{font-size:1rem;font-weight:600}
+p{margin:0 0 12px;max-width:62ch}
+.sub{color:var(--sub);font-size:.9rem}
+nav{display:flex;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}
+nav button{width:auto;flex:1;margin:0;text-align:center;padding:9px 6px;font-size:.92rem}
+nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hud{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);z-index:5;display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
+.scale{position:relative;height:56px}
+.scale:before{content:"";position:absolute;left:50%;bottom:0;width:2px;height:30px;background:var(--sub);transform:translateX(-50%)}
+.beam{position:absolute;left:4px;right:4px;top:18px;height:4px;border-radius:2px;background:var(--ink);transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.beam:before,.beam:after{content:"";position:absolute;top:4px;width:22px;height:8px;border-radius:0 0 22px 22px;background:var(--sub)}
+.beam:before{left:0}.beam:after{right:0}
+.scale small{position:absolute;bottom:-4px;font-size:.7rem;color:var(--sub)}
+.scale .l{left:0}.scale .r{right:0}
+.m{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;font-size:.8rem;color:var(--sub);margin:2px 0}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:50%;background:var(--green);transition:width .5s}
+.bar.p i{background:var(--rose)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+.claims{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.claim{border-left:3px solid var(--sub);padding:2px 0 2px 12px;font-size:.93rem}
+.claim.a{border-color:var(--rose)}.claim.b{border-color:var(--green)}
+.who{border:1px dashed var(--line);border-radius:8px;padding:12px 14px;margin:12px 0;font-size:.93rem}
+.who b{font-family:"Noto Serif KR",serif;color:var(--gold)}
+.row{border-top:1px solid var(--line);padding:12px 0}
+.row label{display:block;margin-top:6px;font-size:.93rem}
+input[type=range]{width:100%;accent-color:var(--green)}
+.seg{display:flex;gap:6px;margin-top:6px}.seg button{margin:0;text-align:center}
+.seg button.on{border-color:var(--green);background:var(--green);color:#fff}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-align:left;cursor:pointer;width:100%;margin:6px 0;transition:border-color .2s,background .2s}
+button:hover{border-color:var(--green)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button.go{background:var(--green);color:#fff;border-color:var(--green);text-align:center;font-weight:500}
+button.v{font-family:"Noto Serif KR",serif;font-weight:600}
+.res{border-left:3px solid var(--gold);padding-left:12px;margin-top:12px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:10px 0}
+.nums b{display:block;font:800 1.7rem "Noto Serif KR",serif}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
+.dot.c{background:var(--green);border-color:var(--green)}.dot.m{background:var(--gold);border-color:var(--gold)}.dot.w{background:var(--rose);border-color:var(--rose)}
+dt{font-weight:500;margin-top:8px}dd{margin:0 0 0 0;color:var(--sub);font-size:.93rem}
+.note{font-size:.8rem;color:var(--sub);margin-top:22px}
+@media (max-width:560px){.claims{grid-template-columns:1fr}h1{font-size:1.8rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav id="nav"><button onclick="go(0)">설명</button><button onclick="go(1)">기준 만들기</button><button onclick="go(2)">대재판 5일</button></nav>
+<div class="hud" id="hud" hidden>
+  <div class="scale"><div class="beam" id="beam"></div><small class="l">파면</small><small class="r">기각</small></div>
+  <div>
+    <div class="m">바깥 압력<div class="bar p"><i id="b1"></i></div></div>
+    <div class="m">재판 독립<div class="bar"><i id="b2"></i></div></div>
+    <div class="m">믿음직함<div class="bar"><i id="b3"></i></div></div>
+  </div>
+</div>
+<main id="app"></main>
+<p class="note">보리아 공화국과 모든 인물, 사건은 지어낸 이야기입니다. 실제 사람이나 지금 진행 중인 재판의 결과와는 관계가 없습니다.</p>
+</div>
+<script>
+var app=document.getElementById("app"),S,day,P={t:[5,4,30,50],n:2,runs:[]};
+var SEN=[["📄","업무 비용 기록","업무에 쓰라고 준 돈을 쓴 기록이 규칙에서 얼마나 벗어났는지 나타냅니다. (0~10점)","서류가 복잡해서 틀려 보이기만 할 수도 있습니다.",10,1,"점",.68,.36,.3],
+["🗣","주변 증언","재판관의 행동이 이상했다고 같은 말로 증언한 사람 수입니다. (0~8명)","한쪽 편 사람들의 말만 모인 걸 수도 있습니다.",8,1,"명",.62,.42,.34],
+["⏱","사건 처리 속도","어떤 재판을 평소보다 며칠이나 빨리 끝냈는지입니다. (0~60일, 1일 단위)","급한 사정이 있어서 빨랐을 수도 있습니다.",60,1,"일",.66,.4,.32],
+["🏛","권한 사용 방식","후보를 정하고 다시 정해 달라는 요청을 거절하는 등, 권한을 쓰는 방식이 법의 틀에서 벗어난 정도입니다. (0~100%, 1% 단위)","법이 애매해서 전문가도 생각이 갈릴 수 있습니다.",100,1,"%",.64,.44,.4]];
+function $(h){app.innerHTML=h;window.scrollTo(0,0)}
+function clamp(v){return Math.max(0,Math.min(100,v))}
+function go(k){
+ document.getElementById("hud").hidden=true;
+ [].forEach.call(document.querySelectorAll("#nav button"),function(b,i){b.className=i==k?"on":""});
+ [intro,lab,begin][k]();
+}
+function intro(){
+ $('<div class="card"><h1>저울의 기울기</h1><p class="sub">상상 속 나라 ‘보리아 공화국’ 이야기</p><p>이 나라에서 아주 높은 자리에 있는 사람이 큰 잘못을 했다는 이유로, 그 자리에서 내려오게 해야 하는지 재판이 열렸습니다. 이 나라 역사에서 처음 있는 일입니다. 여러분은 이 재판을 맡은 재판관입니다.</p><p>먼저 <b>기준 만들기</b>에서 “어떤 증거가 어느 정도면 잘못이라고 볼까?”를 연습합니다. 그다음 <b>대재판 5일</b>에서 진짜 재판관처럼 고민해 봅니다.</p><h3>어려운 낱말 풀이</h3><dl><dt>탄핵</dt><dd>높은 자리의 사람이 큰 잘못을 했는지 따져서, 그 자리에서 내려오게 할지 정하는 절차입니다.</dd><dt>소추</dt><dd>“이 사람을 재판에 넘겨 주십시오” 하고 요청하는 일입니다.</dd><dt>직무 정지</dt><dd>탄핵 재판이 끝나기 전까지 그 사람이 맡은 일을 잠시 멈추게 하는 것입니다.</dd><dt>헌법재판소</dt><dd>나라의 가장 큰 법인 헌법에 맞는지 판단하는 곳입니다.</dd><dt>파면 · 기각 · 각하</dt><dd>파면은 자리에서 내려오게 하는 것, 기각은 “잘못이 인정되지 않습니다”, 각하는 “절차에 맞지 않아서 판단하지 않습니다”라는 뜻입니다.</dd></dl><button class="go" onclick="go(1)">기준 만들기부터 시작</button><button onclick="go(2)">바로 대재판으로</button></div>');
+}
+function lab(){
+ var h='<div class="card"><h2>기준 만들기</h2><p>게임이 만든 가짜 사건 카드를 보고 “이 사람은 큰 잘못을 했습니다”라고 판단하는 기준을 정해 보십시오. 기준이 너무 낮으면 억울한 사람이 생기고, 너무 높으면 잘못한 사람을 놓칩니다.</p>';
+ SEN.forEach(function(s,i){h+='<div class="row"><b>'+s[0]+' '+s[1]+'</b><div class="sub">'+s[2]+'<br>함정: '+s[3]+'</div><label>이 값 이상이면 “의심”: <b id="tv'+i+'">'+P.t[i]+'</b>'+s[6]+'<input type="range" min="'+s[5]+'" max="'+(s[4]-s[5])+'" step="'+s[5]+'" value="'+P.t[i]+'" oninput="P.t['+i+']=+this.value;document.getElementById(\'tv'+i+'\').textContent=this.value"></label></div>'});
+ h+='<div class="row"><b>“의심”이 몇 개 이상이면 파면 쪽으로 보겠습니까?</b><div class="seg" id="seg">';
+ for(var n=1;n<5;n++)h+='<button class="'+(P.n==n?'on':'')+'" onclick="setN('+n+')">'+n+'개 이상</button>';
+ h+='</div></div><button class="go" onclick="run(20)">연습하기 (사건 20개)</button><button onclick="run(60)">도전하기 (사건 60개, 점수가 나옵니다)</button><div id="out"></div></div>';
+ $(h);showRuns();
+}
+function setN(n){P.n=n;[].forEach.call(document.querySelectorAll("#seg button"),function(b,i){b.className=i+1==n?"on":""})}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function run(n){
+ var r=rng(Math.floor(Math.random()*1e9)),c=0,m=0,w=0,dots="";
+ for(var k=0;k<n;k++){
+  var g=r()<0.4,v=SEN.map(function(s){var u=Math.max(0,Math.min(1,(g?s[7]:s[8])+(r()+r()+r()-1.5)*s[9]));return Math.round(u*s[4]/s[5])*s[5]});
+  var cnt=0;for(var i=0;i<4;i++)if(v[i]>=P.t[i])cnt++;
+  var f=cnt>=P.n,cl;
+  if(g&&f){c++;cl="c"}else if(g){m++;cl="m"}else if(f){w++;cl="w"}else cl="";
+  dots+='<span class="dot '+cl+'"></span>';
+ }
+ var sc=Math.max(0,Math.round(100-(m*1.5+w*3)*(60/n))),tip=w>m+1?"억울하게 파면될 사람이 더 많습니다. 점수를 올리거나 “몇 개 이상”을 늘려 보십시오.":m>w+2?"잘못한 사람을 많이 놓쳤습니다. 점수를 낮춰 보십시오.":"두 가지 실수가 비슷하게 균형이 잡혔습니다!";
+ var ch=n==60;
+ P.runs.unshift({k:ch?"도전":"연습",c:c,m:m,w:w,sc:ch?sc:null});P.runs=P.runs.slice(0,5);
+ document.getElementById("out").innerHTML='<div class="row"><h3>'+(ch?"도전 결과":"연습 결과")+'</h3><div class="nums"><div><b style="color:var(--green)">'+c+'</b>찾아낸 잘못</div><div><b style="color:var(--gold)">'+m+'</b>놓친 잘못</div><div><b style="color:var(--rose)">'+w+'</b>억울한 파면</div></div><div class="dots">'+dots+'</div><p class="sub">초록: 잘 찾음 · 노랑: 놓침 · 빨강: 억울한 사람 · 빈 동그라미: 올바르게 넘어간 사람</p>'+(ch?'<p><b>점수 '+sc+'점</b> — '+(sc>=70?"합격입니다!":"70점이면 합격입니다. 다시 도전해 보십시오.")+'</p>':'')+'<p>'+tip+'</p></div><div id="rec"></div>';
+ showRuns();
+}
+function showRuns(){
+ var e=document.getElementById("rec");if(!e&&document.getElementById("out"))e=document.getElementById("out").appendChild(document.createElement("div"));
+ if(!e||!P.runs.length)return;e.id="rec";
+ e.innerHTML='<div class="row"><h3>내 기록</h3>'+P.runs.map(function(x){return '<div class="sub">'+x.k+' · 찾음 '+x.c+' · 놓침 '+x.m+' · 억울 '+x.w+(x.sc!=null?' · '+x.sc+'점':'')+'</div>'}).join("")+'</div>';
+}
+var D=[
+{t:"첫째 날: 소추장을 읽습니다",s:"이 나라에서 처음 열리는 재판입니다. 의회가 낸 문서에는 세 가지 이유가 적혀 있습니다. 새 대법관 후보를 정하는 과정, 선거 직전에 한 사건을 아주 빨리 처리한 것, 회사 돈 같은 업무 비용을 쓴 방법입니다. 한편 판사들의 모임 여러 곳에서는 “재판을 이유로 한 탄핵이 아니냐”며 걱정하는 입장을 냈습니다.",
+ a:"소추 측: “세 가지는 모두 높은 자리의 힘을 잘못 쓴 사례입니다.”",
+ b:"방어 측: “정해진 권한을 법에 따라 썼을 뿐입니다.”",
+ w:["기자 서하윤","사람들 생각이 반반입니다. 어느 쪽이든 이유가 잘 설명돼야 합니다."],
+ c:[["세 가지 이유를 하나씩 나눠서 따집니다",[0,0,0,10],"쟁점이 정리됐습니다. 회의가 차분해졌습니다."],
+    ["모든 이유를 한꺼번에 따집니다",[-5,5,0,0],"소추 측은 좋아했지만 방어 측은 범위가 너무 넓다고 했습니다."],
+    ["이길 가능성이 낮은 이유부터 빼자고 합니다",[4,0,5,-3],"결론을 미리 정하는 것 아니냐는 걱정이 나왔습니다."]]},
+{t:"둘째 날: 대법관 후보 이야기",s:"높은 자리의 사람이 후보를 정해서 올렸고, 대통령이 “다시 정해 주십시오”라고 했는데 거절했습니다. 이게 대통령의 권한을 막은 일인지 따지는 날입니다. 헌법에는 거절해도 되는지 분명히 적혀 있지 않아서, 전문가들도 “법을 어긴 점을 찾기 어렵다”는 쪽과 “권한을 침해했다”는 쪽으로 나뉩니다.",
+ a:"소추 측: “다시 정해 달라는 요청을 계속 거절한 건 권한을 침해한 것입니다.”",
+ b:"방어 측: “후보를 정하는 건 법원의 권한이고, 거절은 그 권한의 일부입니다.”",
+ w:["동료 재판관 유재석","법이 애매하다고 곧바로 자리에서 내려오게 하면 무겁습니다. 하지만 그냥 두면 앞으로 같은 일이 생깁니다."],
+ c:[["헌법과 비슷한 옛 사례를 먼저 조사합니다",[3,0,0,8],"비슷한 사례가 드물다는 걸 알게 됐습니다."],
+    ["법원 직원을 증인으로 부릅니다",[-6,4,0,0],"과정에서 다툼이 있었다는 증언이 나왔습니다. 소추 측에 도움이 됩니다."],
+    ["의회와 대통령실의 기록을 받아봅니다",[-3,0,0,4],"양쪽 기록이 달라서 쟁점이 더 또렷해졌습니다."]]},
+{t:"셋째 날: 아주 빨랐던 재판",s:"선거 직전에 한 후보의 재판이 아주 빨리 끝났다고 합니다. 소추 측은 “빨라서 이상하다”고 하고, 방어 측은 “판결 내용을 문제 삼으면 안 됩니다”라고 합니다. 판결 내용과 처리 과정을 나눠서 볼 수 있겠습니까?",
+ a:"소추 측: “판결 내용이 아니라 속도와 시기가 이상합니다.”",
+ b:"방어 측: “판결이 마음에 안 든다고 재판관을 내려오게 하면 재판이 흔들립니다.”",
+ w:["의회 보좌관 한도윤","저희도 내용이 아니라 과정을 말하는 것입니다. 둘이 섞여 보인다는 말도 알고 있습니다."],
+ c:[["판결 내용은 빼고 처리 과정만 봅니다",[4,0,12,0],"법원에서는 안심했지만 소추 측은 불만입니다."],
+    ["빨랐던 과정을 따로 확인해 봅니다",[-6,0,-4,3],"일정표가 공개되며 의문이 조금 커졌습니다."],
+    ["양쪽에 구분하는 기준을 글로 내라고 합니다",[0,0,0,7],"서로의 기준을 따져서 논점이 정교해졌습니다."]]},
+{t:"넷째 날: 밖이 시끄럽습니다",s:"재판소 앞에서 큰 모임이 열렸고 방송에서도 매일 이야기합니다. 그런데 재판관 방에 이름 없는 봉투가 왔습니다. 한쪽에게 유리한 ‘비밀 자료’라고 적혀 있습니다.",
+ a:"소추 지지 측: “국민 절반이 내려오라고 합니다. 외면하면 안 됩니다.”",
+ b:"방어 지지 측: “여론으로 재판하면 법이 아니라 인기로 정하는 것입니다.”",
+ w:["시민 박민지","저는 누구 편도 아닙니다. 결정 이유가 읽히면 받아들일 수 있습니다."],
+ c:[["출처를 확인하고, 모르면 쓰지 않습니다",[0,-8,0,10],"끝내 출처를 몰라서 기록에 넣지 않았습니다."],
+    ["그냥 참고만 하려고 열어 봅니다",[-5,10,0,-8],"읽은 내용이 머릿속에서 안 사라집니다. 재판관들 사이에도 소문이 돕니다."],
+    ["재판관 모두 바깥 사람과 만나지 않기로 합니다",[0,-5,8,0],"조금 지나치다는 말도 있었지만 회의가 조용해졌습니다."]]},
+{t:"다섯째 날: 마지막 말씀",s:"마지막 날입니다. 양쪽이 마지막으로 말을 하고, 재판관들이 회의를 합니다. 소추가 되면 그 사람의 일이 멈추는 ‘직무 정지’ 때문에 다른 재판이 밀린다는 보고도 왔습니다. 어떻게 마무리하겠습니까?",
+ a:"소추 측: “지금 결정하지 않으면 앞으로 같은 일이 또 생깁니다.”",
+ b:"방어 측: “내려오게 하면 되돌릴 수 없습니다. 의심이 남으면 안 됩니다.”",
+ w:["동료 재판관 유재석","어느 쪽이든 이유를 길고 솔직하게 써야 합니다. 서두르면 상처가 남습니다."],
+ c:[["한 번 더 말할 날을 잡아 쟁점을 정리합니다",[0,6,0,6],"일은 더 밀렸지만 회의의 바탕이 튼튼해졌습니다."],
+    ["예정대로 오늘 끝냅니다",[0,0,0,0],"일정을 지켰습니다. 곧 회의가 시작됩니다."],
+    ["회의 전에 쟁점별로 가볍게 투표해 봅니다",[0,0,0,8],"서로 생각이 투명해졌고, 이유를 쓸 뼈대가 잡혔습니다."]]}
+];
+var E={"파면":["이유가 읽히는 파면","결정문에 쟁점별 판단과 반대 의견까지 자세히 썼습니다. 말은 계속 오가지만 사람들이 이유를 읽을 수 있었습니다.","분위기에 밀린 파면","결정은 빨랐지만 “광장에 떠밀렸다”는 말이 나왔습니다. 이유보다 시기가 더 이야기됩니다."],
+"기각":["흔들리지 않은 기각","법에 따른 이유를 설명했고, 재판관의 독립을 지켰습니다. 소추 측은 아직 아쉬워합니다.","눈치 본 것 같은 기각","기각했는데도 “눈치 봤다”는 말이 붙었습니다. 한쪽은 안심, 한쪽은 실망했습니다."],
+"각하":["절차를 따진 각하","내용은 판단하지 않았지만 선을 지켰다는 평가도 있습니다. 남은 문제는 다시 정치가 풀어야 합니다.","피했다는 말을 듣는 각하","어려운 질문을 피했다고 양쪽에서 말합니다. 같은 갈등이 또 생길 것 같습니다."]};
+function hud(){
+ document.getElementById("hud").hidden=false;
+ document.getElementById("beam").style.transform="rotate("+((S.l-50)*-0.18)+"deg)";
+ document.getElementById("b1").style.width=S.p+"%";document.getElementById("b2").style.width=S.i+"%";document.getElementById("b3").style.width=S.t+"%";
+}
+function begin(){S={l:50,p:30,i:50,t:50};day=0;hud();show()}
+function show(){
+ var d=D[day],h='<div class="card"><span class="sub">'+(day+1)+'일째 / 5일</span><h2>'+d.t+'</h2><p>'+d.s+'</p><div class="claims"><div class="claim a">'+d.a+'</div><div class="claim b">'+d.b+'</div></div><div class="who"><b>'+d.w[0]+'</b><br>“'+d.w[1]+'”</div><h3>어떻게 하겠습니까?</h3>';
+ d.c.forEach(function(c,i){h+='<button onclick="pick('+i+')">'+c[0]+'</button>'});
+ $(h+'</div>');
+}
+function pick(i){
+ var c=D[day].c[i],e=c[1];
+ S.l=clamp(S.l+e[0]);S.p=clamp(S.p+e[1]);S.i=clamp(S.i+e[2]);S.t=clamp(S.t+e[3]);hud();
+ $('<div class="card"><h2>'+D[day].t+'</h2><p class="sub">내 선택: '+c[0]+'</p><div class="res"><p>'+c[2]+'</p></div><button class="go" onclick="next()">'+(day==4?"회의실로 들어갑니다":"다음 날로")+'</button></div>');
+}
+function next(){day++;if(day<5)show();else verdict()}
+function verdict(){
+ var tilt=S.l<45?"마음은 ‘파면’ 쪽으로 조금 기울었습니다.":S.l>55?"마음은 ‘기각’ 쪽으로 조금 기울었습니다.":"마음은 팽팽하게 반반입니다.";
+ $('<div class="card"><h2>회의, 그리고 결정</h2><p>'+tilt+'</p><h3>어떻게 결정하겠습니까?</h3><button class="v" onclick="end(\'파면\')">파면합니다 (자리에서 내려옵니다)</button><button class="v" onclick="end(\'기각\')">기각합니다 (잘못이 인정되지 않습니다)</button><button class="v" onclick="end(\'각하\')">각하합니다 (절차가 맞지 않습니다)</button></div>');
+}
+function end(k){
+ var e=E[k],shaky=S.p>=55||S.t<45,tx=shaky?[e[2],e[3]]:[e[0],e[1]],v=[6,4,35,60],cnt=0;
+ for(var i=0;i<4;i++)if(v[i]>=P.t[i])cnt++;
+ var cons=(k=="파면"&&S.l>55)||(k=="기각"&&S.l<45)?"<p>회의 전 마음과 다르게 결정했습니다. 무엇이 마음을 바꿨는지 생각해 보십시오.</p>":"";
+ var ind=S.i>=60?"재판관들이 바깥 영향을 잘 막았다는 평가를 받았습니다.":S.i<40?"바깥 영향을 받았다는 의심이 가라앉지 않았습니다.":"재판을 보는 눈은 여전히 둘로 나뉘어 있습니다.";
+ $('<div class="card"><span class="sub">결정: '+k+'</span><h2>'+tx[0]+'</h2><p>'+tx[1]+'</p>'+cons+'<p>'+ind+'</p><div class="row"><h3>내 기준으로 다시 보면</h3><p>이 사건의 값은 업무 비용 기록 6점, 주변 증언 4명, 처리 속도 35일, 권한 사용 60%입니다. 기준 만들기에서 정한 기준(비용 '+P.t[0]+'점, 증언 '+P.t[1]+'명, 속도 '+P.t[2]+'일, 권한 '+P.t[3]+'% 이상, '+P.n+'개 이상)으로 보면 <b>‘'+(cnt>=P.n?"파면":"기각")+' 쪽’</b>입니다.</p><p>숫자는 큰 도움이 되지만, 급한 사정이나 한쪽 편 증언 같은 ‘함정’은 숫자에 다 담기지 않습니다. 그래서 사람이 마지막으로 판단합니다.</p></div><button class="go" onclick="go(2)">다시 재판하기</button><button onclick="go(1)">기준을 고치러 가기</button></div>');
+}
+go(0);
+</script>
+</body>
+</html>

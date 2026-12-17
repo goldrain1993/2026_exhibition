@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>바닷속 생태계 3D 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #020617;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        .glass-hud {
+            background: rgba(6, 18, 36, 0.76);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            box-shadow: 0 -4px 28px rgba(0, 0, 0, 0.55);
+        }
+        /* 슬라이더 커스텀 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -4px;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+            transition: transform 0.12s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 2px;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 4px;
+        }
+        .dock-tab.active {
+            background: rgba(56, 189, 248, 0.22);
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.5);
+        }
+        #bottom-dock {
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #bottom-dock.collapsed {
+            transform: translateY(100%);
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D 시뮬레이션 캔버스 -->
+    <div id="canvas-container"></div>
+
+    <!-- 상단 미니 1줄 상태 바 (시야 방해 최소화) -->
+    <header class="fixed top-2.5 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-hud px-3 py-1.5 rounded-full flex items-center gap-3 pointer-events-auto max-w-full overflow-x-auto custom-scroll">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <i data-lucide="waves" class="w-4 h-4 text-sky-400"></i>
+                <span class="text-xs font-bold tracking-tight text-white">해양 생태계 3D</span>
+            </div>
+            <span class="text-slate-600 text-xs">|</span>
+            <!-- 핵심 실시간 요약 배지들 -->
+            <div class="flex items-center gap-2.5 text-[11px] shrink-0">
+                <span class="text-slate-300">수온 <strong id="top-temp" class="text-emerald-400">24.0°C</strong></span>
+                <span class="text-slate-300">수심 <strong id="top-depth" class="text-sky-300">25m</strong></span>
+                <span class="text-slate-300">산성도 <strong id="top-ph" class="text-indigo-300">pH 8.1</strong></span>
+                <span class="text-slate-300">용존산소 <strong id="top-do" class="text-cyan-300">7.6mg/L</strong></span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-bold">
+                    건강도 <span id="top-health">96%</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- 잠수부 수중 라이트 토글 -->
+        <button id="flashlight-btn" class="glass-hud px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:bg-amber-500/20 transition cursor-pointer pointer-events-auto shrink-0" title="카메라 방향 수중 스포트라이트">
+            <i data-lucide="flashlight" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span class="hidden sm:inline">수중 라이트</span>
+            <span id="flashlight-status" class="font-bold text-slate-400">OFF</span>
+        </button>
+    </header>
+
+    <!-- 3D 개체 클릭 시 표시되는 소형 플로팅 인스펙터 카드 -->
+    <div id="inspector-card" class="hidden fixed top-14 right-3 z-30 glass-hud rounded-2xl p-3 w-64 border border-sky-400/40">
+        <div class="flex justify-between items-start mb-1.5">
+            <div>
+                <span id="insp-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">어류</span>
+                <h3 id="insp-name" class="text-xs font-bold text-white mt-1">흰동가리 (Clownfish)</h3>
+            </div>
+            <button id="close-inspector" class="text-slate-400 hover:text-white p-0.5 cursor-pointer">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+        <div class="space-y-1 text-[11px] bg-slate-950/60 p-2 rounded-xl border border-white/5">
+            <div class="flex justify-between">
+                <span class="text-slate-400">영양 단계</span>
+                <span id="insp-role" class="text-amber-300 font-medium">1차 소비자</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-400">현재 상태</span>
+                <span id="insp-status" class="text-emerald-400 font-bold">정상 (군집 유영)</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-400">현재 수심/수압</span>
+                <span id="insp-depth" class="text-sky-300 font-medium">25m / 3.5 atm</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 최하단 가로형 Dock 컨트롤 & 관측 패널 -->
+    <section id="bottom-dock" class="fixed bottom-0 left-0 right-0 z-20 glass-hud border-t border-sky-400/30 rounded-t-2xl">
+        <!-- Dock 상단 접기/펼치기 핸들 버튼 (Dock 바깥 상단 우측에 돌출) -->
+        <div class="absolute -top-8 right-4 flex items-center gap-2">
+            <span class="hidden md:inline-block text-[10px] text-sky-200/80 bg-slate-950/70 px-2.5 py-1 rounded-t-lg border border-b-0 border-sky-400/20">
+                드래그: 회전 · 휠: 줌 · 우클릭: 이동 · 생물/산호 클릭: 상세정보
+            </span>
+            <button id="dock-toggle-btn" class="glass-hud px-3 py-1 rounded-t-xl border-b-0 flex items-center gap-1.5 text-xs font-bold text-sky-300 hover:text-white cursor-pointer">
+                <i data-lucide="chevron-down" id="dock-toggle-icon" class="w-4 h-4 transition-transform"></i>
+                <span id="dock-toggle-text">패널 접기</span>
+            </button>
+        </div>
+
+        <!-- Dock 본문: 최대 높이 235px 이내 2분할 가로 레이아웃 -->
+        <div class="max-w-[1600px] mx-auto px-3 py-2.5 h-[230px] md:h-[215px] grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            
+            <!-- 좌측 영역 (7칸): 탭 기반 환경 / 생물 / 시나리오 제어 -->
+            <div class="lg:col-span-7 flex flex-col h-full overflow-hidden">
+                <!-- 탭 헤더 -->
+                <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+                    <div class="flex items-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/10 text-xs font-semibold">
+                        <button class="dock-tab active px-3 py-1 rounded-lg border border-transparent transition cursor-pointer flex items-center gap-1" data-tab="env">
+                            <i data-lucide="sliders" class="w-3.5 h-3.5"></i> 환경 제어 (6종)
+                        </button>
+                        <button class="dock-tab px-3 py-1 rounded-lg border border-transparent text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1" data-tab="bio">
+                            <i data-lucide="fish" class="w-3.5 h-3.5"></i> 생물군 조절
+                        </button>
+                        <button class="dock-tab px-3 py-1 rounded-lg border border-transparent text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1" data-tab="scenario">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 시나리오 & 개입
+                        </button>
+                    </div>
+
+                    <!-- 빠른 개입 미니 버튼 (항상 접근 가능) -->
+                    <div class="hidden sm:flex items-center gap-1.5">
+                        <button id="quick-feed-btn" class="bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition active:scale-95 cursor-pointer">
+                            <i data-lucide="sparkles" class="w-3 h-3 text-amber-300"></i> 먹이 투하
+                        </button>
+                        <button id="quick-restore-btn" class="bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition active:scale-95 cursor-pointer">
+                            <i data-lucide="sprout" class="w-3 h-3 text-emerald-300"></i> 산호 복원
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 탭 1: 환경 제어 6종 (2행 3열 그리드로 스크롤 없이 한눈에 조작) -->
+                <div id="tab-env" class="tab-pane grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto custom-scroll pr-1 flex-1 content-center">
+                    <!-- 1. 수온 -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="thermometer" class="w-3 h-3 text-rose-400"></i>수온</span>
+                            <span id="val-temp" class="font-bold text-emerald-400">24.0°C</span>
+                        </div>
+                        <input type="range" id="slider-temp" min="2" max="38" step="0.5" value="24">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>2°C</span><span>적정 24°C</span><span>38°C</span></div>
+                    </div>
+
+                    <!-- 2. 수심 및 밝기 -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="arrow-down-to-line" class="w-3 h-3 text-sky-400"></i>수심/밝기</span>
+                            <span id="val-depth" class="font-bold text-sky-300">25m (표층)</span>
+                        </div>
+                        <input type="range" id="slider-depth" min="5" max="1000" step="5" value="25">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>5m</span><span>200m</span><span>1000m 심해</span></div>
+                    </div>
+
+                    <!-- 3. 해양 산성도 (pH) -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="flask-conical" class="w-3 h-3 text-purple-400"></i>산성도(pH)</span>
+                            <span id="val-ph" class="font-bold text-emerald-400">pH 8.10</span>
+                        </div>
+                        <input type="range" id="slider-ph" min="7.4" max="8.3" step="0.05" value="8.1">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>7.4 산성</span><span>8.1 정상</span><span>8.3</span></div>
+                    </div>
+
+                    <!-- 4. 염분 농도 -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="droplets" class="w-3 h-3 text-cyan-400"></i>염분 농도</span>
+                            <span id="val-salinity" class="font-bold text-cyan-300">35.0 PSU</span>
+                        </div>
+                        <input type="range" id="slider-salinity" min="25" max="42" step="0.5" value="35">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>25 담수</span><span>35 표준</span><span>42 고염</span></div>
+                    </div>
+
+                    <!-- 5. 해류 세기 -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="wind" class="w-3 h-3 text-teal-400"></i>해류 유속</span>
+                            <span id="val-current" class="font-bold text-teal-300">30%</span>
+                        </div>
+                        <input type="range" id="slider-current" min="0" max="100" step="5" value="30">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>0% 정체</span><span>50%</span><span>100% 급류</span></div>
+                    </div>
+
+                    <!-- 6. 오염도 / 부영양화 -->
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="text-slate-300 font-medium flex items-center gap-1"><i data-lucide="biohazard" class="w-3 h-3 text-lime-400"></i>오염/적조</span>
+                            <span id="val-pollution" class="font-bold text-emerald-400">10%</span>
+                        </div>
+                        <input type="range" id="slider-pollution" min="0" max="100" step="5" value="10">
+                        <div class="flex justify-between text-[9px] text-slate-500 mt-0.5"><span>0% 청정</span><span>50% 탁함</span><span>100% 적조</span></div>
+                    </div>
+                </div>
+
+                <!-- 탭 2: 생물군 개체 수 제어 (2행 3열 그리드) -->
+                <div id="tab-bio" class="tab-pane hidden grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto custom-scroll pr-1 flex-1 content-center">
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-orange-300 font-medium">🐠 소형 열대어</span>
+                            <span id="val-small" class="font-bold text-white">32마리</span>
+                        </div>
+                        <input type="range" id="slider-small" min="5" max="80" step="1" value="32">
+                        <div class="text-[9px] text-slate-400 mt-0.5">군집 유영 및 상어 회피</div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-sky-300 font-medium">🐟 중형 회유어</span>
+                            <span id="val-med" class="font-bold text-white">12마리</span>
+                        </div>
+                        <input type="range" id="slider-med" min="0" max="30" step="1" value="12">
+                        <div class="text-[9px] text-slate-400 mt-0.5">중층 순항 유영 및 먹이 반응</div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-rose-300 font-medium">🦈 산호초 상어</span>
+                            <span id="val-shark" class="font-bold text-white">2마리</span>
+                        </div>
+                        <input type="range" id="slider-shark" min="0" max="5" step="1" value="2">
+                        <div class="text-[9px] text-slate-400 mt-0.5">최상위 포식자 (사냥 추격)</div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-purple-300 font-medium">🪼 발광 해파리</span>
+                            <span id="val-jelly" class="font-bold text-white">10마리</span>
+                        </div>
+                        <input type="range" id="slider-jelly" min="0" max="25" step="1" value="10">
+                        <div class="text-[9px] text-slate-400 mt-0.5">심해 네온 발광 및 해류 부유</div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-emerald-300 font-medium">🐢 푸른바다거북</span>
+                            <span id="val-turtle" class="font-bold text-white">2마리</span>
+                        </div>
+                        <input type="range" id="slider-turtle" min="0" max="6" step="1" value="2">
+                        <div class="text-[9px] text-slate-400 mt-0.5">지느러미 활공 유영</div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-2 rounded-xl border border-white/5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-amber-300 font-medium">⭐ 해저 불가사리</span>
+                            <span id="val-starfish" class="font-bold text-white">12마리</span>
+                        </div>
+                        <input type="range" id="slider-starfish" min="0" max="20" step="1" value="12">
+                        <div class="text-[9px] text-slate-400 mt-0.5">해저 지형 및 바위 서식</div>
+                    </div>
+                </div>
+
+                <!-- 탭 3: 원클릭 시나리오 프리셋 & 생태 개입 -->
+                <div id="tab-scenario" class="tab-pane hidden flex flex-col justify-between gap-2 overflow-y-auto custom-scroll pr-1 flex-1">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button class="preset-btn bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 p-2 rounded-xl text-left transition cursor-pointer" data-preset="healthy">
+                            <div class="text-xs font-bold text-emerald-300">🌿 건강한 산호초</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">24°C · 25m · pH 8.1</div>
+                        </button>
+                        <button class="preset-btn bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 p-2 rounded-xl text-left transition cursor-pointer" data-preset="bleaching">
+                            <div class="text-xs font-bold text-rose-300">🔥 온난화 백화 위기</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">32°C · pH 7.7 · 산호백화</div>
+                        </button>
+                        <button class="preset-btn bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 p-2 rounded-xl text-left transition cursor-pointer" data-preset="deepsea">
+                            <div class="text-xs font-bold text-indigo-300">🌌 심해 생물발광존</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">4°C · 650m · 네온 발광</div>
+                        </button>
+                        <button class="preset-btn bg-lime-500/15 hover:bg-lime-500/25 border border-lime-400/30 p-2 rounded-xl text-left transition cursor-pointer" data-preset="redtide">
+                            <div class="text-xs font-bold text-lime-300">☣️ 적조 및 부영양화</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">오염 80% · 빈산소 부상</div>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="action-feed-btn" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 플랑크톤 먹이 투하
+                        </button>
+                        <button id="action-restore-btn" class="bg-pink-500/25 hover:bg-pink-500/35 border border-pink-400/40 text-pink-200 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+                            <i data-lucide="sprout" class="w-3.5 h-3.5"></i> 산호초 복원
+                        </button>
+                        <button id="action-clean-btn" class="bg-teal-500/25 hover:bg-teal-500/35 border border-teal-400/40 text-teal-200 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+                            <i data-lucide="recycle" class="w-3.5 h-3.5"></i> 해양 정화
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측 영역 (5칸): 실시간 계측 지표 & 생태계 관측 로그 -->
+            <div class="lg:col-span-5 hidden lg:flex flex-col h-full bg-slate-950/60 rounded-xl border border-white/10 p-2.5 overflow-hidden">
+                <!-- 상단 4대 요약 계측 박스 -->
+                <div class="grid grid-cols-4 gap-1.5 text-center mb-2 shrink-0">
+                    <div class="bg-slate-900/80 py-1 px-1.5 rounded-lg border border-white/5">
+                        <div class="text-[9px] text-slate-400">산호 백화/침식</div>
+                        <div id="hud-coral" class="text-[11px] font-bold text-emerald-300">0% / 0%</div>
+                    </div>
+                    <div class="bg-slate-900/80 py-1 px-1.5 rounded-lg border border-white/5">
+                        <div class="text-[9px] text-slate-400">수압 (Hydro)</div>
+                        <div id="hud-pressure" class="text-[11px] font-bold text-indigo-300">3.5 atm</div>
+                    </div>
+                    <div class="bg-slate-900/80 py-1 px-1.5 rounded-lg border border-white/5">
+                        <div class="text-[9px] text-slate-400">생물발광 강도</div>
+                        <div id="hud-biolum" class="text-[11px] font-bold text-slate-400">비활성</div>
+                    </div>
+                    <div class="bg-slate-900/80 py-1 px-1.5 rounded-lg border border-white/5">
+                        <div class="text-[9px] text-slate-400">먹이사슬 상태</div>
+                        <div id="hud-chain" class="text-[11px] font-bold text-emerald-300">균형</div>
+                    </div>
+                </div>
+
+                <!-- 실시간 생태계 관측 로그 피드 -->
+                <div class="flex-1 overflow-y-auto custom-scroll space-y-1 text-[11px] pr-1" id="log-feed"></div>
+            </div>
+
+        </div>
+    </section>
+
+    <script>
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. 시뮬레이션 상태 정의
+        // ==========================================
+        const state = {
+            temperature: 24.0,     // 2 ~ 38°C
+            depth: 25,             // 5 ~ 1000m
+            ph: 8.1,               // 7.4 ~ 8.3
+            salinity: 35.0,        // 25 ~ 42 PSU
+            currentSpeed: 30,      // 0 ~ 100%
+            pollution: 10,         // 0 ~ 100%
+
+            smallFishCount: 32,    // 5 ~ 80
+            medFishCount: 12,      // 0 ~ 30
+            sharkCount: 2,         // 0 ~ 5
+            jellyCount: 10,        // 0 ~ 25
+            turtleCount: 2,        // 0 ~ 6
+            starfishCount: 12,     // 0 ~ 20
+
+            bleachingRate: 0,      // 0 ~ 100%
+            erosionRate: 0,        // 0 ~ 100%
+            dissolvedOxygen: 7.6,  // mg/L
+            healthScore: 96,       // 0 ~ 100%
+            bioluminescence: 0,    // 0 ~ 1
+
+            flashlightOn: false,
+            selectedEntity: null,
+            lastLogKey: ''
+        };
+
+        // Three.js 전역 객체
+        let scene, camera, renderer, controls, raycaster, mouse;
+        let ambientLight, sunLight, deepGlowLight, diverFlashlight;
+        let selectionRing;
+        let godRays = [];
+        let corals = [];
+        let seaweeds = [];
+        let smallFishes = [];
+        let medFishes = [];
+        let sharks = [];
+        let jellyfishes = [];
+        let turtles = [];
+        let starfishes = [];
+        let foodParticles = [];
+        let planktonPoints, bubblePoints, pollutionPoints;
+        let selectableMeshes = [];
+        const clock = new THREE.Clock();
+
+        // ==========================================
+        // 2. 관찰 로그 유틸리티
+        // ==========================================
+        const logFeed = document.getElementById('log-feed');
+        function addLog(msg, type = 'info', key = '') {
+            if (key && state.lastLogKey === key) return;
+            if (key) state.lastLogKey = key;
+
+            const time = new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const row = document.createElement('div');
+            let style = 'text-slate-300 border-sky-500/40';
+            if (type === 'danger') style = 'text-rose-300 border-rose-500/70 bg-rose-500/10';
+            if (type === 'warning') style = 'text-amber-300 border-amber-500/60 bg-amber-500/5';
+            if (type === 'success') style = 'text-emerald-300 border-emerald-500/60';
+            if (type === 'deep') style = 'text-purple-300 border-purple-500/60 bg-purple-500/10';
+
+            row.className = `pl-2 py-0.5 border-l-2 rounded-r ${style} truncate`;
+            row.title = msg;
+            row.innerHTML = `<span class="text-[10px] text-slate-500 mr-1">[${time}]</span>${msg}`;
+            logFeed.prepend(row);
+            if (logFeed.children.length > 25) logFeed.removeChild(logFeed.lastChild);
+        }
+
+        // ==========================================
+        // 3. Three.js 씬 초기화 및 환경 구성
+        // ==========================================
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x064273);
+            scene.fog = new THREE.FogExp2(0x064273, 0.013);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 320);
+            camera.position.set(0, 14, 34);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 카메라 컨트롤 (해저 바닥 아래 침투 방지)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05;
+            controls.minDistance = 6;
+            controls.maxDistance = 85;
+            controls.target.set(0, 7, 0);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // 조명 세팅
+            ambientLight = new THREE.AmbientLight(0x38bdf8, 0.65);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xe0f2fe, 1.5);
+            sunLight.position.set(20, 58, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            scene.add(sunLight);
+
+            deepGlowLight = new THREE.PointLight(0x8b5cf6, 0, 55);
+            deepGlowLight.position.set(0, 12, 0);
+            scene.add(deepGlowLight);
+
+            // 잠수부 수중 라이트 (SpotLight)
+            diverFlashlight = new THREE.SpotLight(0xfffbeb, 0, 85, Math.PI / 5, 0.45, 1.1);
+            scene.add(diverFlashlight);
+            scene.add(diverFlashlight.target);
+
+            // 선택된 개체 하이라이트 링
+            const ringGeo = new THREE.RingGeometry(0.9, 1.15, 24);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+            selectionRing = new THREE.Mesh(ringGeo, ringMat);
+            selectionRing.visible = false;
+            scene.add(selectionRing);
+
+            // 지형, 식물, 산호, 입자 및 생물 생성
+            createSeafloorAndRocks();
+            createGodRays();
+            createCorals();
+            createSeaweeds();
+            createParticles();
+
+            syncAllPopulations();
+            updateEnvironmentPhysics();
+
+            addLog("바닷속 생태계 시뮬레이터 가동 완료. 생물이나 산호를 클릭해 상세 상태를 확인하세요.", "success", "boot");
+
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown);
+        }
+
+        // 해저 높이 함수 (불가사리, 바위, 산호 배치용)
+        function getSeafloorHeight(x, z) {
+            return Math.sin(x * 0.07) * Math.cos(z * 0.07) * 1.8 + Math.sin(x * 0.18 + z * 0.14) * 0.5;
+        }
+
+        // 굴곡진 해저 모래 지형 및 바위
+        function createSeafloorAndRocks() {
+            const floorGeo = new THREE.PlaneGeometry(210, 210, 84, 84);
+            floorGeo.rotateX(-Math.PI / 2);
+
+            const pos = floorGeo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                pos.setY(i, getSeafloorHeight(x, z));
+            }
+            floorGeo.computeVertexNormals();
+
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xc2b280,
+                roughness: 0.9,
+                metalness: 0.04
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // 해저 바위 군락
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 });
+            for (let i = 0; i < 22; i++) {
+                const r = 1.2 + Math.random() * 2.5;
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), rockMat);
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 4 + Math.random() * 34;
+                const rx = Math.cos(angle) * dist;
+                const rz = Math.sin(angle) * dist;
+                rock.position.set(rx, getSeafloorHeight(rx, rz) + r * 0.3, rz);
+                rock.scale.set(1 + Math.random() * 0.4, 0.7 + Math.random() * 0.3, 1 + Math.random() * 0.4);
+                rock.rotation.set(Math.random(), Math.random(), Math.random());
+                rock.castShadow = true;
+                rock.receiveShadow = true;
+                scene.add(rock);
+            }
+        }
+
+        // 수면 God-ray 빛줄기
+        function createGodRays() {
+            const rayGeo = new THREE.CylinderGeometry(1.5, 7.2, 60, 16, 1, true);
+            for (let i = 0; i < 9; i++) {
+                const rayMat = new THREE.MeshBasicMaterial({
+                    color: 0xbae6fd,
+                    transparent: true,
+                    opacity: 0.08,
+                    side: THREE.DoubleSide,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending
+                });
+                const ray = new THREE.Mesh(rayGeo, rayMat);
+                ray.position.set((Math.random() - 0.5) * 48, 27, (Math.random() - 0.5) * 48);
+                ray.rotation.z = (Math.random() - 0.5) * 0.24;
+                ray.rotation.x = (Math.random() - 0.5) * 0.24;
+                ray.userData = { baseX: ray.position.x, speed: 0.3 + Math.random() * 0.35, phase: Math.random() * Math.PI * 2 };
+                scene.add(ray);
+                godRays.push(ray);
+            }
+        }
+
+        // 산호초 군락 (사슴뿔산호, 뇌산호, 부채산호)
+        function createCorals() {
+            const palette = [0xff4d6d, 0xff9e00, 0xc77dff, 0x00f5d4, 0xfee440, 0xf15bb5];
+            const names = ['사슴뿔산호 (Staghorn)', '뇌산호 (Brain Coral)', '부채산호 (Sea Fan)'];
+
+            for (let i = 0; i < 48; i++) {
+                const group = new THREE.Group();
+                const baseHex = palette[Math.floor(Math.random() * palette.length)];
+                const healthyColor = new THREE.Color(baseHex);
+                const mat = new THREE.MeshStandardMaterial({ color: healthyColor.clone(), roughness: 0.6 });
+
+                const type = i % 3;
+                if (type === 0) {
+                    const branches = 4 + Math.floor(Math.random() * 4);
+                    for (let b = 0; b < branches; b++) {
+                        const h = 1.4 + Math.random() * 2.2;
+                        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, h, 7), mat);
+                        branch.position.y = h / 2;
+                        branch.rotation.z = (Math.random() - 0.5) * 0.9;
+                        branch.rotation.x = (Math.random() - 0.5) * 0.9;
+                        branch.castShadow = true;
+                        group.add(branch);
+                    }
+                } else if (type === 1) {
+                    const r = 0.85 + Math.random() * 1.05;
+                    const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
+                    sphere.scale.set(1.2, 0.75, 1.2);
+                    sphere.position.y = r * 0.4;
+                    sphere.castShadow = true;
+                    group.add(sphere);
+                } else {
+                    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1 + Math.random() * 0.7, 1.4, 9, 1, true), mat);
+                    cone.rotation.x = Math.PI;
+                    cone.position.y = 0.8;
+                    cone.material.side = THREE.DoubleSide;
+                    group.add(cone);
+                }
+
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 2 + Math.random() * 28;
+                const cx = Math.cos(angle) * dist;
+                const cz = Math.sin(angle) * dist;
+                group.position.set(cx, getSeafloorHeight(cx, cz), cz);
+
+                const baseScale = 0.85 + Math.random() * 0.35;
+                group.scale.setScalar(baseScale);
+
+                const entity = {
+                    type: 'coral',
+                    name: names[type],
+                    role: '기초 서식처 (공생조류)',
+                    mesh: group,
+                    material: mat,
+                    healthyColor: healthyColor,
+                    bleachedColor: new THREE.Color(0xf1f5f9),
+                    baseScale: baseScale,
+                    statusText: '건강함 (공생 안정)'
+                };
+
+                group.traverse(c => {
+                    if (c.isMesh) {
+                        c.userData.entity = entity;
+                        selectableMeshes.push(c);
+                    }
+                });
+
+                scene.add(group);
+                corals.push(entity);
+            }
+        }
+
+        // 해초(Kelp) 군락
+        function createSeaweeds() {
+            const weedMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.7, side: THREE.DoubleSide });
+            for (let i = 0; i < 72; i++) {
+                const segments = 5;
+                const segH = 0.95 + Math.random() * 0.45;
+                const group = new THREE.Group();
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 3 + Math.random() * 34;
+                const wx = Math.cos(angle) * dist;
+                const wz = Math.sin(angle) * dist;
+                group.position.set(wx, getSeafloorHeight(wx, wz), wz);
+
+                const parts = [];
+                let parent = group;
+                for (let s = 0; s < segments; s++) {
+                    const bladeGeo = new THREE.PlaneGeometry(0.35 * (1 - s * 0.12), segH);
+                    bladeGeo.translate(0, segH / 2, 0);
+                    const blade = new THREE.Mesh(bladeGeo, weedMat);
+                    if (s > 0) blade.position.y = segH;
+                    parent.add(blade);
+                    parts.push(blade);
+                    parent = blade;
+                }
+                scene.add(group);
+                seaweeds.push({ parts, phase: Math.random() * Math.PI * 2, speed: 1.2 + Math.random() * 0.8 });
+            }
+        }
+
+        // 부유 플랑크톤, 상승 기포, 오염 부유물 입자
+        function createParticles() {
+            // 플랑크톤
+            const pCount = 650;
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount * 3; i += 3) {
+                pPos[i] = (Math.random() - 0.5) * 85;
+                pPos[i + 1] = Math.random() * 35;
+                pPos[i + 2] = (Math.random() - 0.5) * 85;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            planktonPoints = new THREE.Points(pGeo, new THREE.PointsMaterial({
+                color: 0x7dd3fc, size: 0.22, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending
+            }));
+            scene.add(planktonPoints);
+
+            // 공기 방울
+            const bCount = 190;
+            const bGeo = new THREE.BufferGeometry();
+            const bPos = new Float32Array(bCount * 3);
+            for (let i = 0; i < bCount * 3; i += 3) {
+                bPos[i] = (Math.random() - 0.5) * 65;
+                bPos[i + 1] = Math.random() * 35;
+                bPos[i + 2] = (Math.random() - 0.5) * 65;
+            }
+            bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+            bubblePoints = new THREE.Points(bGeo, new THREE.PointsMaterial({
+                color: 0xffffff, size: 0.28, transparent: true, opacity: 0.5
+            }));
+            scene.add(bubblePoints);
+
+            // 오염/적조 입자
+            const dCount = 420;
+            const dGeo = new THREE.BufferGeometry();
+            const dPos = new Float32Array(dCount * 3);
+            for (let i = 0; i < dCount * 3; i += 3) {
+                dPos[i] = (Math.random() - 0.5) * 75;
+                dPos[i + 1] = 1 + Math.random() * 32;
+                dPos[i + 2] = (Math.random() - 0.5) * 75;
+            }
+            dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+            pollutionPoints = new THREE.Points(dGeo, new THREE.PointsMaterial({
+                color: 0x84cc16, size: 0.35, transparent: true, opacity: 0
+            }));
+            scene.add(pollutionPoints);
+        }
+
+        // ==========================================
+        // 4. 6종 해양 생물 팩토리 & 개체 수 동기화
+        // ==========================================
+        function bindSelectable(group, entity) {
+            group.traverse(c => {
+                if (c.isMesh) {
+                    c.userData.entity = entity;
+                    selectableMeshes.push(c);
+                }
+            });
+        }
+
+        function unbindSelectable(group) {
+            group.traverse(c => {
+                if (c.isMesh) {
+                    const idx = selectableMeshes.indexOf(c);
+                    if (idx > -1) selectableMeshes.splice(idx, 1);
+                }
+            });
+        }
+
+        function createSmallFish() {
+            const group = new THREE.Group();
+            const styles = [
+                { name: '흰동가리 (Clownfish)', body: 0xff6b35, fin: 0xffffff, glow: 0x38bdf8 },
+                { name: '노랑자리돔 (Damselfish)', body: 0xfee440, fin: 0xff9f1c, glow: 0xfde047 },
+                { name: '청록크로미스 (Chromis)', body: 0x2ec4b6, fin: 0xe0fbfc, glow: 0x2dd4bf }
+            ];
+            const st = styles[Math.floor(Math.random() * styles.length)];
+            const bodyMat = new THREE.MeshStandardMaterial({ color: st.body, roughness: 0.4, emissive: st.glow, emissiveIntensity: 0 });
+            const finMat = new THREE.MeshStandardMaterial({ color: st.fin, roughness: 0.5, side: THREE.DoubleSide });
+
+            const bodyGeo = new THREE.ConeGeometry(0.28, 1.1, 8);
+            bodyGeo.rotateX(Math.PI / 2);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.set(0.7, 1.1, 1);
+            group.add(body);
+
+            const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.48), finMat);
+            tail.rotation.y = Math.PI / 2;
+            tail.position.z = -0.65;
+            group.add(tail);
+
+            group.scale.setScalar(0.65 + Math.random() * 0.45);
+            group.position.set((Math.random() - 0.5) * 34, 2.5 + Math.random() * 14, (Math.random() - 0.5) * 34);
+
+            const entity = {
+                type: 'small_fish',
+                name: st.name,
+                role: '1차 소비자 (군집 어류)',
+                mesh: group,
+                tail,
+                bodyMat,
+                velocity: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(0.12),
+                tailPhase: Math.random() * Math.PI * 2,
+                baseSpeed: 0.1 + Math.random() * 0.04,
+                statusText: '군집 유영 중'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function createMedFish() {
+            const group = new THREE.Group();
+            const styles = [
+                { name: '블루탱 (Regal Blue Tang)', body: 0x0284c7, fin: 0xfacc15, glow: 0x38bdf8 },
+                { name: '줄무늬고등어 (Mackerel)', body: 0x64748b, fin: 0xcbd5e1, glow: 0x94a3b8 }
+            ];
+            const st = styles[Math.floor(Math.random() * styles.length)];
+            const bodyMat = new THREE.MeshStandardMaterial({ color: st.body, roughness: 0.35, metalness: 0.2, emissive: st.glow, emissiveIntensity: 0 });
+            const finMat = new THREE.MeshStandardMaterial({ color: st.fin, roughness: 0.5, side: THREE.DoubleSide });
+
+            const bodyGeo = new THREE.ConeGeometry(0.45, 2.0, 10);
+            bodyGeo.rotateX(Math.PI / 2);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.set(0.6, 1.15, 1);
+            group.add(body);
+
+            const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), finMat);
+            tail.rotation.y = Math.PI / 2;
+            tail.position.z = -1.15;
+            group.add(tail);
+
+            group.position.set((Math.random() - 0.5) * 42, 6 + Math.random() * 15, (Math.random() - 0.5) * 42);
+
+            const entity = {
+                type: 'med_fish',
+                name: st.name,
+                role: '2차 소비자 (중형 회유어)',
+                mesh: group,
+                tail,
+                bodyMat,
+                velocity: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(0.15),
+                tailPhase: Math.random() * Math.PI * 2,
+                baseSpeed: 0.14 + Math.random() * 0.04,
+                statusText: '중층 순항 유영 중'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function createShark() {
+            const group = new THREE.Group();
+            const sharkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.15 });
+
+            const bodyGeo = new THREE.ConeGeometry(0.85, 4.6, 12);
+            bodyGeo.rotateX(Math.PI / 2);
+            const body = new THREE.Mesh(bodyGeo, sharkMat);
+            body.scale.set(0.85, 1.0, 1);
+            group.add(body);
+
+            const snoutGeo = new THREE.ConeGeometry(0.65, 1.4, 10);
+            snoutGeo.rotateX(-Math.PI / 2);
+            const snout = new THREE.Mesh(snoutGeo, sharkMat);
+            snout.position.z = 2.6;
+            group.add(snout);
+
+            const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 4), sharkMat);
+            dorsal.position.set(0, 1.05, 0.2);
+            dorsal.rotation.x = -0.35;
+            group.add(dorsal);
+
+            const pecGeo = new THREE.ConeGeometry(0.38, 1.5, 4);
+            const leftFin = new THREE.Mesh(pecGeo, sharkMat);
+            leftFin.position.set(0.95, -0.35, 0.7);
+            leftFin.rotation.z = -1.2;
+            group.add(leftFin);
+
+            const rightFin = new THREE.Mesh(pecGeo, sharkMat);
+            rightFin.position.set(-0.95, -0.35, 0.7);
+            rightFin.rotation.z = 1.2;
+            group.add(rightFin);
+
+            const tailPivot = new THREE.Group();
+            tailPivot.position.z = -2.2;
+            const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.7, 4), sharkMat);
+            tailFin.rotation.x = -Math.PI / 2 - 0.3;
+            tailFin.position.set(0, 0.35, -0.6);
+            tailPivot.add(tailFin);
+            group.add(tailPivot);
+
+            group.position.set((Math.random() - 0.5) * 44, 10 + Math.random() * 12, (Math.random() - 0.5) * 44);
+
+            const entity = {
+                type: 'shark',
+                name: '흑기흉상어 (Reef Shark)',
+                role: '최상위 포식자',
+                mesh: group,
+                tail: tailPivot,
+                velocity: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(0.18),
+                tailPhase: Math.random() * Math.PI * 2,
+                baseSpeed: 0.16,
+                huntTimer: Math.random() * 10,
+                statusText: '산호초 상층 순찰 중'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function createJellyfish() {
+            const group = new THREE.Group();
+            const bellGeo = new THREE.SphereGeometry(0.95, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
+            const glowColor = Math.random() > 0.5 ? 0xe879f9 : 0x22d3ee;
+            const mat = new THREE.MeshStandardMaterial({
+                color: glowColor,
+                emissive: glowColor,
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.8,
+                roughness: 0.2
+            });
+            group.add(new THREE.Mesh(bellGeo, mat));
+
+            for (let t = 0; t < 6; t++) {
+                const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.01, 2.4, 5), mat);
+                const a = (t / 6) * Math.PI * 2;
+                tentacle.position.set(Math.cos(a) * 0.48, -1.2, Math.sin(a) * 0.48);
+                group.add(tentacle);
+            }
+
+            group.position.set((Math.random() - 0.5) * 48, 8 + Math.random() * 18, (Math.random() - 0.5) * 48);
+
+            const entity = {
+                type: 'jellyfish',
+                name: '보름달물해파리 (Biolum Jelly)',
+                role: '부유성 플랑크톤 포식자',
+                mesh: group,
+                material: mat,
+                baseY: group.position.y,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.6 + Math.random() * 0.4,
+                statusText: '해류를 따라 수직 부유'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function createTurtle() {
+            const group = new THREE.Group();
+            const shellMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.6 });
+
+            const shell = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), shellMat);
+            shell.scale.set(0.95, 0.55, 1.25);
+            group.add(shell);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), skinMat);
+            head.position.set(0, 0.1, 1.45);
+            group.add(head);
+
+            const leftGeo = new THREE.BoxGeometry(1.4, 0.08, 0.42);
+            leftGeo.translate(0.65, 0, 0);
+            const leftFlipper = new THREE.Mesh(leftGeo, skinMat);
+            leftFlipper.position.set(0.75, 0.05, 0.5);
+            group.add(leftFlipper);
+
+            const rightGeo = new THREE.BoxGeometry(1.4, 0.08, 0.42);
+            rightGeo.translate(-0.65, 0, 0);
+            const rightFlipper = new THREE.Mesh(rightGeo, skinMat);
+            rightFlipper.position.set(-0.75, 0.05, 0.5);
+            group.add(rightFlipper);
+
+            group.position.set((Math.random() - 0.5) * 40, 9 + Math.random() * 13, (Math.random() - 0.5) * 40);
+
+            const entity = {
+                type: 'turtle',
+                name: '푸른바다거북 (Sea Turtle)',
+                role: '해초 및 해파리 섭식자',
+                mesh: group,
+                leftFlipper,
+                rightFlipper,
+                velocity: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(0.08),
+                phase: Math.random() * Math.PI * 2,
+                statusText: '우아하게 활공 유영 중'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function createStarfish() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.65 });
+            for (let arm = 0; arm < 5; arm++) {
+                const armGeo = new THREE.ConeGeometry(0.16, 0.78, 5);
+                armGeo.rotateX(Math.PI / 2);
+                const mesh = new THREE.Mesh(armGeo, mat);
+                const a = (arm / 5) * Math.PI * 2;
+                mesh.rotation.y = a;
+                mesh.position.set(Math.sin(a) * 0.32, 0.1, Math.cos(a) * 0.32);
+                group.add(mesh);
+            }
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 3 + Math.random() * 26;
+            const sx = Math.cos(angle) * dist;
+            const sz = Math.sin(angle) * dist;
+            group.position.set(sx, getSeafloorHeight(sx, sz) + 0.12, sz);
+
+            const entity = {
+                type: 'starfish',
+                name: '빨강불가사리 (Sea Star)',
+                role: '저서성 분해자/청소부',
+                mesh: group,
+                statusText: '해저 바닥에 부착 서식'
+            };
+            bindSelectable(group, entity);
+            scene.add(group);
+            return entity;
+        }
+
+        function syncPool(list, targetCount, factory) {
+            while (list.length < targetCount) list.push(factory());
+            while (list.length > targetCount) {
+                const removed = list.pop();
+                if (state.selectedEntity === removed) {
+                    state.selectedEntity = null;
+                    selectionRing.visible = false;
+                    document.getElementById('inspector-card').classList.add('hidden');
+                }
+                unbindSelectable(removed.mesh);
+                scene.remove(removed.mesh);
+            }
+        }
+
+        function syncAllPopulations() {
+            syncPool(smallFishes, state.smallFishCount, createSmallFish);
+            syncPool(medFishes, state.medFishCount, createMedFish);
+            syncPool(sharks, state.sharkCount, createShark);
+            syncPool(jellyfishes, state.jellyCount, createJellyfish);
+            syncPool(turtles, state.turtleCount, createTurtle);
+            syncPool(starfishes, state.starfishCount, createStarfish);
+        }
+
+        function spawnFoodParticles() {
+            const geo = new THREE.SphereGeometry(0.18, 6, 6);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+            const cx = (Math.random() - 0.5) * 18;
+            const cz = (Math.random() - 0.5) * 18;
+            for (let i = 0; i < 32; i++) {
+                const food = new THREE.Mesh(geo, mat);
+                food.position.set(cx + (Math.random() - 0.5) * 10, 23 + Math.random() * 5, cz + (Math.random() - 0.5) * 10);
+                scene.add(food);
+                foodParticles.push({ mesh: food, sinkSpeed: 0.02 + Math.random() * 0.015 });
+            }
+            addLog("수면에 영양 플랑크톤 먹이를 투하했습니다. 어류 군집이 모여듭니다!", "success");
+        }
+
+        // ==========================================
+        // 5. 환경 물리 엔진 및 생태계 지표 계산
+        // ==========================================
+        function updateEnvironmentPhysics() {
+            const { temperature: temp, depth, ph, salinity, currentSpeed, pollution } = state;
+
+            // 1) 수심 및 오염도에 따른 바닷물 색상, 안개, 조명
+            const depthFactor = Math.min(1, Math.max(0, (depth - 5) / 995));
+            const pollFactor = pollution / 100;
+            const lightFactor = Math.max(0.02, (1 - depthFactor * 0.95) * (1 - pollFactor * 0.55));
+
+            const shallowCol = new THREE.Color(0x0ea5e9);
+            const midCol = new THREE.Color(0x03254c);
+            const deepCol = new THREE.Color(0x020617);
+            const redTideCol = new THREE.Color(0x4d7c0f);
+
+            const waterCol = new THREE.Color();
+            if (depthFactor < 0.35) waterCol.lerpColors(shallowCol, midCol, depthFactor / 0.35);
+            else waterCol.lerpColors(midCol, deepCol, (depthFactor - 0.35) / 0.65);
+
+            if (pollFactor > 0.08) waterCol.lerp(redTideCol, pollFactor * 0.68 * (1 - depthFactor * 0.6));
+            waterCol.multiplyScalar(0.2 + lightFactor * 0.85);
+
+            scene.background.copy(waterCol);
+            scene.fog.color.copy(waterCol);
+            scene.fog.density = 0.012 + depthFactor * 0.022 + pollFactor * 0.018;
+
+            sunLight.intensity = lightFactor * 1.65;
+            ambientLight.intensity = 0.16 + lightFactor * 0.62;
+            godRays.forEach(r => { r.material.opacity = Math.max(0, lightFactor * 0.11 * (1 - pollFactor * 0.8)); });
+            if (pollutionPoints) pollutionPoints.material.opacity = pollFactor * 0.78;
+
+            // 2) 수온 백화율 + pH 산성화 골격 침식률
+            let bleach = 0;
+            if (temp >= 26) bleach = Math.min(100, Math.round(((temp - 26) / 11) * 100));
+            else if (temp <= 16) bleach = Math.min(100, Math.round(((16 - temp) / 14) * 85));
+            state.bleachingRate = bleach;
+
+            let erosion = 0;
+            if (ph < 7.9) erosion = Math.min(100, Math.round(((7.9 - ph) / 0.5) * 100));
+            state.erosionRate = erosion;
+
+            const bleachT = bleach / 100;
+            const scaleMult = 1 - (erosion / 100) * 0.42;
+            corals.forEach(c => {
+                c.material.color.lerpColors(c.healthyColor, c.bleachedColor, bleachT);
+                c.mesh.scale.setScalar(c.baseScale * scaleMult);
+                c.statusText = bleach > 40 ? `백화 진행 (${bleach}%)` : (erosion > 30 ? `산성화 침식 (${erosion}%)` : '건강함 (공생 안정)');
+            });
+
+            // 3) 심해 생물발광 활성화 (200m 이상에서 뚜렷해짐)
+            const biolum = Math.max(0, Math.min(1, (depth - 150) / 450));
+            state.bioluminescence = biolum;
+            deepGlowLight.intensity = biolum * 2.1;
+            jellyfishes.forEach(j => { j.material.emissiveIntensity = 0.3 + biolum * 2.6; });
+            smallFishes.forEach(f => { f.bodyMat.emissiveIntensity = biolum * 1.1; });
+            medFishes.forEach(f => { f.bodyMat.emissiveIntensity = biolum * 0.95; });
+
+            // 4) 용존 산소량(DO) 및 수압(atm)
+            const rawDO = 11.8 - (temp * 0.15) - (pollution * 0.048) + (currentSpeed * 0.012);
+            const doVal = parseFloat(Math.max(1.2, Math.min(12.5, rawDO)).toFixed(1));
+            state.dissolvedOxygen = doVal;
+            const pressureAtm = (1 + depth / 10).toFixed(1);
+
+            // 5) 종합 생태계 건강도
+            const tempPen = Math.max(0, Math.abs(temp - 23.5) - 3.5) * 3.8;
+            const phPen = Math.max(0, (8.05 - ph) * 45);
+            const salPen = Math.max(0, Math.abs(salinity - 35) - 2) * 3.5;
+            const pollPen = pollution * 0.46;
+            const predPen = state.sharkCount >= 4 && state.smallFishCount < 15 ? 16 : 0;
+
+            const health = Math.max(5, Math.min(100, Math.round(100 - tempPen - phPen - salPen - pollPen - predPen)));
+            state.healthScore = health;
+
+            updateAllHUD(health, bleach, erosion, doVal, pressureAtm, biolum);
+            checkEcologicalLogs(temp, depth, ph, pollution, bleach, erosion, doVal);
+        }
+
+        function updateAllHUD(health, bleach, erosion, doVal, pressureAtm, biolum) {
+            const { temperature: temp, depth, ph, salinity, currentSpeed, pollution } = state;
+
+            // 상단 미니 바
+            const topTemp = document.getElementById('top-temp');
+            topTemp.textContent = `${temp.toFixed(1)}°C`;
+            topTemp.className = temp >= 27 ? 'text-rose-400' : (temp <= 14 ? 'text-sky-300' : 'text-emerald-400');
+
+            document.getElementById('top-depth').textContent = `${depth}m`;
+            const topPh = document.getElementById('top-ph');
+            topPh.textContent = `pH ${ph.toFixed(2)}`;
+            topPh.className = ph < 7.8 ? 'text-rose-400' : 'text-indigo-300';
+
+            const topDo = document.getElementById('top-do');
+            topDo.textContent = `${doVal}mg/L`;
+            topDo.className = doVal < 4.0 ? 'text-amber-400' : 'text-cyan-300';
+
+            const topHealth = document.getElementById('top-health');
+            topHealth.textContent = `${health}%`;
+            topHealth.parentElement.className = health >= 70
+                ? 'px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-bold'
+                : (health >= 40 ? 'px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold'
+                                : 'px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold');
+
+            // 하단 슬라이더 값
+            document.getElementById('val-temp').textContent = `${temp.toFixed(1)}°C`;
+            const zone = depth >= 400 ? '심해' : (depth >= 150 ? '중층' : '표층');
+            document.getElementById('val-depth').textContent = `${depth}m (${zone})`;
+            document.getElementById('val-ph').textContent = `pH ${ph.toFixed(2)}`;
+            document.getElementById('val-salinity').textContent = `${salinity.toFixed(1)} PSU`;
+            document.getElementById('val-current').textContent = `${currentSpeed}%`;
+            document.getElementById('val-pollution').textContent = `${pollution}%`;
+
+            document.getElementById('val-small').textContent = `${state.smallFishCount}마리`;
+            document.getElementById('val-med').textContent = `${state.medFishCount}마리`;
+            document.getElementById('val-shark').textContent = `${state.sharkCount}마리`;
+            document.getElementById('val-jelly').textContent = `${state.jellyCount}마리`;
+            document.getElementById('val-turtle').textContent = `${state.turtleCount}마리`;
+            document.getElementById('val-starfish').textContent = `${state.starfishCount}마리`;
+
+            // 하단 우측 계측 박스
+            document.getElementById('hud-coral').textContent = `${bleach}% / ${erosion}%`;
+            document.getElementById('hud-pressure').textContent = `${pressureAtm} atm`;
+
+            const biolumEl = document.getElementById('hud-biolum');
+            if (biolum > 0.45) { biolumEl.textContent = '강함 (심해)'; biolumEl.className = 'text-[11px] font-bold text-purple-300'; }
+            else if (biolum > 0.1) { biolumEl.textContent = '약함 (중층)'; biolumEl.className = 'text-[11px] font-bold text-indigo-300'; }
+            else { biolumEl.textContent = '비활성'; biolumEl.className = 'text-[11px] font-bold text-slate-400'; }
+
+            const chainEl = document.getElementById('hud-chain');
+            if (state.sharkCount >= 4 && state.smallFishCount < 15) {
+                chainEl.textContent = '포식자 과잉';
+                chainEl.className = 'text-[11px] font-bold text-rose-400';
+            } else {
+                chainEl.textContent = '균형 유지';
+                chainEl.className = 'text-[11px] font-bold text-emerald-300';
+            }
+        }
+
+        function checkEcologicalLogs(temp, depth, ph, pollution, bleach, erosion, doVal) {
+            if (pollution >= 65) {
+                addLog(`적조/오염(${pollution}%) 경고! 용존산소(${doVal}mg/L) 급감으로 어류가 수면 위로 부상합니다.`, 'danger', 'poll');
+            } else if (ph <= 7.75) {
+                addLog(`해양 산성화(pH ${ph.toFixed(2)}) 심화! 탄산칼슘 골격 침식(${erosion}%)으로 산호초가 위축됩니다.`, 'danger', 'acid');
+            } else if (temp >= 28.5) {
+                addLog(`고수온(${temp.toFixed(1)}°C) 지속! 산호 공생조류 이탈로 백화 현상(${bleach}%)이 진행 중입니다.`, 'danger', 'heat');
+            } else if (depth >= 250) {
+                addLog(`수심 ${depth}m 심해권 진입: 수압이 상승하고 심해 해파리 및 어류의 생물발광이 활성화됩니다.`, 'deep', 'deep');
+            }
+        }
+
+        // ==========================================
+        // 6. 애니메이션 루프 (Boids 유사 군집, 포식 추격, 해류)
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            const currentFactor = state.currentSpeed / 100;
+            const speedMult = state.dissolvedOxygen < 3.8 ? 0.42 : (state.temperature < 11 ? 0.48 : (state.temperature > 30 ? 1.45 : 1.0));
+
+            // 잠수부 라이트 카메라 동기화
+            if (state.flashlightOn) {
+                diverFlashlight.position.copy(camera.position);
+                diverFlashlight.target.position.copy(controls.target);
+                diverFlashlight.target.updateMatrixWorld();
+            }
+
+            // 해초 해류 일렁임
+            seaweeds.forEach(w => {
+                w.parts.forEach((blade, idx) => {
+                    blade.rotation.z = currentFactor * 0.34 + Math.sin(elapsed * (w.speed + currentFactor * 2) + w.phase + idx * 0.5) * (0.12 + currentFactor * 0.1);
+                    blade.rotation.x = Math.cos(elapsed * w.speed * 0.8 + w.phase) * 0.06;
+                });
+            });
+
+            // 빛줄기 흔들림
+            godRays.forEach(r => {
+                r.position.x = r.userData.baseX + Math.sin(elapsed * r.userData.speed + r.userData.phase) * 1.4;
+            });
+
+            // 기포 및 오염 입자 해류 드리프트
+            const driftX = 0.01 + currentFactor * 0.09;
+            if (bubblePoints) {
+                const pos = bubblePoints.geometry.attributes.position;
+                for (let i = 0; i < pos.count * 3; i += 3) {
+                    pos.array[i] += driftX * 0.8;
+                    pos.array[i + 1] += 0.045;
+                    if (pos.array[i] > 32) pos.array[i] = -32;
+                    if (pos.array[i + 1] > 35) pos.array[i + 1] = 0.5;
+                }
+                pos.needsUpdate = true;
+            }
+            if (pollutionPoints && state.pollution > 0) {
+                const pos = pollutionPoints.geometry.attributes.position;
+                for (let i = 0; i < pos.count * 3; i += 3) {
+                    pos.array[i] += driftX * 0.65;
+                    if (pos.array[i] > 36) pos.array[i] = -36;
+                }
+                pos.needsUpdate = true;
+            }
+
+            // 먹이 파티클 하강
+            for (let i = foodParticles.length - 1; i >= 0; i--) {
+                const fp = foodParticles[i];
+                fp.mesh.position.y -= fp.sinkSpeed;
+                fp.mesh.position.x += driftX * 0.4;
+                if (fp.mesh.position.y <= 0.5) {
+                    scene.remove(fp.mesh);
+                    foodParticles.splice(i, 1);
+                }
+            }
+
+            // 상어 순찰 및 사냥 추격
+            sharks.forEach((shark, idx) => {
+                const pos = shark.mesh.position;
+                const vel = shark.velocity;
+                shark.huntTimer += 0.016;
+                let chasing = false;
+
+                if (smallFishes.length > 0 && Math.sin(shark.huntTimer * 0.42) > 0.35) {
+                    let target = null, minD = 22;
+                    for (let f of smallFishes) {
+                        const d = pos.distanceTo(f.mesh.position);
+                        if (d < minD) { minD = d; target = f; }
+                    }
+                    if (target) {
+                        chasing = true;
+                        shark.statusText = `먹이 추격 (${target.name.split(' ')[0]})`;
+                        const dir = new THREE.Vector3().subVectors(target.mesh.position, pos).normalize();
+                        vel.lerp(dir.multiplyScalar(0.24), 0.045);
+                    }
+                }
+                if (!chasing) {
+                    shark.statusText = '산호초 상층 순찰 중';
+                    vel.x += Math.sin(elapsed * 0.5 + idx) * 0.003;
+                    vel.z += Math.cos(elapsed * 0.5 + idx) * 0.003;
+                }
+
+                const b = 28;
+                if (pos.x > b) vel.x -= 0.01;
+                if (pos.x < -b) vel.x += 0.01;
+                if (pos.z > b) vel.z -= 0.01;
+                if (pos.z < -b) vel.z += 0.01;
+                if (pos.y > 23) vel.y -= 0.01;
+                if (pos.y < 5.5) vel.y += 0.012;
+
+                vel.normalize().multiplyScalar(shark.baseSpeed * speedMult * (chasing ? 1.35 : 1.0));
+                pos.add(vel);
+                shark.mesh.lookAt(pos.clone().add(vel));
+                shark.tail.rotation.y = Math.sin(elapsed * 7 * speedMult + shark.tailPhase) * 0.35;
+            });
+
+            // 소형 열대어 (군집 응집 + 상어 회피 + 저산소 부상)
+            smallFishes.forEach((fish, idx) => {
+                const pos = fish.mesh.position;
+                const vel = fish.velocity;
+                let fleeing = false;
+
+                // 상어 반경 11m 이내 접근 시 바닥 산호로 회피
+                for (let shark of sharks) {
+                    if (pos.distanceTo(shark.mesh.position) < 11) {
+                        fleeing = true;
+                        fish.statusText = '포식자 회피 (산호 은신)';
+                        const flee = new THREE.Vector3().subVectors(pos, shark.mesh.position).normalize();
+                        flee.y -= 0.45;
+                        vel.lerp(flee.normalize().multiplyScalar(0.25), 0.08);
+                        break;
+                    }
+                }
+
+                if (!fleeing) {
+                    if (foodParticles.length > 0) {
+                        fish.statusText = '플랑크톤 먹이 섭식 중';
+                        let nearest = null, minD = 24;
+                        for (let fp of foodParticles) {
+                            const d = pos.distanceTo(fp.mesh.position);
+                            if (d < minD) { minD = d; nearest = fp; }
+                        }
+                        if (nearest) {
+                            const seek = new THREE.Vector3().subVectors(nearest.mesh.position, pos).normalize();
+                            vel.lerp(seek.multiplyScalar(0.22), 0.06);
+                            if (minD < 0.85) {
+                                scene.remove(nearest.mesh);
+                                foodParticles.splice(foodParticles.indexOf(nearest), 1);
+                            }
+                        }
+                    } else {
+                        // 간단한 군집 분리/응집
+                        const neighbor = smallFishes[(idx + 1) % smallFishes.length];
+                        if (neighbor && neighbor !== fish) {
+                            const toNeighbor = new THREE.Vector3().subVectors(neighbor.mesh.position, pos);
+                            const distN = toNeighbor.length();
+                            if (distN > 4 && distN < 14) vel.add(toNeighbor.normalize().multiplyScalar(0.002));
+                            else if (distN < 1.3) vel.sub(toNeighbor.normalize().multiplyScalar(0.004));
+                        }
+
+                        if (state.dissolvedOxygen < 3.8) {
+                            fish.statusText = '저산소 수면 부상 유영';
+                            if (pos.y < 21) vel.y += 0.007;
+                        } else {
+                            fish.statusText = '산호초 군집 유영 중';
+                        }
+                        vel.x += Math.sin(elapsed * 1.3 + idx) * 0.0022 + currentFactor * 0.0015;
+                        vel.z += Math.cos(elapsed * 1.2 + idx) * 0.0022;
+                    }
+                }
+
+                const b = 25;
+                if (pos.x > b) vel.x -= 0.009;
+                if (pos.x < -b) vel.x += 0.009;
+                if (pos.z > b) vel.z -= 0.009;
+                if (pos.z < -b) vel.z += 0.009;
+                if (pos.y > 22.5) vel.y -= 0.009;
+                if (pos.y < 1.8) vel.y += 0.015;
+
+                vel.normalize().multiplyScalar(fish.baseSpeed * speedMult * (fleeing ? 1.65 : 1.0));
+                pos.add(vel);
+                fish.mesh.lookAt(pos.clone().add(vel));
+                fish.tail.rotation.y = Math.PI / 2 + Math.sin(elapsed * 15 * speedMult + fish.tailPhase) * 0.45;
+            });
+
+            // 중형 회유어 유영
+            medFishes.forEach((fish, idx) => {
+                const pos = fish.mesh.position;
+                const vel = fish.velocity;
+
+                if (foodParticles.length > 0) {
+                    fish.statusText = '먹이 무리 추격 중';
+                    const seek = new THREE.Vector3().subVectors(foodParticles[0].mesh.position, pos).normalize();
+                    vel.lerp(seek.multiplyScalar(0.24), 0.04);
+                } else {
+                    fish.statusText = state.dissolvedOxygen < 3.8 ? '저산소 수면 부상' : '중층 순항 유영 중';
+                    if (state.dissolvedOxygen < 3.8 && pos.y < 22) vel.y += 0.006;
+                    vel.x += Math.sin(elapsed * 0.9 + idx) * 0.002;
+                    vel.z += Math.cos(elapsed * 0.9 + idx) * 0.002;
+                }
+
+                const b = 27;
+                if (pos.x > b) vel.x -= 0.008;
+                if (pos.x < -b) vel.x += 0.008;
+                if (pos.z > b) vel.z -= 0.008;
+                if (pos.z < -b) vel.z += 0.008;
+                if (pos.y > 24) vel.y -= 0.008;
+                if (pos.y < 3.5) vel.y += 0.01;
+
+                vel.normalize().multiplyScalar(fish.baseSpeed * speedMult);
+                pos.add(vel);
+                fish.mesh.lookAt(pos.clone().add(vel));
+                fish.tail.rotation.y = Math.PI / 2 + Math.sin(elapsed * 12 * speedMult + fish.tailPhase) * 0.4;
+            });
+
+            // 발광 해파리 수직/해류 유영
+            jellyfishes.forEach(j => {
+                j.mesh.position.y = j.baseY + Math.sin(elapsed * j.speed + j.phase) * 1.6;
+                j.mesh.position.x += driftX * 0.28;
+                if (j.mesh.position.x > 28) j.mesh.position.x = -28;
+                const pulse = 1 + Math.sin(elapsed * 2.5 + j.phase) * 0.09;
+                j.mesh.scale.set(pulse, 1 / pulse, pulse);
+            });
+
+            // 푸른바다거북 유영
+            turtles.forEach((t, idx) => {
+                const pos = t.mesh.position;
+                const vel = t.velocity;
+                vel.x += Math.sin(elapsed * 0.4 + idx) * 0.0015;
+                vel.z += Math.cos(elapsed * 0.4 + idx) * 0.0015;
+
+                const b = 26;
+                if (pos.x > b) vel.x -= 0.006;
+                if (pos.x < -b) vel.x += 0.006;
+                if (pos.z > b) vel.z -= 0.006;
+                if (pos.z < -b) vel.z += 0.006;
+                if (pos.y > 22) vel.y -= 0.006;
+                if (pos.y < 4.5) vel.y += 0.008;
+
+                vel.normalize().multiplyScalar(0.08 * speedMult);
+                pos.add(vel);
+                t.mesh.lookAt(pos.clone().add(vel));
+
+                const flap = Math.sin(elapsed * 3.2 + t.phase) * 0.45;
+                t.leftFlipper.rotation.z = flap;
+                t.rightFlipper.rotation.z = -flap;
+            });
+
+            // 선택 개체 하이라이트 링 및 인스펙터 갱신
+            if (state.selectedEntity) {
+                const targetPos = state.selectedEntity.mesh.position;
+                selectionRing.visible = true;
+                selectionRing.position.set(targetPos.x, targetPos.y - 0.5, targetPos.z);
+                selectionRing.rotation.z = elapsed * 1.5;
+                updateInspectorCard(state.selectedEntity);
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 7. Raycaster 인스펙터 & UI 이벤트 바인딩
+        // ==========================================
+        function onCanvasPointerDown(e) {
+            if (e.target !== renderer.domElement) return;
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(selectableMeshes, false);
+            if (hits.length > 0 && hits[0].object.userData.entity) {
+                state.selectedEntity = hits[0].object.userData.entity;
+                document.getElementById('inspector-card').classList.remove('hidden');
+                updateInspectorCard(state.selectedEntity);
+            }
+        }
+
+        function updateInspectorCard(entity) {
+            const labels = {
+                small_fish: '소형 열대어',
+                med_fish: '중형 회유어',
+                shark: '최상위 포식자',
+                jellyfish: '부유성 자포동물',
+                turtle: '해양 파충류',
+                starfish: '저서성 극피동물',
+                coral: '산호초 군체'
+            };
+            document.getElementById('insp-badge').textContent = labels[entity.type] || '해양 생물';
+            document.getElementById('insp-name').textContent = entity.name;
+            document.getElementById('insp-role').textContent = entity.role;
+            document.getElementById('insp-status').textContent = entity.statusText;
+            const pAtm = (1 + state.depth / 10).toFixed(1);
+            document.getElementById('insp-depth').textContent = `${state.depth}m / ${pAtm} atm`;
+        }
+
+        function applyPreset(key) {
+            if (key === 'healthy') {
+                state.temperature = 24.0; state.depth = 25; state.ph = 8.1; state.salinity = 35.0; state.currentSpeed = 30; state.pollution = 10;
+                state.smallFishCount = 32; state.medFishCount = 12; state.sharkCount = 2; state.jellyCount = 10; state.turtleCount = 2;
+                addLog("시나리오 [건강한 산호초]: 수온·pH·먹이사슬이 균형을 이룬 최적 상태입니다.", "success");
+            } else if (key === 'bleaching') {
+                state.temperature = 32.0; state.depth = 15; state.ph = 7.7; state.salinity = 36.5; state.currentSpeed = 15; state.pollution = 20;
+                addLog("시나리오 [온난화 백화 위기]: 고수온(32°C)과 산성화(pH 7.7)로 산호가 백화·위축됩니다.", "danger");
+            } else if (key === 'deepsea') {
+                state.temperature = 4.0; state.depth = 650; state.ph = 7.9; state.salinity = 34.5; state.currentSpeed = 20; state.pollution = 0;
+                state.jellyCount = 20;
+                addLog("시나리오 [심해 생물발광존]: 수심 650m 무광층입니다. 우측 상단 '수중 라이트'를 켜보세요!", "deep");
+            } else if (key === 'redtide') {
+                state.temperature = 28.5; state.depth = 15; state.ph = 7.6; state.salinity = 32.0; state.currentSpeed = 10; state.pollution = 80;
+                addLog("시나리오 [적조 및 부영양화]: 용존산소 고갈로 물고기들이 산소를 찾아 수면 위로 떠오릅니다.", "warning");
+            }
+
+            // 슬라이더 UI 동기화
+            document.getElementById('slider-temp').value = state.temperature;
+            document.getElementById('slider-depth').value = state.depth;
+            document.getElementById('slider-ph').value = state.ph;
+            document.getElementById('slider-salinity').value = state.salinity;
+            document.getElementById('slider-current').value = state.currentSpeed;
+            document.getElementById('slider-pollution').value = state.pollution;
+
+            document.getElementById('slider-small').value = state.smallFishCount;
+            document.getElementById('slider-med').value = state.medFishCount;
+            document.getElementById('slider-shark').value = state.sharkCount;
+            document.getElementById('slider-jelly').value = state.jellyCount;
+            document.getElementById('slider-turtle').value = state.turtleCount;
+
+            syncAllPopulations();
+            updateEnvironmentPhysics();
+        }
+
+        function restoreCorals() {
+            state.temperature = 24.0;
+            state.ph = 8.1;
+            document.getElementById('slider-temp').value = 24.0;
+            document.getElementById('slider-ph').value = 8.1;
+            updateEnvironmentPhysics();
+            addLog("산호초 복원 조치: 수온과 pH를 정상화하여 산호의 공생조류와 골격이 회복됩니다.", "success");
+        }
+
+        function cleanOcean() {
+            state.pollution = 0;
+            state.ph = 8.1;
+            document.getElementById('slider-pollution').value = 0;
+            document.getElementById('slider-ph').value = 8.1;
+            updateEnvironmentPhysics();
+            addLog("해양 정화 완료: 적조/부유 오염물질을 제거하고 해수 투명도와 용존산소를 회복했습니다.", "success");
+        }
+
+        function setupEvents() {
+            // 하단 Dock 접기/펼치기
+            const dock = document.getElementById('bottom-dock');
+            const dockIcon = document.getElementById('dock-toggle-icon');
+            const dockText = document.getElementById('dock-toggle-text');
+            let dockCollapsed = false;
+
+            document.getElementById('dock-toggle-btn').addEventListener('click', () => {
+                dockCollapsed = !dockCollapsed;
+                dock.classList.toggle('collapsed', dockCollapsed);
+                dockIcon.style.transform = dockCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                dockText.textContent = dockCollapsed ? '패널 펼치기' : '패널 접기';
+            });
+
+            // Dock 탭 전환
+            document.querySelectorAll('.dock-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.dock-tab').forEach(b => {
+                        b.classList.remove('active');
+                        b.classList.add('text-slate-400');
+                    });
+                    btn.classList.add('active');
+                    btn.classList.remove('text-slate-400');
+
+                    const target = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            // 환경 슬라이더 6종
+            document.getElementById('slider-temp').addEventListener('input', e => { state.temperature = parseFloat(e.target.value); updateEnvironmentPhysics(); });
+            document.getElementById('slider-depth').addEventListener('input', e => { state.depth = parseInt(e.target.value, 10); updateEnvironmentPhysics(); });
+            document.getElementById('slider-ph').addEventListener('input', e => { state.ph = parseFloat(e.target.value); updateEnvironmentPhysics(); });
+            document.getElementById('slider-salinity').addEventListener('input', e => { state.salinity = parseFloat(e.target.value); updateEnvironmentPhysics(); });
+            document.getElementById('slider-current').addEventListener('input', e => { state.currentSpeed = parseInt(e.target.value, 10); updateEnvironmentPhysics(); });
+            document.getElementById('slider-pollution').addEventListener('input', e => { state.pollution = parseInt(e.target.value, 10); updateEnvironmentPhysics(); });
+
+            // 생물군 슬라이더 6종
+            document.getElementById('slider-small').addEventListener('input', e => { state.smallFishCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+            document.getElementById('slider-med').addEventListener('input', e => { state.medFishCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+            document.getElementById('slider-shark').addEventListener('input', e => { state.sharkCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+            document.getElementById('slider-jelly').addEventListener('input', e => { state.jellyCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+            document.getElementById('slider-turtle').addEventListener('input', e => { state.turtleCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+            document.getElementById('slider-starfish').addEventListener('input', e => { state.starfishCount = parseInt(e.target.value, 10); syncAllPopulations(); updateEnvironmentPhysics(); });
+
+            // 시나리오 프리셋 & 생태 개입 버튼
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => applyPreset(btn.getAttribute('data-preset')));
+            });
+            document.getElementById('quick-feed-btn').addEventListener('click', spawnFoodParticles);
+            document.getElementById('action-feed-btn').addEventListener('click', spawnFoodParticles);
+            document.getElementById('quick-restore-btn').addEventListener('click', restoreCorals);
+            document.getElementById('action-restore-btn').addEventListener('click', restoreCorals);
+            document.getElementById('action-clean-btn').addEventListener('click', cleanOcean);
+
+            // 잠수부 수중 라이트
+            document.getElementById('flashlight-btn').addEventListener('click', () => {
+                state.flashlightOn = !state.flashlightOn;
+                diverFlashlight.intensity = state.flashlightOn ? 2.8 : 0;
+                const st = document.getElementById('flashlight-status');
+                st.textContent = state.flashlightOn ? 'ON' : 'OFF';
+                st.className = state.flashlightOn ? 'font-bold text-amber-300' : 'font-bold text-slate-400';
+            });
+
+            // 인스펙터 닫기
+            document.getElementById('close-inspector').addEventListener('click', () => {
+                state.selectedEntity = null;
+                selectionRing.visible = false;
+                document.getElementById('inspector-card').classList.add('hidden');
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = function () {
+            initThree();
+            setupEvents();
+            animate();
+        };
+    </script>
+</body>
+</html>

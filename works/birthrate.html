@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>원도윤😭😭나원도윤 나👃👃🏻👃🏼👃🏽👃🏾👃🏿원도윤 원도윤 원도윤 나 원도윤이다❤️❤️👃🏿👃🏾👃🏽</title>
+<meta name="claude:search" content="저출산을 주제로 한 정책 설계 시뮬레이션 게임입니다. 양육수당, 주거 지원, 육아휴직 기준치를 조절해 가임기 부부 24쌍의 출산 여부를 바꾸고, 아기 원도윤이 태어나는 모습과 합계출산율 변화를 봅니다. 시스템 설계 게임이며 어두운 연구소 스타일입니다.">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1b2333;--mu:#5d6a85;--ac:#e8590c;--ok:#2b9a5b;--bad:#c92a2a;--bd:#d8deea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1420;--card:#172033;--tx:#e8edf7;--mu:#9aa8c4;--ac:#ff8a3d;--ok:#4cc38a;--bad:#ff6b6b;--bd:#2a3752;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1420;--card:#172033;--tx:#e8edf7;--mu:#9aa8c4;--ac:#ff8a3d;--ok:#4cc38a;--bad:#ff6b6b;--bd:#2a3752;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{margin:0;font-size:1.5rem}h3{margin:0 0 8px}small,.mu{color:var(--mu)}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.badge{font-size:.8rem;padding:3px 10px;border-radius:99px;background:var(--ac);color:#fff}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 14px}
+button.p{background:var(--ac);color:#fff;border:0;font-weight:700}
+.tabs button.on{border-color:var(--ac);color:var(--ac);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:1.8rem}
+.row{margin:12px 0}.row label{display:flex;justify-content:space-between;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.c{border:1px solid var(--bd);border-radius:10px;text-align:center;padding:6px 2px;font-size:.72rem;min-height:74px;transition:.3s}
+.c .e{font-size:1.6rem}.c.y{background:color-mix(in srgb,var(--ok) 22%,var(--card));border-color:var(--ok)}
+.c.n{background:color-mix(in srgb,var(--bad) 14%,var(--card))}
+.hide{display:none}.msg{font-weight:700;font-size:1.05rem;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{border-bottom:1px solid var(--bd);padding:5px;text-align:center}
+.pop{animation:p .5s}@keyframes p{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media(max-width:520px){.grid{grid-template-columns:repeat(4,1fr)}}
+#boom{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:radial-gradient(#8a0000cc,#000000f0);color:#fff;text-align:center;overflow:hidden}#boom.hide{display:none}
+.fl{position:absolute;inset:0;background:#fff;animation:fl 1.2s forwards}@keyframes fl{0%,10%{opacity:1}100%{opacity:0}}
+.rg{position:absolute;left:50%;top:50%;margin:-20px;width:40px;height:40px;border:8px solid #ffb703;border-radius:50%;animation:rg 1.6s ease-out infinite}.r2{animation-delay:.5s;border-color:#e63946}@keyframes rg{to{transform:scale(90);opacity:0}}
+.tx{position:relative;font-size:clamp(2rem,9vw,4.5rem);font-weight:900;color:#ffd60a;text-shadow:0 0 20px #f00,0 0 50px #f80;animation:tp .35s infinite alternate}.tx small{display:block;font-size:1rem;color:#fff;text-shadow:none}@keyframes tp{to{transform:scale(1.12) rotate(-2deg)}}
+.pt{position:absolute;left:50%;top:50%;font-size:2rem;animation:pt 2.2s ease-out forwards}@keyframes pt{to{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1.8);opacity:0}}
+.shake{animation:sk .08s infinite}@keyframes sk{0%{transform:translate(8px,-6px)}25%{transform:translate(-9px,5px)}50%{transform:translate(6px,8px)}75%{transform:translate(-7px,-8px)}100%{transform:translate(0,0)}}
+#boom *{pointer-events:none}#boom button{pointer-events:auto;position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;font-size:1.2rem;padding:14px 26px}.yl{position:absolute;top:8%;left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(3rem,17vw,11rem);font-weight:900;color:#fff;text-shadow:0 0 30px #f00,0 0 80px #f80;animation:yl .2s infinite alternate}@keyframes yl{from{transform:scale(1) rotate(-4deg)}to{transform:scale(1.3) rotate(4deg)}}#v3{position:relative}#cnt{position:absolute;top:7%;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:clamp(1.4rem,6vw,3.6rem);text-shadow:0 0 20px #f00,0 0 40px #f80;pointer-events:none;z-index:3;line-height:1.2}#cnt small{display:block;font-size:.45em;color:#ffd60a}
+#rap{position:absolute;bottom:16%;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:clamp(1.2rem,5vw,2.6rem);text-shadow:0 0 14px #000,0 0 30px #f80;pointer-events:none;z-index:3;padding:0 8px}
+.qr{display:grid;grid-template-columns:86px 1fr 76px;gap:6px;align-items:center;margin:3px 0;font-size:.8rem;opacity:0;transition:opacity .3s}.qt{position:relative;height:16px;border-radius:8px;background:color-mix(in srgb,var(--bd) 45%,var(--card))}.qg{position:absolute;top:0;bottom:0;background:#9aa8c477;border-radius:8px}.qv{position:absolute;top:4px;bottom:4px;left:0;border-radius:4px}.qm{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx)}
+.rec{color:#fff;background:#c92a2a;border-radius:99px;padding:2px 9px;font-size:.75rem;animation:rc 1s infinite}@keyframes rc{50%{opacity:.35}}
+.rn{position:absolute;top:-12%;animation:rn 1.3s linear infinite}@keyframes rn{to{transform:translateY(120vh) rotate(540deg)}}
+#boom.cm{background:#000000cc}
+#v3.fs{position:fixed!important;inset:0;z-index:98;height:100vh!important;border-radius:0!important}#boom.t3{background:radial-gradient(transparent 35%,#8a000080)}.c.dead{filter:grayscale(1);transform:rotate(8deg) translateY(12px);opacity:.45}
+</style></head><body><main>
+<div class="top"><div><h1>저출산 연구소</h1><small>LOW-BIRTH POLICY LAB · PROTOTYPE v1</small></div><span><span class="rec">● REC</span> <span class="badge" id="phase">정책 시행 전</span> <button type="button" onclick="helpOn()">❓ 설명 다시 보기</button></span></div>
+
+<div class="card" id="intro">
+<h3>2027년, 어느 마을의 가임기 부부 24쌍</h3>
+<p>아이를 낳고 싶어도 <b>돈·집·시간</b> 중 무언가가 부족해 미루는 부부가 많습니다. 겉모습만으로는 누가 어떤 이유로 망설이는지 알 수 없어요. 여러분이 <b>출산 혜택의 기준치</b>를 설계해 마을의 아기 울음소리를 되살려야 합니다.</p>
+<p class="mu"><b>활동 순서</b> ① 기준을 정하고 <b>「▶ 시뮬레이션 시작」</b> → ② 15개월 동안 <b>데이터뱅크</b>에 출산·미룸 기록이 쌓이고 → ③ 끝나면 <b>3D 리플레이</b>로 장면을 다시 보며 기준을 다듬은 뒤 → ④ <b>형성평가</b>(마을 100곳)에 도전합니다.</p><button class="p" onclick="start()">시작하기</button></div>
+
+<div id="game" class="hide">
+<div class="card stats">
+<div><b id="sB">0</b>👶 태어난 아기<br><small id="nm0">원도윤</small></div>
+<div><b id="sW">?</b>😔 출산을 미룬<br><small>부부</small></div>
+<div><b id="sT">-</b>📉 합계출산율<br><small id="sS">시뮬레이션 전</small></div></div>
+
+<div class="card"><div class="msg" id="msg">기준치를 정하고 시뮬레이션을 시작하세요.</div>
+<div class="tabs" style="margin-bottom:8px"><button id="vc" class="on" onclick="view(0)">📋 카드 보기</button> <button id="v3b" onclick="view(1)">🎥 3D 마을</button> <button id="vdb" onclick="view(2)">📊 데이터뱅크</button> <button onclick="replay()">⟲ 리플레이</button> <small>드래그: 회전 · 휠: 확대/축소</small></div><div id="cams" class="hide" style="margin-bottom:8px">📷 <button onclick="cam(0)">정면</button> <button onclick="cam(1)">위에서</button> <button onclick="cam(2)">뒤에서</button> <button onclick="cam(3)">옆에서</button> <button onclick="cam(4)">자동 회전</button> <button onclick="S3&&S3.dz(-4)">🔍＋ 확대</button> <button onclick="S3&&S3.dz(4)">🔍－ 축소</button> <label><input type="checkbox" id="bars" onchange="bars3()" checked> 분석값 막대</label></div><div id="dbank" class="hide"></div><label style="display:block;margin-bottom:8px"><input type="checkbox" id="calm"> 🕊 순화 모드 <small>(폭발·소리·진동 없이 '국가 부도' 글자만)</small></label><label style="display:block;margin-bottom:8px"><input type="checkbox" id="babyMode"> 👶 아기 모드 <small>('원도윤' 대신 '아기'로 표시)</small></label><label style="display:block;margin-bottom:8px"><input type="checkbox" id="zzim"> 🍳 쇼미더조기찜 모드 <small>(폭발 때 조기 래퍼가 등장해 후라이팬을 사방팔방 던집니다)</small></label><label style="display:block;margin-bottom:8px">🔊 폭발음 크기 <input type="range" id="vol" min="0" max="100" value="60" style="width:140px;vertical-align:middle"></label><label style="display:block;margin-bottom:8px"><input type="checkbox" id="multi"> 🌌 다중우주 파괴 모드 <small>(3D 폭발이 다중우주급으로 커집니다 · 폭발음도 더 길고 큽니다)</small></label><label style="display:block;margin-bottom:8px"><input type="checkbox" id="mv"> 🌠 멀티버스 폭발 모드 <small>(2초 뒤 은하가 나타나 붕괴 → 수십조 아기와 수천만 집이 연쇄 폭발)</small></label><label style="display:block;margin-bottom:8px">☄ 아기 메테오 확률 <input type="range" id="mp" min="0" max="100" value="30" style="width:140px;vertical-align:middle"> <span id="mpv">30%</span> <small>(부도 때 폭발 대신 아기 메테오)</small></label><div class="grid" id="grid"></div><div id="v3" class="hide" style="height:360px;border-radius:12px;overflow:hidden;background:#0c1426;touch-action:none"><div id="cnt" class="hide"></div><div id="rap" class="hide"></div></div>
+<div class="mu" id="baby" style="margin-top:8px"></div><div style="margin-top:8px">🏦 국고 잔액 <b id="tr">40.0</b>억원 <small>(0이 되면 국가 부도!)</small></div></div>
+
+<div class="tabs" style="margin-bottom:12px"><button class="on" id="t1" onclick="tab(1)">🛠 정책 설계·연습</button> <button id="t2" onclick="tab(2)">🏆 형성평가</button></div>
+
+<div class="card" id="p1">
+<h3>① 혜택 기준 설정 <small>(기준치 이상이면 그 항목에 '만족')</small></h3>
+<div class="row"><label>💰 월 양육수당 <span id="vm">60만원</span></label><input type="range" id="m" min="0" max="200" step="5" value="60"><small>돈 걱정이 큰 부부에게 효과적. 함정: 돈이 충분한 부부는 수당만으로 움직이지 않습니다.</small></div>
+<div class="row"><label>🏠 신혼·육아 주거 지원 <span id="vh">단계 3</span></label><input type="range" id="h" min="0" max="10" value="3"><small>전세·임대 부담이 큰 부부에게 효과적. 함정: 집이 있는 부부는 거의 반응이 없습니다.</small></div>
+<div class="row"><label>⏰ 육아휴직 보장 <span id="vl">6개월</span></label><input type="range" id="l" min="0" max="36" value="6"><small>일과 육아가 부딪히는 부부에게 효과적. 함정: 눈치 보이는 직장에선 제도만 있어도 못 씁니다.</small></div>
+<div id="cr"></div><h3>② 출산 결정 조건 <small>(몇 개 항목이 만족돼야 출산?)</small></h3>
+<select id="rule"><option value="and">모두 만족 (AND)</option><option value="or">하나라도 만족 (OR)</option><option value="n" selected>N개 이상 만족</option></select>
+<select id="n"><option>1</option><option selected>2</option><option>3</option></select>
+<p><b>1가정당 지원액 <span id="cost">0</span>억원</b> <small>(⚠ 국고는 40억! 지출이 넘치면 국가 부도)</small></p>
+<button class="p" id="go" onclick="run()">▶ 시뮬레이션 시작 (부부 24쌍 · 15개월)</button>
+<div id="rp"></div><table id="log" style="margin-top:12px"><tr><th>회차</th><th>월 수당</th><th>주거</th><th>휴직</th><th>출산</th><th>합계출산율</th></tr></table></div>
+
+<div class="card hide" id="p2"><h3>🏆 형성평가 · 마을 100곳</h3>
+<p>지금 설계한 정책을 서로 다른 마을 100곳에 적용합니다. 마을마다 결과는 셋 중 하나예요: <b>💥 국가 부도</b>(지출 40억 초과) · <b>👶 출산 성공</b>(부도 없이 24쌍 중 16쌍 이상 출산) · <b>😔 출산 실패</b>. 결과별 점수를 정하면 마을 100곳의 합계가 최종 점수가 됩니다.</p><p>💥 국가 부도 <input type="number" id="sd" value="0" style="width:64px"> 점 · 👶 출산 성공 <input type="number" id="ss" value="1" style="width:64px"> 점 · 😔 출산 실패 <input type="number" id="sf" value="0" style="width:64px"> 점</p><small>등급: 1~49 C · 50~69 B · 70~79 A · 80~96 S · 97 이상 레전드</small>
+<button class="p" onclick="exam()">🏆 도전하기</button><div id="ex" style="margin-top:10px"></div><div id="exr"></div></div>
+</div></main><div id="help" class="hide" onclick="this.className='hide'" style="position:fixed;inset:0;z-index:97;background:#000000d9;color:#fff;padding:24px;overflow:auto"><div style="max-width:640px;margin:0 auto"><h2>📖 설명</h2><p><b>활동 순서</b><br>① 기준을 정하고 ▶ 시뮬레이션 시작 → ② 15개월 동안 데이터뱅크에 기록이 쌓임 → ③ 끝나면 ⟲ 리플레이로 다시 보며 기준을 다듬음 → ④ 형성평가(마을 100곳)에 도전</p><p><b>💰 월 양육수당 (만원/월)</b><br>돈 부담이 큰 부부가 아이를 낙을 수 있게 도와요.<br>함정: 돈이 충분한 부부는 수당만으로 움직이지 않아요.</p><p><b>🏠 주거 지원 (단계)</b><br>전세·임대 부담이 큰 부부에게 효과적이에요.<br>함정: 집이 있는 부부는 거의 반응이 없어요.</p><p><b>⏰ 육아휴직 (개월)</b><br>일과 육아가 부딩히는 부부가 아이를 낙을 수 있게 해요.<br>함정: 눈치 보이는 직장에선 제도만 있어도 못 써요.</p><p>📊 막대가 초록이면 내 기준을 넘어 충족, 빨간색이면 부족한 항목이에요. 회색 띠는 보통 부부들의 필요 범위예요.</p><p class="mu">화면을 누르면 닫힙니다</p></div></div><div id="boom" class="hide"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let cfg={},runN=0,timer=null,best=0;const TR=40;
+let AC=null;function ctx(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!='running')AC.resume();return AC}
+['pointerdown','touchend','click','keydown'].forEach(e=>addEventListener(e,()=>{try{ctx()}catch(x){}},{passive:true}));
+function wavBoom(){try{const sr=22050,n=sr*4,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ let lp=0,ph=0;for(let i=0;i<n;i++){const t=i/sr,e=Math.pow(1-i/n,2);ph+=2*Math.PI*(25+70*Math.exp(-t*1.2))/sr;lp+=(Math.random()*2-1-lp)*(.4*Math.exp(-t*.9)+.02);v.setInt16(44+i*2,Math.tanh((Math.sin(ph)*1.2+lp*2.5)*e*3)*32000,true)}
+ const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.volume=Math.min(1,+$('vol').value/100*1.4);a.play().catch(()=>{})}catch(e){}}
+function testSnd(){try{const A=ctx();bang(A);setTimeout(()=>{$('msg').textContent='🔊 오디오 상태: '+A.state+(A.state=='running'?'':' · 소리가 막혀 있어 대체 소리로 재생해요');if(A.state!='running')wavBoom()},300)}catch(e){$('msg').textContent='🔊 오류: '+e.message;wavBoom()}}
+function testSndOld(){try{bang(ctx())}catch(e){console.error(e)}}
+function glass(A,out){const t=A.currentTime;for(let i=0;i<90;i++){const s=t+(i<20?i*.02:.4+Math.random()*2.2),n=Math.floor(A.sampleRate*.08),b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let k=0;k<n;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/n,3);const src=A.createBufferSource();src.buffer=b;const f=A.createBiquadFilter();f.type='bandpass';f.frequency.value=rnd(2500,9000);f.Q.value=rnd(2,8);const g=A.createGain();g.gain.value=(i<20?.9:.35)*rnd(.5,1);src.connect(f);f.connect(g);g.connect(out);src.start(s);
+  if(i%3==0){const o=A.createOscillator(),q=A.createGain();o.frequency.value=rnd(3000,7000);q.gain.setValueAtTime(.08,s);q.gain.exponentialRampToValueAtTime(.001,s+.25);o.connect(q);q.connect(out);o.start(s);o.stop(s+.3)}}}
+function bang(A){A.resume&&A.resume();const t=A.currentTime,ws=A.createWaveShaper(),k=new Float32Array(1024);for(let i=0;i<1024;i++)k[i]=Math.tanh((i/512-1)*6);ws.curve=k;
+ const mg=A.createGain();mg.gain.value=4;const cp=A.createDynamicsCompressor();cp.threshold.value=-30;cp.ratio.value=20;const og=A.createGain();og.gain.value=2.4*Math.pow(+$('vol').value/100,2)*($('multi').checked?1.3:1);ws.connect(mg);mg.connect(cp);cp.connect(og);og.connect(A.destination);
+ const n=A.sampleRate*5,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.5);
+ const s=A.createBufferSource();s.buffer=b;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(8000,t);lp.frequency.exponentialRampToValueAtTime(120,t+4);const ng=A.createGain();ng.gain.value=2;s.connect(lp);lp.connect(ng);ng.connect(ws);s.start(t);
+ [[110,22,4],[70,18,5],[160,30,3]].forEach(([f0,f1,d1])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d1);g.gain.setValueAtTime(3,t);g.gain.exponentialRampToValueAtTime(.001,t+d1);o.connect(g);g.connect(ws);o.start(t);o.stop(t+d1)});
+ const o2=A.createOscillator(),g2=A.createGain();o2.type='square';o2.frequency.setValueAtTime(60,t);o2.frequency.exponentialRampToValueAtTime(15,t+.6);g2.gain.setValueAtTime(1.5,t);g2.gain.exponentialRampToValueAtTime(.001,t+.7);o2.connect(g2);g2.connect(ws);o2.start(t);o2.stop(t+.8)}
+function yell(){try{const A=new(window.AudioContext||window.webkitAudioContext)(),n=A.sampleRate*2.5,f=A.createBuffer(1,n,A.sampleRate),d=f.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);bang(A);if($('multi').checked||$('mv').checked)for(let i=1;i<6;i++)setTimeout(()=>bang(A),i*450)}catch(e){}
+ try{const S=speechSynthesis;S.cancel();for(let i=0;i<6;i++){const u=new SpeechSynthesisUtterance(NM()+'!!!!!!!!');u.lang='ko-KR';u.volume=1;u.rate=1.1+i*.08;u.pitch=1.4+i*.1;S.speak(u)}}catch(e){}}
+function NM(){return $('babyMode').checked?'아기':'원도윤'}
+$('babyMode').addEventListener('change',()=>{$('nm0').textContent=NM()});
+if(location.hash.includes('calm'))$('calm').checked=true;if(location.hash.includes('zzim'))$('zzim').checked=true;if(location.hash.includes('multi'))$('multi').checked=true;if(location.hash.includes('mv'))$('mv').checked=true;if(location.hash.includes('baby')){$('babyMode').checked=true;$('nm0').textContent=NM()}
+function calmBoom(){const B=$('boom');B.className='cm';B.innerHTML='<div style="font-size:clamp(2.2rem,9vw,4rem);font-weight:900">국가 부도</div><div style="color:#cbd5e6">출산 혜택이 국고를 넘어섰습니다</div><button class="p">다시 설계하기</button>';B.querySelector('button').onclick=()=>{B.className='hide'};$('msg').textContent='국가 부도: 출산 혜택이 국고를 넘어섰습니다.'}
+$('mp').addEventListener('input',()=>{$('mpv').textContent=$('mp').value+'%'});if(location.hash.includes('meteor')){$('mp').value=100;$('mpv').textContent='100%'}
+const MS='828,283,828,233,882,823';function mtxt(t){const k=Math.floor(Math.min(1,t/3)*MS.length);let o='';for(let i=0;i<MS.length;i++)o+=MS[i]==','?',':(i<k?MS[i]:Math.floor(Math.random()*10));return '☄ 아기 메테오 '+o+'개!!!'}
+function thud(){try{const A=new(window.AudioContext||window.webkitAudioContext)(),v=+$('vol').value/100,t=A.currentTime;for(let i=0;i<40;i++){const o=A.createOscillator(),g=A.createGain(),s=t+i*.12+Math.random()*.1;o.frequency.setValueAtTime(rnd(50,90),s);o.frequency.exponentialRampToValueAtTime(25,s+.25);g.gain.setValueAtTime(.6*v,s);g.gain.exponentialRampToValueAtTime(.001,s+.3);o.connect(g);g.connect(A.destination);o.start(s);o.stop(s+.35)}}catch(e){}}
+function meteor2d(){const B=$('boom');B.className='';B.innerHTML='<div class="tx"><span id="mc"></span><small>하늘에서 아기가 쏟아졌습니다</small></div><button class="p">잿더미에서 다시 설계하기</button>';B.querySelector('button').onclick=()=>{B.className='hide'};
+ for(let i=0;i<90;i++){const s=document.createElement('span');s.className='rn';s.textContent='👶';s.style.cssText='left:'+rnd(0,98)+'%;animation-delay:'+rnd(0,1.3)+'s;font-size:'+rnd(1.5,4)+'rem';B.appendChild(s)}
+ document.querySelectorAll('.c').forEach(c=>c.classList.add('dead'));$('msg').textContent='☄ 아기 메테오가 마을에 쏟아졌습니다.';let t=0;const iv=setInterval(()=>{t+=.06;$('mc').textContent=mtxt(t);if(t>4)clearInterval(iv)},60);cry();thud()}
+function meteor3d(){const T=THREE,sc=S3.sc,N=100000,P=new Float32Array(N*3),V=new Float32Array(N*3),Z=new Float32Array(N);
+ for(let i=0;i<N;i++){P[i*3]=rnd(-45,45);P[i*3+1]=rnd(40,520);P[i*3+2]=rnd(-45,45);V[i*3]=rnd(-6,6);V[i*3+1]=-rnd(45,95);V[i*3+2]=rnd(-6,6);Z[i]=.8+Math.pow(Math.random(),4)*9}
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='92px sans-serif';x.fillText('👶',64,70);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('vel',new T.BufferAttribute(V,3));g.setAttribute('sz',new T.BufferAttribute(Z,1));
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},map:{value:new T.CanvasTexture(c)}},
+  vertexShader:'attribute vec3 vel;attribute float sz;uniform float uT;void main(){vec3 p=position+vel*uT;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=p.y<0.0?0.0:min(sz*(320.0/-mv.z),110.0);}',
+  fragmentShader:'uniform sampler2D map;void main(){vec2 q=gl_PointCoord-.5;float h=smoothstep(.5,0.0,length(q));vec4 c=texture2D(map,vec2(gl_PointCoord.x,1.0-gl_PointCoord.y));vec3 col=mix(vec3(1.0,.45,.05)*h*1.4,c.rgb,c.a);float a=max(h*.85,c.a);if(a<.05)discard;gl_FragColor=vec4(col,a);}'});
+ const pts=new T.Points(g,m);pts.frustumCulled=false;sc.add(pts);S3.zoom(42);S3.tilt(.38);sc.background.setHex(0x2a1208);sc.fog.color.setHex(0x2a1208);
+ const cn=$('cnt');cn.className='';const dl=H.map(()=>rnd(.8,5));let t=0;
+ const f=dt=>{t+=dt;m.uniforms.uT.value=t;cn.innerHTML=mtxt(t)+'<small>하늘에서 아기가 쏟아집니다</small>';if(Math.random()<.12)S3.sh=.35;
+  H.forEach((h,i)=>{if(t>dl[i]){const k=Math.min(1,(t-dl[i])*3);h.g.scale.y=1-.85*k;h.body.material.color.setHex(0x4a3a2a);h.roof.material.color.setHex(0x222222)}});
+  if(t>10){cn.className='hide';sc.remove(pts);g.dispose();f.done=true}};AN.push(f);cry();thud()}
+let AW=[];const TY=[{n:'💰 돈 걱정',m:[70,170],h:[2,7],l:[3,15]},{n:'🏠 집 걱정',m:[20,100],h:[5,10],l:[3,15]},{n:'⏰ 일 걱정',m:[30,110],h:[2,7],l:[12,36]},{n:'💼 맞벌이',m:[0,40],h:[3,8],l:[6,24]},{n:'👪 다자녀',m:[40,130],h:[4,9],l:[6,20]}];
+function mk(){return Array.from({length:24},()=>{const t=Math.floor(Math.random()*TY.length),y=TY[t];return{t,m:rnd(...y.m),h:rnd(...y.h),l:rnd(...y.l),n:y.n}})}
+function fr(v,r){return Math.max(0,Math.min(1,(v-r[0])/(r[1]-r[0])))}
+function pf(v,r){return v>=r[1]?['✅','넘음']:v<r[0]?['❌','못 넘음']:['🟡',Math.round(fr(v,r)*100)+'%']}
+function pr(p){let s=0;for(let k=0;k<8;k++){const x=[k&1,k>>1&1,k>>2&1],c=x[0]+x[1]+x[2],ok=cfg.rule=='and'?c==3:cfg.rule=='or'?c>=1:c>=cfg.n;if(ok)s+=x.reduce((q,v,i)=>q*(v?p[i]:1-p[i]),1)}return s}
+function crit(){let T=0;const rows=TY.map(y=>{const q=pr([fr(cfg.m,y.m),fr(cfg.h,y.h),fr(cfg.l,y.l)]);T+=q;const c=[[cfg.m,y.m],[cfg.h,y.h],[cfg.l,y.l]].map(([v,r])=>{const s=pf(v,r);return `<td>${r[0]}~${r[1]}<br>${s[0]} ${s[1]}</td>`}).join('');return `<tr><td>${y.n}</td>${c}<td><b>${Math.round(q*100)}%</b></td></tr>`}).join('');
+ $('cr').innerHTML=`<h3>📐 부모 유형별 기준 vs 내 설정</h3><div style="overflow-x:auto"><table><tr><th>유형</th><th>💰 수당(만원)</th><th>🏠 주거(단계)</th><th>⏰ 휴직(개월)</th><th>예상 출산율</th></tr>${rows}</table></div><small>기준 범위 안에서 ✅ 전원 충족 · 🟡 일부 충족(%) · ❌ 아무도 못 넘음. 예상 출산율은 선택한 결정 조건 반영, 전체 평균 <b>${Math.round(T/TY.length*100)}%</b></small>`}
+function ana(ws,title,vil){const R=TY.map(()=>({t:0,b:0,m:0,h:0,l:0}));ws.forEach(w=>{const r=R[w.t];r.t++;if(yes(w))r.b++;else{if(cfg.m<w.m)r.m++;if(cfg.h<w.h)r.h++;if(cfg.l<w.l)r.l++}});
+ const T=ws.length,B=R.reduce((s,r)=>s+r.b,0),u=[0,1,2].map(i=>R.reduce((s,r)=>s+r['mhl'[i]],0)),nb=T-B,nm=['💰 월 양육수당','🏠 주거 지원','⏰ 육아휴직'],tp=['수당 기준을 올려 보세요','주거 지원 단계를 올려 보세요','휴직 개월 수를 늘려 보세요'],wi=u.indexOf(Math.max(...u));
+ const rows=R.map((r,i)=>{const w=[r.m,r.h,r.l],k=w.indexOf(Math.max(...w));return `<tr><td>${TY[i].n}</td><td>${r.t}</td><td>${r.t?Math.round(r.b/r.t*100):0}%</td><td>${r.t-r.b?nm[k]+' '+w[k]+'쌍':'-'}</td></tr>`}).join('');
+ const L=[`출산 <b>${B}/${T}쌍 (${Math.round(B/T*100)}%)</b> · 합계출산율 <b>${tfr(B,T).toFixed(2)}</b>`];
+ if(nb)L.push(`😔 미룬 ${nb}쌍 중 <b>${u[wi]}쌍(${Math.round(u[wi]/nb*100)}%)</b>이 ${nm[wi]} 기준에 못 미쳤어요 → ${tp[wi]}.`);else L.push('🎉 모든 부부가 출산했어요! 이제 예산을 줄일 여유가 있는지 확인해 보세요.');
+ if(cfg.rule=='and'&&B/T<.5)L.push(`결정 조건이 '모두 만족(AND)'라 한 항목만 모자라도 출산하지 않아요.`);
+ const per=perBirth(),sv=B/(T/24)*per;L.push(`💸 1건당 ${per.toFixed(2)}억 · ${vil?'마을당 평균':'이번 지출'} <b>${sv.toFixed(1)}억</b> / 국고 ${TR}억 → ${sv>TR?'<b style="color:var(--bad)">부도 위험!</b>':sv>TR*.8?'⚠ 부도 직전':'안정'}`);
+ const wt=R.map((r,i)=>[r.t?r.b/r.t:1,i]).sort((a,b)=>a[0]-b[0])[0];L.push(`가장 약한 유형: <b>${TY[wt[1]].n}</b> (출산율 ${Math.round(wt[0]*100)}%)`);
+ return `<div class="card" style="margin-top:10px"><h3>${title}</h3><p>${L.join('<br>')}</p><div style="overflow-x:auto"><table><tr><th>유형</th><th>부부 수</th><th>출산율</th><th>가장 큰 미충족 항목</th></tr>${rows}</table></div></div>`}
+let REV=0;
+function revealCrit(cb,tg){let T=0;const el=$(tg||'cr'),rows=TY.map(y=>{const q=pr([fr(cfg.m,y.m),fr(cfg.h,y.h),fr(cfg.l,y.l)]);T+=q;const c=[[cfg.m,y.m],[cfg.h,y.h],[cfg.l,y.l]].map(([v,r])=>{const s=pf(v,r);return `${r[0]}~${r[1]}<br>${s[0]} ${s[1]}`});return [y.n,...c,Math.round(q*100)+'%']});
+ const P=tg?'k2':'k';el.innerHTML=`<h3 id="${P}h">📐 부모 유형별 기준 측정 중…</h3><div style="overflow-x:auto"><table><tr><th>유형</th><th>💰 수당(만원)</th><th>🏠 주거(단계)</th><th>⏰ 휴직(개월)</th><th>예상 출산율</th></tr>${rows.map((r,i)=>`<tr>${r.map((x,j)=>`<td id="${P}${i}_${j}" style="opacity:0;transition:opacity .25s">${j==4?'<b>'+x+'</b>':x}</td>`).join('')}</tr>`).join('')}</table></div><div id="${P}m" class="msg"></div><small>✅ 전원 충족 · 🟡 일부 충족(%) · ❌ 못 넘음 (내 설정 기준)</small>`;
+ rows.forEach((r,i)=>r.forEach((x,j)=>setTimeout(()=>{const e=$(P+i+'_'+j),m=$(P+'m');if(e)e.style.opacity=1;if(m)m.textContent='📏 '+r[0]+' 기준 확인 중…'},i*600+j*120)));
+ setTimeout(()=>{const m=$(P+'m'),h=$(P+'h');if(m)m.textContent='✅ 기준 확인 완료 · 전체 평균 예상 출산율 '+Math.round(T/TY.length*100)+'%';if(h)h.textContent='📐 부모 유형별 기준 vs 내 설정'},rows.length*600+300);
+ setTimeout(cb,rows.length*600+1100)}
+function revealCrit(cb,tg){const el=$(tg||'cr'),P=tg?'q2':'q',F=[['m','💰','월 양육수당','만원/월',200,cfg.m,'돈이 충분한 부부는 수당만으로 움직이지 않아요'],['h','🏠','주거 지원','단계',10,cfg.h,'집이 있는 부부는 거의 반응이 없어요'],['l','⏰','육아휴직','개월',36,cfg.l,'눈치 보이는 직장에선 제도만 있어도 못 써요']];
+ let T=0;const Q=TY.map(y=>{const q=pr([fr(cfg.m,y.m),fr(cfg.h,y.h),fr(cfg.l,y.l)]);T+=q;return q}),col=s=>s=='✅'?'var(--ok)':s=='❌'?'var(--bad)':'#e0a800';
+ el.innerHTML=`<h3 id="${P}h">📐 부모 유형별 기준 측정 중…</h3><div id="${P}m" class="msg"></div>`+F.map(([k,ic,nm,u,mx,v,tr],fi)=>`<div id="${P}f${fi}" style="opacity:0;transition:opacity .3s;margin-bottom:10px"><b>${ic} ${nm}</b> <small>${v}${u} 이상이면 '충족' · 함정: ${tr}</small>`+TY.map((y,ti)=>{const r=y[k],s=pf(v,r);return `<div class="qr" id="${P}r${fi}_${ti}"><span>${y.n}</span><div class="qt"><div class="qg" style="left:${r[0]/mx*100}%;width:${(r[1]-r[0])/mx*100}%"></div><div class="qv" style="width:${v/mx*100}%;background:${col(s[0])}"></div><div class="qm" style="left:${v/mx*100}%"></div></div><span>${s[0]} ${s[1]}</span></div>`}).join('')+'</div>').join('')+`<div id="${P}s" style="opacity:0;transition:opacity .3s"><b>예상 출산율</b> ${TY.map((y,i)=>y.n+' <b>'+Math.round(Q[i]*100)+'%</b>').join(' · ')}</div><small>회색 띠 = 그 유형의 보통 범위(필요 기준) · 막대 = 내 기준값 · 초록 넘음 / 노랑 일부 / 빨강 못 넘음</small>`;
+ let t=0;const at=(ms,f)=>setTimeout(()=>{if($(P+'m'))f()},ms),op=id=>{const e=$(id);if(e)e.style.opacity=1};
+ F.forEach((f,fi)=>{at(t,()=>{op(P+'f'+fi);$(P+'m').textContent='📏 '+f[1]+' '+f[2]+' 기준 확인 중…'});TY.forEach((y,ti)=>at(t+300+ti*200,()=>op(P+'r'+fi+'_'+ti)));t+=300+TY.length*200+350});
+ at(t,()=>{op(P+'s');$(P+'m').textContent='✅ 기준 확인 완료 · 전체 평균 예상 출산율 '+Math.round(T/TY.length*100)+'%';$(P+'h').textContent='📐 부모 유형별 기준 vs 내 설정'});
+ setTimeout(cb,t+900)}
+let DB=[],runC=0,LAST=null,EXR=[],REP=0;
+function view(k){$('v3').classList.toggle('hide',k!=1);$('grid').classList.toggle('hide',k!=0);$('dbank').classList.toggle('hide',k!=2);$('cams').classList.toggle('hide',k!=1);$('vc').classList.toggle('on',k==0);$('v3b').classList.toggle('on',k==1);$('vdb').classList.toggle('on',k==2);
+ if(k==1&&S3){const w=$('v3').clientWidth||600;S3.R.setSize(w,360);S3.cam.aspect=w/360;S3.cam.updateProjectionMatrix()}if(k==2)dbRender()}
+function cam(i){if(!S3)return;if(i==4){S3.hold=false;return}S3.hold=true;const v=[[0,.35,22],[0,1.45,26],[Math.PI,.35,22],[Math.PI/2,.35,22]][i];S3.az(v[0]);S3.tilt(v[1]);S3.zoom(v[2])}
+function bars3(){H.forEach(h=>{if(h.bars)h.bars.visible=$('bars').checked})}
+function helpOn(){$('help').className=''}
+function dbRender(){const el=$('dbank');if(!DB.length){el.innerHTML='<div class="card">아직 실행 결과가 없습니다. 연습 시뮬레이션을 먼저 돌려 보세요.</div>';return}
+ const tb=DB.reduce((s,r)=>s+r.b,0),bk=DB.filter(r=>r.stop).length,mx=Math.max(0,...DB.map(r=>r.b));
+ el.innerHTML=`<div class="card"><h3>📊 데이터뱅크</h3><p>누적 👶 <b>${tb}명</b> · 💥 국가 부도 <b>${bk}회</b> · 최고 출산 <b>${mx}쌍</b> · 연습 <b>${DB.length}회</b></p><div style="overflow-x:auto"><table><tr><th>회차</th><th>수당</th><th>주거</th><th>휴직</th><th>조건</th><th>출산</th><th>합계출산율</th><th>지출</th><th>결과</th></tr>${DB.map(r=>`<tr><td>${r.n}</td><td>${r.m}</td><td>${r.h}</td><td>${r.l}</td><td>${r.rule}</td><td><span style="display:inline-block;width:${r.b*4}px;height:8px;background:var(--ok);border-radius:4px"></span> ${r.b}</td><td>${r.t.toFixed(2)}</td><td>${r.sp.toFixed(1)}억</td><td>${r.stop?'💥 부도':'✅ 안정'}</td></tr>`).join('')}</table></div></div>`}
+function replay(){if(!LAST){$('msg').textContent='아직 실행 결과가 없습니다. 시뮬레이션을 먼저 돌려 보세요.';return}if(timer||REP)return;REP=1;view(1);build3d(LAST.ws);$('msg').textContent='🎬 방금 시뮬레이션의 리플레이입니다';let t=0,sp=0,dead=false;
+ const iv=setInterval(()=>{t++;$('phase').textContent='🎬 리플레이 · '+t+'개월';LAST.plan.forEach((p,i)=>{if(p==t&&!dead){sp+=LAST.per;baby3(i)}});if(sp>TR&&!dead)dead=true;
+  if(t>=15||dead){clearInterval(iv);setTimeout(()=>{if(!dead)LAST.plan.forEach((p,i)=>{if(!p)sad3(i)});$('phase').textContent=dead?'🎬 리플레이 종료 · 여기서 국가 부도':'🎬 리플레이 종료';REP=0},800)}},700)}
+function exrec(){const el=$('exr');if(!el)return'';el.innerHTML=EXR.length?`<div class="card"><h3>최근 형성평가 결과</h3><p>등급 <b>${EXR[0].g}</b> · ${EXR[0].sc}점 · 💥 ${EXR[0].cd} / 👶 ${EXR[0].cs} / 😔 ${EXR[0].cf}</p><h3>도전 기록</h3>${EXR.slice(0,10).map((r,i)=>`<div>${EXR.length-i}회 · ${r.t} · <b>${r.g}</b> (${r.sc}점)</div>`).join('')}</div>`:'';return''}
+function rpt(ws,b,sp,stop){DB.unshift({n:++runC,m:cfg.m,h:cfg.h,l:cfg.l,rule:cfg.rule=='n'?cfg.n+'개 이상':cfg.rule.toUpperCase(),b,t:tfr(b,24),sp,stop});$('rp').innerHTML=ana(ws,'📊 연습 결과 분석 (이번 마을 24쌍)'+(stop?' · 💥 부도로 중단':''),0)}
+function boom(){const MET=Math.random()<+$('mp').value/100;if($('calm').checked)return calmBoom();if($('v3').classList.contains('hide'))return MET?meteor2d():boom2d();
+ const B=$('boom');fs3(true);S3.zoom(20);S3.sh=2;B.className='hide';if(zzimOn())zzim3d();
+ B.innerHTML='<div class="tx">💥 국가 부도 💥<small>출산 혜택이 국고를 집어삼켰습니다</small></div><button class="p">잿더미에서 다시 설계하기</button>';
+ B.querySelector('button').onclick=()=>{B.className='hide';fs3(false)};if(MET)B.querySelector('.tx').innerHTML='☄ 아기 메테오 ☄<small>하늘에서 아기가 쏟아졌습니다</small>';
+ document.querySelectorAll('.c').forEach(c=>c.classList.add('dead'));$('msg').textContent='💥 국가 부도! 출산 혜택을 너무 높여 재정이 터졌습니다.';
+ setTimeout(()=>{if(MET)meteor3d();else if($('mv').checked&&!$('calm').checked)galaxy();else{boom3();yell()}try{navigator.vibrate&&navigator.vibrate([300,100,300,100,600])}catch(e){}},2000);
+ setTimeout(()=>{B.className='t3'},($('mv').checked?16500:8500))}
+function boom2d(){const B=$('boom'),M=document.querySelector('main'),T3=!$('v3').classList.contains('hide');B.className=T3?'t3':'';if(T3)fs3(true);
+ B.innerHTML='<div class="fl"></div><div class="rg"></div><div class="rg r2"></div><div class="rg" style="animation-delay:1s"></div><div class="yl">'+NM()+'!!!!!!!!!!!!!!</div><div class="tx">💥 국가 부도 💥<small>출산 혜택이 국고를 집어삼켰습니다</small></div><button class="p" onclick="$(\'boom\').className=\'hide\';document.querySelector(\'main\').classList.remove(\'shake\')">잿더미에서 다시 설계하기</button>';
+ if(zzimOn())B.querySelector('.tx small').textContent='🐟 쇼미더조기찜! 후라이팬 사방팔방! 진을 파고 간다!';B.querySelector('button').onclick=()=>{B.className='hide';M.classList.remove('shake');fs3(false)};const E=zzimOn()?['🍳','🐟','🍳','🍳','🐟']:['💥','🔥','💸','🏦','👶','☄️','💀','🧨'];
+ for(let i=0;i<260;i++){const s=document.createElement('span'),a=Math.random()*6.28,d=150+Math.random()*700;s.className='pt';s.textContent=E[i%E.length];
+  s.style.cssText=`--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;--r:${rnd(-720,720)}deg;animation-delay:${Math.random()*.6}s;font-size:${1+Math.random()*3}rem`;B.appendChild(s)}
+ boom3();yell();if(!T3)M.classList.add('shake');document.querySelectorAll('.c').forEach(c=>c.classList.add('dead'));
+ $('msg').textContent='💥 국가 부도! 출산 혜택을 너무 높여 재정이 터졌습니다.';
+ try{navigator.vibrate&&navigator.vibrate([200,80,200,80,400])}catch(e){}
+ setTimeout(()=>M.classList.remove('shake'),4000)}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function mk(){return Array.from({length:24},(_,i)=>{const t=Math.floor(Math.random()*3);
+ return t==0?{t,m:rnd(70,170),h:rnd(2,7),l:rnd(3,15),n:'💰 돈 걱정'}:
+ t==1?{t,m:rnd(20,100),h:rnd(5,10),l:rnd(3,15),n:'🏠 집 걱정'}:
+ {t,m:rnd(30,110),h:rnd(2,7),l:rnd(12,36),n:'⏰ 일 걱정'}})}
+function rd(){cfg={m:+$('m').value,h:+$('h').value,l:+$('l').value,rule:$('rule').value,n:+$('n').value};
+ $('vm').textContent=cfg.m+'만원';$('vh').textContent='단계 '+cfg.h;$('vl').textContent=cfg.l+'개월';
+ $('n').style.display=cfg.rule=='n'?'':'none';
+ $('cost').textContent=perBirth().toFixed(2)}
+function perBirth(){return cfg.m*36/10000+cfg.h*0.2+cfg.l*0.02}
+function yes(w){const c=(cfg.m>=w.m)+(cfg.h>=w.h)+(cfg.l>=w.l);
+ return cfg.rule=='and'?c==3:cfg.rule=='or'?c>=1:c>=cfg.n}
+function tfr(b,n){return b/n*2.4}
+function status(f){return f<0.8?'🚨 인구 소멸 경보':f<1.2?'⚠ 심각한 저출산':f<2.1?'📈 회복 중':'🎉 대체출산율 달성'}
+['m','h','l','rule','n'].forEach(i=>$(i).addEventListener('input',rd));
+function start(){$('intro').classList.add('hide');$('game').classList.remove('hide');rd();draw(mk(),false)}
+function tab(k){$('p1').classList.toggle('hide',k!=1);$('p2').classList.toggle('hide',k!=2);$('t1').classList.toggle('on',k==1);$('t2').classList.toggle('on',k==2)}
+let S3=null,H=[],TX=null,AN=[];
+function deco(sc){const T=THREE,M=c=>new T.MeshLambertMaterial({color:c}),B=c=>new T.MeshBasicMaterial({color:c}),add=(m,x,y,z)=>{m.position.set(x,y,z);sc.add(m);return m};
+ for(let r=-1;r<=1;r++){const p=add(new T.Mesh(new T.PlaneGeometry(30,1.3),M(0x3a3f4b)),0,.02,r*3.6);p.rotation.x=-Math.PI/2;const l=add(new T.Mesh(new T.PlaneGeometry(30,.08),B(0xf4d35e)),0,.03,r*3.6);l.rotation.x=-Math.PI/2}
+ for(let i=0;i<60;i++){let x,z;do{x=rnd(-38,38);z=rnd(-38,38)}while(Math.abs(x)<11&&Math.abs(z)<10||Math.hypot(x+16,z-9)<4.5);const g=new T.Group();
+  const tr=new T.Mesh(new T.CylinderGeometry(.2,.28,1,6),M(0x6b4423));tr.position.y=.5;const lv=new T.Mesh(new T.ConeGeometry(1,2.5,7),M([0x1f7a4a,0x2e8b57,0x3a9d5d][i%3]));lv.position.y=2.1;g.add(tr,lv);g.scale.setScalar(rnd(.8,1.7));g.position.set(x,0,z);sc.add(g)}
+ for(let r=-1;r<=1;r++)for(let x=-6.4;x<=6.4;x+=3.2){const g=new T.Group();const po=new T.Mesh(new T.CylinderGeometry(.06,.06,2.2,6),M(0x222222));po.position.y=1.1;const bu=new T.Mesh(new T.SphereGeometry(.22,10,8),B(0xffe066));bu.position.y=2.3;g.add(po,bu);g.position.set(x,0,r*3.6+.85);sc.add(g)}
+ const pd=add(new T.Mesh(new T.CircleGeometry(4,32),M(0x3b82c4)),-16,.03,9);pd.rotation.x=-Math.PI/2;
+ for(let i=0;i<9;i++){const m=add(new T.Mesh(new T.ConeGeometry(rnd(6,11),rnd(10,20),5),M(0x3b4a6b)),-60+i*15,5,-50);m.position.y=m.geometry.parameters.height/2-1;const sn=add(new T.Mesh(new T.ConeGeometry(m.geometry.parameters.radius*.28,m.geometry.parameters.height*.28,5),B(0xeef3ff)),m.position.x,m.geometry.parameters.height*.86-1,-50)}
+ add(new T.Mesh(new T.SphereGeometry(3,20,16),B(0xfff3c4)),-30,30,-45);
+ const sp=[];for(let i=0;i<400;i++){const a=rnd(0,6.28),e=rnd(.15,1.4),d=90;sp.push(Math.cos(a)*Math.cos(e)*d,Math.sin(e)*d,Math.sin(a)*Math.cos(e)*d)}
+ const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sc.add(new T.Points(sg,new T.PointsMaterial({size:.6,color:0xffffff,fog:false})));
+ const cls=[];for(let i=0;i<7;i++){const g=new T.Group();for(let k=0;k<3;k++){const s=new T.Mesh(new T.SphereGeometry(rnd(1.4,2.2),10,8),new T.MeshLambertMaterial({color:0xdfe8f5,transparent:true,opacity:.85}));s.position.set(k*1.8,rnd(-.2,.3),rnd(-.5,.5));s.scale.y=.6;g.add(s)}g.position.set(rnd(-40,40),rnd(13,18),rnd(-25,25));sc.add(g);cls.push(g)}
+ AN.push(dt=>cls.forEach(c=>{c.position.x+=dt*1.2;if(c.position.x>45)c.position.x=-45}));
+ const pp=[];for(let i=0;i<12;i++){const g=new T.Group();const bd=new T.Mesh(new T.CylinderGeometry(.14,.16,.55,8),M([0xe76f51,0x2a9d8f,0xe9c46a,0x8e7dff][i%4]));bd.position.y=.45;const hd=new T.Mesh(new T.SphereGeometry(.14,10,8),M(0xffd6b0));hd.position.y=.86;g.add(bd,hd);const z=(i%3-1)*3.6+(i%2?-.35:.35);g.position.set(rnd(-12,12),0,z);sc.add(g);pp.push({g,v:(i%2?1:-1)*rnd(.5,1.1),t:rnd(0,6)})}
+ AN.push(dt=>pp.forEach(p=>{p.t+=dt;p.g.position.x+=p.v*dt;p.g.position.y=Math.abs(Math.sin(p.t*8))*.06;if(Math.abs(p.g.position.x)>13)p.v*=-1}));
+ const cs=[];for(let i=0;i<4;i++){const g=new T.Group();const bd=new T.Mesh(new T.BoxGeometry(1.2,.4,.6),M([0xe63946,0x457b9d,0xf1c453,0xffffff][i]));bd.position.y=.35;const tp=new T.Mesh(new T.BoxGeometry(.6,.3,.5),M(0x222a35));tp.position.y=.7;g.add(bd,tp);g.position.set(rnd(-12,12),0,(i%3-1)*3.6-.15);sc.add(g);cs.push({g,v:(i%2?1:-1)*rnd(2,3.5)})}
+ AN.push(dt=>cs.forEach(c=>{c.g.position.x+=c.v*dt;if(Math.abs(c.g.position.x)>15)c.g.position.x=-Math.sign(c.v)*15}))}
+function init3d(){const el=$('v3'),w=el.clientWidth||600;const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,360);el.appendChild(R.domElement);
+ const sc=new THREE.Scene();sc.background=new THREE.Color(0x0c1426);sc.fog=new THREE.Fog(0x0c1426,28,70);
+ const cam=new THREE.PerspectiveCamera(50,w/360,.1,200);
+ sc.add(new THREE.HemisphereLight(0xffffff,0x334466,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(8,15,6);sc.add(dl);
+ const gr=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshLambertMaterial({color:0x2d5a3d}));gr.rotation.x=-Math.PI/2;sc.add(gr);
+ const G=new THREE.Group();sc.add(G);deco(sc);
+ let az=.6,ev=.7,dist=24,dr=false,px=0,py=0;const d=R.domElement;
+ const PT=new Map();let pd=0;d.onpointerdown=e=>{PT.set(e.pointerId,[e.clientX,e.clientY]);try{d.setPointerCapture(e.pointerId)}catch(x){}dr=true;px=e.clientX;py=e.clientY;pd=0};
+ const up=e=>{PT.delete(e.pointerId);pd=0;dr=PT.size>0;if(PT.size==1){const p=[...PT.values()][0];px=p[0];py=p[1]}};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+ d.onpointermove=e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,[e.clientX,e.clientY]);if(PT.size==2){const p=[...PT.values()],dd=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pd)dist=Math.min(45,Math.max(8,dist-(dd-pd)*.08));pd=dd;return}if(PT.size!=1)return;az-=(e.clientX-px)*.01;ev=Math.min(1.45,Math.max(.2,ev+(e.clientY-py)*.005));px=e.clientX;py=e.clientY};
+ d.onwheel=e=>{e.preventDefault();dist=Math.min(45,Math.max(8,dist+e.deltaY*.02))};
+ const cl=new THREE.Clock();S3={R,cam,G,sc,gone:[],sh:0,zoom:v=>{dist=v},tilt:v=>{ev=v},az:v=>{az=v},dz:q=>{dist=Math.min(45,Math.max(8,dist+q))},hold:false};
+ (function loop(){requestAnimationFrame(loop);const dt=Math.min(.05,cl.getDelta());if(el.classList.contains('hide'))return;
+  if(!dr&&!S3.hold)az+=dt*.12;cam.position.set(Math.sin(az)*Math.cos(ev)*dist,Math.sin(ev)*dist,Math.cos(az)*Math.cos(ev)*dist);if(S3.sh>0){S3.sh-=dt;cam.position.x+=rnd(-1,1)*S3.sh*3;cam.position.y+=rnd(-1,1)*S3.sh*3}cam.lookAt(0,0,0);
+  H.forEach(h=>{if(h.s=='b'){h.t+=dt;h.baby.scale.setScalar(Math.min(1,h.t*4));h.baby.position.y=.6+Math.abs(Math.sin(h.t*6))*Math.max(0,1-h.t/2)*.9;h.lb.position.y=3+Math.min(h.t,1.5);h.lb.material.opacity=h.t<4?1:Math.max(0,1-(h.t-4))}
+   else if(h.s=='x'){h.v.y-=dt*12;h.g.position.addScaledVector(h.v,dt);h.g.rotation.x+=h.r*dt;h.g.rotation.z+=h.r*dt*.7;if(h.g.position.y<-30)h.s='d'}});
+  AN=AN.filter(f=>!f.done);AN.forEach(f=>f(dt));R.render(sc,cam)})()}
+function build3d(ws){if(!window.THREE)return;if(!S3)init3d();const G=S3.G;S3.gone.forEach(o=>{o.position.copy(o.userData.p);o.rotation.set(0,0,0);S3.sc.add(o)});S3.gone=[];S3.sc.background.setHex(0x0c1426);S3.sc.fog.color.setHex(0x0c1426);S3.sc.fog.near=28;S3.sc.fog.far=70;while(G.children.length)G.remove(G.children[0]);H=[];
+ if(!TX||TX.nm!=NM()){const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.font='900 88px sans-serif';x.textAlign='center';x.lineWidth=10;x.strokeStyle='#d00';x.fillStyle='#ffd60a';x.strokeText(NM()+'!',256,95);x.fillText(NM()+'!',256,95);TX=new THREE.CanvasTexture(c);TX.nm=NM()}
+ for(let i=0;i<24;i++){const g=new THREE.Group();g.position.set((i%6-2.5)*3.2,0,(Math.floor(i/6)-1.5)*3.6);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2,1.4,1.8),new THREE.MeshLambertMaterial({color:0x6c7a99}));body.position.y=.7;
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.6,1,4),new THREE.MeshLambertMaterial({color:0xc0392b}));roof.position.y=1.9;roof.rotation.y=Math.PI/4;
+  const baby=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12),new THREE.MeshLambertMaterial({color:0xffd166}));baby.position.set(0,.6,1.3);baby.scale.setScalar(.01);baby.visible=false;
+  const lb=new THREE.Sprite(new THREE.SpriteMaterial({map:TX,transparent:true}));lb.scale.set(4,1,1);lb.position.y=3;lb.visible=false;
+  let bg=null;const w=ws&&ws[i];if(w){bg=new THREE.Group();const pn=new THREE.Mesh(new THREE.BoxGeometry(1.9,2.3,.1),new THREE.MeshBasicMaterial({color:0x9aa8c4,transparent:true,opacity:.35}));pn.position.set(0,4.25,-.2);bg.add(pn);[w.m/200,w.h/10,w.l/36].forEach((r,j)=>{const hh=Math.max(.12,r*2),ok=[cfg.m>=w.m,cfg.h>=w.h,cfg.l>=w.l][j],bar=new THREE.Mesh(new THREE.BoxGeometry(.4,hh,.3),new THREE.MeshBasicMaterial({color:ok?0x2b9a5b:0xc92a2a}));bar.position.set((j-1)*.55,3.15+hh/2,0);bg.add(bar)});bg.visible=!$('bars')||$('bars').checked;g.add(bg)}
+  g.add(body,roof,baby,lb);G.add(g);H.push({g,body,roof,baby,lb,bars:bg,s:'i',t:0,v:new THREE.Vector3(),r:0})}}
+function baby3(i){const h=H[i];if(!h)return;h.s='b';h.t=0;h.body.material.color.set(0x2b9a5b);h.baby.visible=true;h.lb.visible=true}
+function sad3(i){const h=H[i];if(!h)return;h.body.material.color.set(0x555555);h.roof.material.color.set(0x333333)}
+function mkBaby(cr){const T=THREE,g=new T.Group(),b=new T.Group(),M=c=>new T.MeshLambertMaterial({color:c}),S=(r,c,x,y,z,sx,sy,sz)=>{const o=new T.Mesh(new T.SphereGeometry(r,16,12),M(c));o.position.set(x,y,z);o.scale.set(sx||1,sy||1,sz||1);b.add(o);return o};
+ b.scale.setScalar(.75);g.add(b);S(.34,0x8ecae6,0,.55,0,1,1.15,.9);S(.3,0xffffff,0,.28,0,1.1,.8,1);S(.43,0xffd2b0,0,1.05,0,1.05,1,1);
+ const h=new T.Mesh(new T.ConeGeometry(.1,.28,8),M(0x5a3b1e));h.position.y=1.52;b.add(h);
+ [-1,1].forEach(s=>{if(cr){S(.07,0x222222,s*.15,1.08,.38,1.6,.25,.6);S(.045,0x6ec6ff,s*.21,.93,.4,.8,2.2,.6);S(.04,0x6ec6ff,s*.24,.8,.4,.8,2,.6)}else S(.06,0x222222,s*.15,1.08,.38);S(.07,0xff9aa2,s*.27,.95,.33,1,.7,.5);S(.13,0xffd2b0,s*.17,.1,.2,.9,.9,1.4);const a=S(.11,0xffd2b0,s*.42,.72,.05,.9,1.7,.9);a.rotation.z=-s*.8});
+ if(cr)S(.13,0x7a1414,0,.86,.4,1.2,1.4,.5);else S(.07,0xc0392b,0,.88,.4,1.3,.8,.4);return g}
+function babyImg(cr,ay){try{const T=THREE,r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});r.setSize(128,128);r.setClearColor(0,0);const sc=new T.Scene();sc.add(new T.HemisphereLight(0xffffff,0x888888,1.1));const d=new T.DirectionalLight(0xffffff,.7);d.position.set(2,4,5);sc.add(d);
+ const b=mkBaby(cr);b.position.y=-.55;b.rotation.y=ay||0;b.rotation.z=(ay||0)*.3;sc.add(b);const cam=new T.PerspectiveCamera(30,1,.1,20);cam.position.set(0,0,3.8);cam.lookAt(0,0,0);r.render(sc,cam);const c=document.createElement('canvas');c.width=c.height=128;c.getContext('2d').drawImage(r.domElement,0,0);r.dispose();return c}catch(e){return null}}
+function zzimOn(){return $('zzim').checked&&!$('calm').checked}
+const RAP=['🐟 쇼미더조기찜! 불 올려라!','후라이팬 사방팔방 날아간다!','팬 받아라! 진을 파고 들어간다!','국고는 텀텀, 조기는 쿠깃!','출산 혜택 올렸더니 찜이 됐네!','이 판의 주인공은 바로 나, 조기!'];
+function zzim3d(){const T=THREE,sc=S3.sc,M=c=>new T.MeshLambertMaterial({color:c}),B=c=>new T.MeshBasicMaterial({color:c}),f=new T.Group(),b=new T.Group(),SP=new T.SphereGeometry(1,20,14);f.add(b);
+ const ad=(geo,m,x,y,z,sx,sy,sz)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx||1,sy||1,sz||1);b.add(o);return o};
+ ad(SP,M(0xe9b44c),0,0,0,2.3,1.1,.55);ad(SP,M(0xfff0c8),.1,-.45,.1,1.7,.55,.45);
+ const tl=ad(new T.ConeGeometry(.9,1.6,3),M(0xf08a24),-2.9,0,0,1,1,.3);tl.rotation.z=-Math.PI/2;ad(new T.ConeGeometry(.6,1,4),M(0xf08a24),-.2,1.2,0,1,1,.3);
+ ad(SP,B(0xffffff),1.3,.25,.5,.3,.3,.15);ad(new T.BoxGeometry(1,.38,.12),B(0x111111),1.3,.3,.62);ad(SP,M(0x8b2e2e),2.25,-.15,.05,.3,.18,.25);
+ ad(new T.CylinderGeometry(.08,.08,1.2,8),M(0x444444),2.6,-.5,.55);ad(SP,M(0xbbbbbb),2.6,.2,.55,.25,.25,.25);
+ f.scale.setScalar(.001);f.position.set(0,14,0);sc.add(f);
+ const pans=[],pg=new T.CylinderGeometry(.9,.9,.14,20),hg=new T.BoxGeometry(1.7,.12,.22),launch=p=>{p.g.position.set(0,14,0);const a=rnd(0,6.28),e=rnd(-.3,1.2),s=rnd(25,70);p.v.set(Math.cos(a)*Math.cos(e)*s,Math.sin(e)*s+10,Math.sin(a)*Math.cos(e)*s)};
+ for(let i=0;i<70;i++){const g=new T.Group(),d=new T.Mesh(pg,M(0x2b2b2b)),h=new T.Mesh(hg,M(0x8b5a2b));h.position.x=1.3;g.add(d,h);g.scale.setScalar(rnd(2,4));sc.add(g);const p={g,v:new T.Vector3(),r:new T.Vector3(rnd(-12,12),rnd(-12,12),rnd(-12,12))};p.g.position.set(0,-200,0);p.v.set(0,0,0);pans.push(p)}
+ const rap=$('rap');rap.className='';let t=0;const fn=dt=>{t+=dt;const q=t>11?Math.max(.001,1-(t-11)*2):Math.min(1,t/.5)*3.2+.001,w=Math.sin(t*14);f.scale.set(q*(1+.06*w),q*(1-.1*w),q);f.position.y=14-Math.abs(Math.sin(t*7))*1.5;b.rotation.z=w*.3;tl.rotation.y=Math.sin(t*20)*.7;f.lookAt(S3.cam.position);
+  pans.forEach(p=>{p.v.y-=dt*20;p.g.position.addScaledVector(p.v,dt);p.g.rotation.x+=p.r.x*dt;p.g.rotation.y+=p.r.y*dt;p.g.rotation.z+=p.r.z*dt;if(t>=2&&t<11&&p.g.position.y<0)launch(p)});
+  rap.textContent=RAP[Math.floor(t/1.5)%RAP.length];if(t>12){sc.remove(f);pans.forEach(p=>sc.remove(p.g));rap.className='hide';fn.done=true}};AN.push(fn)}
+function multiverse(){const T=THREE,sc=S3.sc,C=[0xff0044,0x00e5ff,0xffd60a,0x8a2be2,0x39ff14,0xff7a00,0xffffff],mk=(geo,col,op)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,side:2,depthWrite:false,fog:false}));sc.add(m);return m};
+ setTimeout(()=>{S3.sh=9;S3.zoom(150)},0);S3.cam.far=3000;
+ for(let i=0;i<14;i++){const m=mk(new T.SphereGeometry(1,32,20),C[i%7],.35),d=i*.18,mx=rnd(300,900);let t=0;const f=dt=>{t+=dt;if(t<d){m.visible=false;return}m.visible=true;const k=(t-d)/3.5;m.scale.setScalar(1+k*mx);m.material.opacity=Math.max(0,.4*(1-k));if(k>1){sc.remove(m);f.done=true}};AN.push(f)}
+ for(let i=0;i<16;i++){const p=new T.Vector3(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).normalize().multiplyScalar(rnd(70,150));p.y=Math.abs(p.y)+10;const col=C[i%7],m=mk(new T.SphereGeometry(rnd(6,14),20,14),col,.55);m.position.copy(p);const d=.4+i*.22,sh=[];let t=0,st=0;
+  const f=dt=>{t+=dt;if(t<d){m.scale.setScalar(1+Math.sin(t*20)*.05);return}if(!st){st=1;sc.remove(m);for(let j=0;j<40;j++){const s=mk(new T.TetrahedronGeometry(rnd(.8,2.5)),col,.9);s.position.copy(p);sh.push({s,v:new T.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(rnd(30,120)),r:rnd(-8,8)})}}const k=t-d;sh.forEach(o=>{o.s.position.addScaledVector(o.v,dt);o.s.rotation.x+=o.r*dt;o.s.material.opacity=Math.max(0,.9-k*.3)});if(k>3){sh.forEach(o=>sc.remove(o.s));f.done=true}};AN.push(f)}
+ for(let i=0;i<30;i++){const m=mk(new T.PlaneGeometry(rnd(150,500),rnd(.6,2.5)),C[i%7],1),d=rnd(0,1.5);m.position.set(rnd(-80,80),rnd(5,90),rnd(-80,80));m.rotation.set(rnd(0,6.28),rnd(0,6.28),rnd(0,6.28));let t=0;const f=dt=>{t+=dt;m.visible=t>d&&Math.random()<.85;m.material.opacity=Math.max(0,1-(t-d)/3);if(t>d+3){sc.remove(m);f.done=true}};AN.push(f)}
+ const N=4000,pos=new Float32Array(N*3),vv=[];for(let i=0;i<N;i++){const d=new T.Vector3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(100,500));vv.push(d)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(g,new T.PointsMaterial({size:3,color:0xffffff,fog:false}));stars.frustumCulled=false;sc.add(stars);let st=0;const sf=dt=>{st+=dt;for(let i=0;i<N;i++){pos[i*3]+=vv[i].x*dt;pos[i*3+1]+=vv[i].y*dt;pos[i*3+2]+=vv[i].z*dt}g.attributes.position.needsUpdate=true;if(st>5){sc.remove(stars);g.dispose();sf.done=true}};AN.push(sf);
+ const dome=mk(new T.SphereGeometry(900,16,12),0xffffff,.3);let dt0=0,dn=0;const df=dt=>{dt0+=dt;dn+=dt;if(dn>.07){dn=0;dome.material.color.setHSL(Math.random(),1,.5)}dome.material.opacity=Math.max(0,.35-dt0*.1);if(dt0>3){sc.remove(dome);df.done=true}};AN.push(df);
+ const nv=mk(new T.SphereGeometry(1,32,20),0xffffff,1);let nt=0;const nf=dt=>{nt+=dt;nv.scale.setScalar(1+nt*600);nv.material.opacity=Math.max(0,1-nt*1.2);if(nt>.9){sc.remove(nv);nf.done=true}};AN.push(nf);
+ let ft=0;const ff=dt=>{ft+=dt;S3.cam.fov=50+55*Math.sin(Math.min(ft,1.8)/1.8*Math.PI);S3.cam.updateProjectionMatrix();if(ft>1.8){S3.cam.fov=50;S3.cam.updateProjectionMatrix();ff.done=true}};AN.push(ff)}
+const MV1='52,000,000,000,000',MV2='32,000,000';
+function slot(S,t){const k=Math.floor(Math.min(1,t/2)*S.length);let o='';for(let i=0;i<S.length;i++)o+=S[i]==','?',':(i<k?S[i]:Math.floor(Math.random()*10));return o}
+function galaxy(){const T=THREE,sc=S3.sc,N=60000,GP=new Float32Array(N*3),CL=new Float32Array(N*3),Z=new Float32Array(N);
+ for(let i=0;i<N;i++){const bu=i%5==0,r=bu?Math.pow(Math.random(),2)*14:Math.pow(Math.random(),.7)*62,a=bu?rnd(0,6.28):(i%4)*Math.PI/2+r*.11+rnd(-.4,.4)*(1.2-r/80),k=Math.min(1,r/60);GP[i*3]=r;GP[i*3+1]=a;GP[i*3+2]=rnd(-1,1)*Math.max(.6,(bu?5:3)-r*.04);CL[i*3]=1-k*.55;CL[i*3+1]=.85-k*.3;CL[i*3+2]=.55+k*.45;Z[i]=.7+Math.random()*2}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('gp',new T.BufferAttribute(GP,3));g.setAttribute('col',new T.BufferAttribute(CL,3));g.setAttribute('sz',new T.BufferAttribute(Z,1));
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{uT:{value:0},uC:{value:0},uA:{value:0}},
+  vertexShader:'attribute vec3 gp;attribute vec3 col;attribute float sz;uniform float uT;uniform float uC;uniform float uA;varying vec3 vc;void main(){float r=gp.x*uA*(1.0-uC*uC*.97);float ang=gp.y+uT*(2.5/(0.2+gp.x*.04))*(1.0+uC*5.0);vec3 p=vec3(cos(ang)*r,gp.z*(1.0-uC*.9),sin(ang)*r);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=min(sz*(1.0+uC*2.0)*(300.0/-mv.z),40.0);vc=col*(1.0+uC*2.0);}',
+  fragmentShader:'varying vec3 vc;void main(){float h=smoothstep(.5,.0,length(gl_PointCoord-.5));gl_FragColor=vec4(vc*h,h);}'});
+ const gm=new T.Points(g,m);gm.frustumCulled=false;gm.position.set(0,46,0);gm.rotation.x=.75;gm.rotation.z=.2;sc.add(gm);
+ const core=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshBasicMaterial({color:0xfff2c0,fog:false}));core.position.copy(gm.position);sc.add(core);
+ S3.zoom(75);S3.tilt(.5);S3.sh=1;const cn=$('cnt');cn.className='';let t=0,fired=false;
+ const f=dt=>{t+=dt;const uC=t<1.2?0:Math.min(1,(t-1.2)/3);m.uniforms.uT.value=t;m.uniforms.uA.value=Math.min(1,t);m.uniforms.uC.value=uC;core.scale.setScalar((2+uC*uC*16)*Math.min(1,t));gm.rotation.y+=dt*.2;
+  cn.innerHTML=t<1.2?'🌌 우리은하가 나타났다…':'💫 우리은하 붕괴 중… '+Math.round(uC*100)+'%';S3.sh=Math.max(S3.sh,uC*3);
+  if(t>=4.3&&!fired){fired=true;sc.remove(gm);sc.remove(core);g.dispose();cn.className='hide';boom3();yell();mvBurst();f.done=true}};AN.push(f)}
+function mvBurst(){const T=THREE,sc=S3.sc,N=200000,P=new Float32Array(N*3),V=new Float32Array(N*3),Z=new Float32Array(N),K=new Float32Array(N),L=new Float32Array(N);
+ for(let i=0;i<N;i++){P[i*3]=rnd(-3,3);P[i*3+1]=15+rnd(-3,3);P[i*3+2]=rnd(-3,3);const a=rnd(0,6.28),e=Math.asin(rnd(-1,1)),s=40+Math.pow(Math.random(),.8)*420;V[i*3]=Math.cos(a)*Math.cos(e)*s;V[i*3+1]=Math.sin(e)*s;V[i*3+2]=Math.sin(a)*Math.cos(e)*s;K[i]=i%3==0?1:0;Z[i]=K[i]?3+Math.random()*9:1.5+Math.random()*6;L[i]=.5+s/460*3.4+rnd(0,.5)}
+ const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='92px sans-serif';x.fillText('👶',64,70);x.fillText('🏠',192,70);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('vel',new T.BufferAttribute(V,3));g.setAttribute('sz',new T.BufferAttribute(Z,1));g.setAttribute('pick',new T.BufferAttribute(K,1));g.setAttribute('life',new T.BufferAttribute(L,1));
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},map:{value:new T.CanvasTexture(c)}},
+  vertexShader:'attribute vec3 vel;attribute float sz;attribute float pick;attribute float life;uniform float uT;varying float vP;varying float vF;void main(){vec3 p=position+vel*uT;float d=uT-life;vF=(d>0.0&&d<.3)?1.0:0.0;float s=sz;if(d>=.3)s=0.0;else if(d>0.0)s=sz*(3.0+d*20.0);s*=clamp(1.0-(uT-7.0)/2.0,0.0,1.0);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=min(s*(300.0/-mv.z),170.0);vP=pick;}',
+  fragmentShader:'uniform sampler2D map;varying float vP;varying float vF;void main(){vec2 q=gl_PointCoord-.5;float h=smoothstep(.5,.0,length(q));if(vF>.5){gl_FragColor=vec4(vec3(1.0,.55+.45*h,.15+.5*h)*(h*2.0),h);return;}vec4 c=texture2D(map,vec2((gl_PointCoord.x+vP)/2.0,1.0-gl_PointCoord.y));if(c.a<.1)discard;gl_FragColor=c;}'});
+ const pts=new T.Points(g,m);pts.frustumCulled=false;sc.add(pts);
+ const fb=[];for(let j=0;j<140;j++){const r=rnd(25,320),a=rnd(0,6.28),e=Math.asin(rnd(-.4,1)),m2=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:[0xff6a00,0xffd60a,0xffffff,0xff2200][j%4],transparent:true,opacity:.9,depthWrite:false,fog:false}));m2.position.set(Math.cos(a)*Math.cos(e)*r,15+Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r);m2.visible=false;sc.add(m2);fb.push({m:m2,d:.5+r/320*3.6+rnd(0,.5),mx:rnd(12,50)})}
+ S3.cam.far=4000;S3.cam.updateProjectionMatrix();setTimeout(()=>{S3.sh=12;S3.zoom(260)},10);
+ const cn=$('cnt');cn.className='';let t=0;
+ const f=dt=>{t+=dt;m.uniforms.uT.value=t;fb.forEach(o=>{const k=(t-o.d)/1.2;if(k<0)return;o.m.visible=k<1;o.m.scale.setScalar(1+k*o.mx);o.m.material.opacity=Math.max(0,.9*(1-k))});
+  cn.innerHTML=NM()+' '+slot(MV1,t)+'명 · 🏠 집 '+slot(MV2,t)+'채<small>우리은하가 터지며 아기와 집이 연쇄 폭발합니다</small>';
+  if(t>9.5){cn.className='hide';sc.remove(pts);g.dispose();fb.forEach(o=>sc.remove(o.m));f.done=true}};AN.push(f)}
+function eagles(){const T=THREE,sc=S3.sc,N=5000,P=[],C=[],W=[],br=[.36,.22,.1],wh=[.96,.96,.96],dk=[.2,.13,.07],yl=[1,.8,.1];
+ const tri=(a,b,c,col,x,y,z)=>{P.push(...a,...b,...c);for(let i=0;i<3;i++)C.push(...col);W.push(x||0,y||0,z||0)};
+ const Tl=[0,-.6,0],L=[-.12,0,0],R=[.12,0,0],U=[0,0,.12],D=[0,0,-.12],H=[0,.5,0];
+ tri(Tl,L,U,br);tri(Tl,U,R,br);tri(Tl,R,D,br);tri(Tl,D,L,br);tri(H,U,L,wh);tri(H,R,U,wh);tri(H,D,R,wh);tri(H,L,D,wh);
+ tri([-.16,-.95,0],[.16,-.95,0],[0,-.4,0],wh);tri([0,.7,0],[-.04,.5,.05],[.04,.5,.05],yl);
+ [-1,1].forEach(s=>{const F=[s*.1,.25,0],B=[s*.1,-.25,0],M=[s*.6,-.15,0],Tp=[s*1.25,.2,-.05];tri(F,B,M,dk,0,0,.5);tri(F,M,Tp,dk,0,.5,1);tri(B,M,[s*.95,-.5,0],dk,0,.5,.8)});
+ const g=new T.InstancedBufferGeometry(),off=new Float32Array(N*3),par=new Float32Array(N*4);
+ for(let i=0;i<N;i++){off[i*3]=rnd(-12,12);off[i*3+1]=-rnd(0,45);off[i*3+2]=rnd(-11,11);par[i*4]=rnd(14,42);par[i*4+1]=rnd(0,6.28);par[i*4+3]=rnd(1.2,2.8)}
+ g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('col',new T.Float32BufferAttribute(C,3));g.setAttribute('wing',new T.Float32BufferAttribute(W,1));g.setAttribute('off',new T.InstancedBufferAttribute(off,3));g.setAttribute('par',new T.InstancedBufferAttribute(par,4));g.instanceCount=N;
+ const m=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{uT:{value:0}},
+  vertexShader:'attribute vec3 col;attribute float wing;attribute vec3 off;attribute vec4 par;uniform float uT;varying vec3 vC;void main(){vec3 p=position*par.w;p.z+=wing*sin(uT*11.0+par.y)*.55*par.w;float a=par.y*3.7,c=cos(a),s=sin(a);p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);vec3 w=off+p;w.y+=par.x*uT;w.x+=sin(uT*.7+par.y*2.0)*2.0;w.z+=cos(uT*.6+par.y*3.0)*2.0;vC=col*(0.8+0.2*wing+0.15*sin(par.y));gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.0);}',
+  fragmentShader:'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}'});
+ const me=new T.Mesh(g,m);me.frustumCulled=false;sc.add(me);let t=0;const f=dt=>{t+=dt;m.uniforms.uT.value=t;if(t>16){sc.remove(me);g.dispose();f.done=true}};AN.push(f)}
+function storm(){const T=THREE,sc=S3.sc,N=120000,P=new Float32Array(N*3),V=new Float32Array(N*3),K=new Float32Array(N),Z=new Float32Array(N);
+ for(let i=0;i<N;i++){P[i*3]=rnd(-10,10);P[i*3+1]=rnd(.5,3);P[i*3+2]=rnd(-9,9);const a=rnd(0,6.28),e=Math.pow(Math.random(),.6)*1.45+.1,s=Math.pow(Math.random(),.7)*90+10;V[i*3]=Math.cos(a)*Math.cos(e)*s;V[i*3+1]=Math.sin(e)*s*.9+10;V[i*3+2]=Math.sin(a)*Math.cos(e)*s;K[i]=i%7==0?2:i%2;Z[i]=.8+Math.pow(Math.random(),4)*9}
+ const c=document.createElement('canvas');c.width=384;c.height=128;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='92px sans-serif';x.fillText('👶',64,70);x.fillText('😭',192,70);x.font='900 40px sans-serif';x.lineWidth=7;x.strokeStyle='#d00';x.fillStyle='#ffd60a';x.strokeText(NM(),320,66);x.fillText(NM(),320,66);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('vel',new T.BufferAttribute(V,3));g.setAttribute('pick',new T.BufferAttribute(K,1));g.setAttribute('sz',new T.BufferAttribute(Z,1));
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},map:{value:new T.CanvasTexture(c)}},
+  vertexShader:'attribute vec3 vel;attribute float pick;attribute float sz;uniform float uT;varying float vP;varying float vA;void main(){vec3 p=position+vel*uT;p.y-=6.0*uT*uT;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=p.y<-4.0?0.0:min(sz*(320.0/-mv.z),110.0);vP=pick;vA=clamp(1.0-(uT-7.0)/3.0,0.0,1.0);}',
+  fragmentShader:'uniform sampler2D map;varying float vP;varying float vA;void main(){vec4 c=texture2D(map,vec2((gl_PointCoord.x+vP)/3.0,1.0-gl_PointCoord.y));if(c.a<.1||vA<.01)discard;gl_FragColor=vec4(c.rgb,c.a*vA);}'});
+ const pts=new T.Points(g,m);pts.frustumCulled=false;sc.add(pts);const cn=$('cnt');cn.className='';let t=0;
+ const f=dt=>{t+=dt;m.uniforms.uT.value=t;const n=Math.floor(Math.pow(Math.min(1,t/4),.6)*35000000);cn.innerHTML=NM()+' '+n.toLocaleString('ko-KR')+'명!!!<small>수천만 명의 아기가 으앙~ 울며 날아갑니다 😭</small>';if(t>10){cn.className='hide';sc.remove(pts);g.dispose();f.done=true}};AN.push(f)}
+function cry(){try{const A=new(window.AudioContext||window.webkitAudioContext)(),m=A.createGain(),n=A.currentTime;m.gain.value=1.9*(+$('vol').value/100);m.connect(A.destination);
+ for(let i=0;i<10;i++){const o=A.createOscillator(),g=A.createGain(),l=A.createOscillator(),lg=A.createGain(),s=n+i*.25;o.type='sawtooth';o.frequency.value=rnd(420,900);l.frequency.value=rnd(4,8);lg.gain.value=rnd(40,120);l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.25,s+.3);g.gain.linearRampToValueAtTime(0,s+3);o.connect(g);g.connect(m);o.start(s);o.stop(s+3.2);l.start(s);l.stop(s+3.2)}}catch(e){}}
+function mega(){const sc=S3.sc,T=THREE,mk=(geo,col,op)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op}));sc.add(m);return m};if(!$('v3').classList.contains('hide')){storm();cry();eagles();if($('multi').checked)multiverse()}S3.sh=5;S3.zoom(62);sc.fog.near=60;sc.fog.far=240;
+ for(let i=0;i<34;i++){const m=mk(new T.SphereGeometry(1,16,12),[0xff3b00,0xff9500,0xffd60a,0xff0000][i%4],1);m.position.set(rnd(-12,12),rnd(0,8),rnd(-10,10));const mx=rnd(24,56),dl=i*.06;let t=0;const f=dt=>{t+=dt;if(t<dl)return;const k=(t-dl)/3.2;m.scale.setScalar(1+k*mx);m.position.y+=dt*4;m.material.opacity=Math.max(0,1-k);if(k>1){sc.remove(m);f.done=true}};AN.push(f)}
+ const rg=mk(new T.RingGeometry(.8,1.6,64),0xfff1b0,1);rg.rotation.x=-Math.PI/2;rg.position.y=.2;rg.material.side=2;let rt=0;const rf=dt=>{rt+=dt;rg.scale.setScalar(1+rt*110);rg.material.opacity=Math.max(0,1-rt/2.6);if(rt>2.6){sc.remove(rg);rf.done=true}};AN.push(rf);
+ const r2=mk(new T.RingGeometry(.8,2.4,64),0xff5a1f,1);r2.rotation.x=-Math.PI/2;r2.position.y=.3;r2.material.side=2;let r2t=-.5;const r2f=dt=>{r2t+=dt;if(r2t<0){r2.visible=false;return}r2.visible=true;r2.scale.setScalar(1+r2t*85);r2.material.opacity=Math.max(0,1-r2t/2.8);if(r2t>2.8){sc.remove(r2);r2f.done=true}};AN.push(r2f);
+ const pl=new T.PointLight(0xff8c1a,30,220);pl.position.set(0,8,0);sc.add(pl);let pt=0;const pf=dt=>{pt+=dt;pl.intensity=Math.max(0,30-pt*8);if(pt>3){sc.remove(pl);pf.done=true}};AN.push(pf);
+ const col=mk(new T.CylinderGeometry(6,10,1,16),0xff6a00,.9);let ct=0;const cf=dt=>{ct+=dt;const h=Math.min(ct*30,90);col.scale.y=h;col.position.y=h/2;col.material.opacity=Math.max(0,.9-ct*.25);if(ct>3.6){sc.remove(col);cf.done=true}};AN.push(cf);
+ const cap=mk(new T.SphereGeometry(1,20,16),0xffa31a,.85);let p2=0;const kf=dt=>{p2+=dt;cap.position.y=Math.min(p2*30,90)+6;cap.scale.setScalar(Math.min(1+p2*14,26));cap.material.opacity=Math.max(0,.85-p2*.2);if(p2>4.2){sc.remove(cap);kf.done=true}};AN.push(kf);
+ const db=[];for(let i=0;i<420;i++){const m=mk(new T.BoxGeometry(.3,.3,.3),[0xff4500,0xffd60a,0x444444,0xffffff][i%4],1);m.position.set(rnd(-6,6),1,rnd(-5,5));db.push({m,v:new T.Vector3(rnd(-40,40),rnd(20,70),rnd(-40,40)),r:rnd(-10,10)})}
+ let d0=0;const df=dt=>{d0+=dt;db.forEach(d=>{d.v.y-=dt*20;d.m.position.addScaledVector(d.v,dt);d.m.rotation.x+=d.r*dt;d.m.rotation.y+=d.r*dt});if(d0>8){db.forEach(d=>sc.remove(d.m));df.done=true}};AN.push(df);
+ sc.children.filter(o=>o.isGroup&&o!==S3.G&&o.position.y<10).forEach(o=>{o.userData.p=o.position.clone();const d=Math.hypot(o.position.x,o.position.z)+1,k=Math.min(1,30/d),v=new T.Vector3(o.position.x/d*55*k,rnd(24,54)*k+8,o.position.z/d*55*k),r=rnd(-5,5);const g=dt=>{v.y-=dt*20;o.position.addScaledVector(v,dt);o.rotation.x+=r*dt;o.rotation.z+=r*dt*.8;if(o.position.y<-40){sc.remove(o);S3.gone.push(o);g.done=true}};AN.push(g)});
+ sc.background=new T.Color(0xffffff);let bt=0;const bf=dt=>{bt+=dt;const k=Math.min(1,bt/1.5);sc.background.setRGB(1-k*.82,1-k*.96,1-k*.96);sc.fog.color.copy(sc.background);if(k>=1)bf.done=true};AN.push(bf)}
+function fs3(on){const e=$('v3');e.classList.toggle('fs',on);if(S3){const w=on?innerWidth:(e.clientWidth||600),h=on?innerHeight:360;S3.R.setSize(w,h);S3.cam.aspect=w/h;S3.cam.updateProjectionMatrix()}}
+function boom3(){mega();H.forEach(h=>{h.s='x';h.v.set(rnd(-30,30),rnd(30,70),rnd(-30,30));h.r=rnd(-8,8);h.body.material.color.set(0xff4500);h.baby.visible=true;h.lb.visible=false})}
+function view(k){$('v3').classList.toggle('hide',!k);$('grid').classList.toggle('hide',!!k);$('vc').classList.toggle('on',!k);$('v3b').classList.toggle('on',!!k);
+ if(k&&S3){const w=$('v3').clientWidth||600;S3.R.setSize(w,360);S3.cam.aspect=w/360;S3.cam.updateProjectionMatrix()}}
+function draw(ws){build3d(ws);$('grid').innerHTML=ws.map((w,i)=>`<div class="c" id="c${i}"><div class="e">👫</div>부부 ${i+1}<br><small>${'?'}</small></div>`).join('')}
+function run(){if(timer||REV)return;rd();REV=1;$('go').disabled=true;$('cr').scrollIntoView({behavior:'smooth',block:'center'});revealCrit(()=>{REV=0;$('go').disabled=false;$('msg').scrollIntoView({behavior:'smooth',block:'center'});runGo()})}
+function runGo(){if(timer)return;rd();const ws=mk();draw(ws);runN++;
+ const plan=ws.map(w=>yes(w)?1+Math.floor(Math.random()*15):0);LAST={ws,plan,per:perBirth()};
+ let t=0,b=0,sp=0,dead=false;$('go').disabled=true;$('tr').textContent=TR.toFixed(1);$('phase').textContent='정책 시행 중 · 0개월';$('baby').textContent='';$('msg').textContent='정책을 시행했습니다. 부부들이 고민하는 중…';$('sB').textContent=0;$('sW').textContent='?';
+ timer=setInterval(()=>{t++;$('phase').textContent='정책 시행 중 · '+t+'개월';
+  plan.forEach((p,i)=>{if(p==t&&!dead){b++;sp+=perBirth();const c=$('c'+i);c.className='c y pop';baby3(i);c.innerHTML='<div class="e">👶</div><b>'+NM()+'!</b><br><small>'+ws[i].n+'</small>';
+   $('baby').textContent='👶 '+(NM()+' ').repeat(Math.min(b,40)).trim()}});
+  $('sB').textContent=b;$('tr').textContent=Math.max(0,TR-sp).toFixed(1);if(sp>TR&&!dead){dead=true;clearInterval(timer);timer=null;$('go').disabled=false;$('phase').textContent='💥 국가 부도 · '+t+'개월차';rpt(ws,b,sp,1);boom();return}$('sT').textContent=tfr(b,24).toFixed(2);$('sS').textContent=status(tfr(b,24));
+  if(t>=15){clearInterval(timer);timer=null;$('go').disabled=false;
+   ws.forEach((w,i)=>{if(!plan[i]){const c=$('c'+i);c.className='c n';sad3(i);c.innerHTML='<div class="e">😔</div>미룸<br><small>'+w.n+'</small>'}});
+   $('sW').textContent=24-b;rpt(ws,b,sp);$('phase').textContent='시행 종료 · 15개월';
+   $('msg').textContent=b==0?'아기가 한 명도 태어나지 않았어요. 어떤 걱정이 가장 클지 😔 카드를 보세요.':b>=16?'마을에 '+NM()+' '+b+'명! 아기 울음소리가 가득합니다.':NM()+' '+b+'명. 망설이는 '+(24-b)+'쌍의 걱정 유형을 살펴보세요.';
+   const r=$('log').insertRow(-1);r.innerHTML=`<td>${runN}</td><td>${cfg.m}</td><td>${cfg.h}</td><td>${cfg.l}</td><td>${b}명</td><td>${tfr(b,24).toFixed(2)}</td>`}
+ },1000)}
+function exam(){if(REV)return;rd();REV=1;revealCrit(()=>{REV=0;examGo()},'ex')}
+function examGo(){rd();AW=[];const P={d:+$('sd').value,s:+$('ss').value,f:+$('sf').value};let cd=0,cs=0,cf=0;
+ for(let v=0;v<100;v++){let b=0;const ws=mk();AW.push(...ws);ws.forEach(w=>{if(yes(w))b++});if(b*perBirth()>TR)cd++;else if(b>=16)cs++;else cf++}
+ const sc=cd*P.d+cs*P.s+cf*P.f,g=sc>=97?'레전드':sc>=80?'S':sc>=70?'A':sc>=50?'B':sc>=1?'C':'등급 없음';best=Math.max(best,sc);EXR.unshift({sc,g,cd,cs,cf,t:new Date().toLocaleTimeString('ko-KR')});
+ $('ex').innerHTML=`<p>💥 국가 부도 <b>${cd}곳</b> · 👶 출산 성공 <b>${cs}곳</b> · 😔 출산 실패 <b>${cf}곳</b></p><p>점수 계산: ${cd}×${P.d} + ${cs}×${P.s} + ${cf}×${P.f} = <b>${sc}점</b></p><p class="msg" style="font-size:2rem;color:var(--${sc>=50?'ok':'bad'})">${sc>=1?'등급 ':''}${g}</p><small>최고 점수 ${best}점</small>${exrec()}${ana(AW,'🔍 형성평가 원인 분석 (마을 100곳 · 2,400쌍)',1)}`}
+function examOld(){rd();let b=0;for(let v=0;v<100;v++)mk().forEach(w=>{if(yes(w))b++});
+ const pct=b/2400*100,per=perBirth();if(b/100*per>TR){$('ex').innerHTML='<p class="msg" style="color:var(--bad)">💥 마을 평균 지출이 국고 '+TR+'억을 넘었습니다. 국가 부도!</p>';return}const ok=pct>=65&&per<=2.5;if(ok)best=Math.max(best,pct);
+ $('ex').innerHTML=`<p>태어난 원도윤: <b>${b}명 / 2,400쌍</b> (${pct.toFixed(1)}%) · 합계출산율 <b>${tfr(b,2400).toFixed(2)}</b> · 출산 1건당 <b>${per.toFixed(2)}억</b></p><p class="msg" style="color:var(--${ok?'ok':'bad'})">${ok?'✅ 합격! 지속 가능한 출산 정책이에요.'+(best?' 최고 기록 '+best.toFixed(1)+'%':''):pct<65?'❌ 출산이 부족해요. 어떤 걱정을 놓쳤는지 연습에서 확인하세요.':'❌ 출산은 늘었지만 예산이 너무 커요(2.5억 초과). 효율적인 조합을 찾아보세요.'}</p>`}
+</script><script src="../vpad.js" data-vpad='{"zoom": true, "pinch": true}'></script>
+</body></html>

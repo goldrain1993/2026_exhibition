@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GREEN FARM | 스마트팜 운영 센터</title>
+<style>
+:root{--bg:#f3f6f1;--card:#fff;--ink:#203329;--muted:#718078;--green:#23764d;--green2:#dff0e4;--line:#e3eae4;--orange:#df9c45;--red:#c95b51;--shadow:0 8px 28px #24432b0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans KR",system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:0}.app{min-height:100vh}.top{height:70px;background:#173d2d;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1440px)/2));position:sticky;top:0;z-index:5;box-shadow:0 3px 14px #102d1f22}.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.08em}.brandmark{width:38px;height:38px;border-radius:12px;background:#2e8054;display:grid;place-items:center;font-size:21px}.brand small{display:block;font-size:10px;letter-spacing:.16em;color:#b6d2c0;font-weight:600;margin-top:3px}.topright{display:flex;align-items:center;gap:18px;font-size:12px;color:#d4e7da}.live{color:#8be0a8}.wrap{max-width:1440px;margin:auto;padding:26px 24px 45px}.welcome{display:flex;justify-content:space-between;align-items:end;margin-bottom:22px;gap:15px}.eyebrow{color:var(--green);font-size:11px;font-weight:800;letter-spacing:.15em}.welcome h1{font-size:27px;margin:7px 0 5px;letter-spacing:-.04em}.welcome p{color:var(--muted);margin:0;font-size:13px}.date{color:var(--muted);font-size:12px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stat,.card{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}.stat{padding:17px 18px}.stathead{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.staticon{width:31px;height:31px;border-radius:10px;background:var(--green2);display:grid;place-items:center;font-size:16px}.stat strong{font-size:25px;display:block;margin:10px 0 3px;letter-spacing:-.04em}.stat small{font-size:11px;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,.85fr);gap:17px;align-items:start}.card{padding:19px;margin-bottom:17px}.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.cardhead h2{font-size:15px;margin:0}.sub{font-size:11px;color:var(--muted)}.farmscene{height:330px;border-radius:12px;overflow:hidden;position:relative;background:linear-gradient(180deg,#d9edf0 0%,#edf4e9 56%,#b7d4a9 56%,#9fc38e 100%);border:1px solid #d5e5d5}.sun{position:absolute;right:11%;top:25px;width:53px;height:53px;border-radius:50%;background:#ffe49b;box-shadow:0 0 35px #ffe49b88}.greenhouse{position:absolute;left:6%;right:6%;top:58px;height:220px;border:5px solid #7caa91;border-bottom:0;border-radius:110px 110px 0 0/75px 75px 0 0;background:linear-gradient(180deg,#ffffff80,#dcebdc50);overflow:hidden}.ghroof{position:absolute;left:50%;top:0;height:100%;border-left:3px solid #7caa91}.ghline{position:absolute;top:55%;left:0;right:0;border-top:3px solid #7caa91}.beds{position:absolute;bottom:0;left:0;right:0;height:46%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 13px;background:#789e63}.bed{border-radius:7px 7px 0 0;background:repeating-linear-gradient(90deg,#684d35 0 7px,#765b3d 7px 14px);display:flex;justify-content:space-around;align-items:end;padding:0 5px;position:relative}.plant{font-size:29px;filter:drop-shadow(0 2px 1px #34552a66);transition:.3s}.plant.grown{font-size:40px}.ground{position:absolute;bottom:0;left:0;right:0;height:55px;background:#85ad70}.scene-label{position:absolute;left:15px;top:13px;font-size:10px;letter-spacing:.1em;color:#52745b;font-weight:800}.scene-bottom{position:absolute;bottom:12px;left:15px;right:15px;display:flex;justify-content:space-between;font-size:11px;color:#31543b;font-weight:700}.progress{height:7px;background:#edf1ed;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:var(--green);border-radius:20px;transition:width .3s}.envgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:15px}.env{background:#f7f9f6;border:1px solid var(--line);border-radius:10px;padding:11px}.env label{font-size:11px;color:var(--muted)}.env b{display:block;font-size:18px;margin-top:5px}.tabs{display:flex;gap:5px;border-bottom:1px solid var(--line);margin:-2px 0 16px}.tab{background:none;padding:10px 13px;color:var(--muted);font-size:12px;border-bottom:2px solid transparent}.tab.active{color:var(--green);border-color:var(--green);font-weight:800}.pane{display:none}.pane.active{display:block}.control{margin:15px 0}.controltop{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}.controltop b{font-size:13px}input[type=range]{width:100%;accent-color:var(--green)}.rangehint{display:flex;justify-content:space-between;color:#9aa69e;font-size:10px}.btn{padding:10px 13px;border-radius:9px;font-size:12px;font-weight:750;transition:.15s}.primary{background:var(--green);color:white}.primary:hover{background:#185e3b}.outline{background:white;border:1px solid var(--line);color:var(--ink)}.soft{background:var(--green2);color:var(--green)}.btn:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.device{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line)}.device:last-child{border:0}.deviceicon{width:39px;height:39px;border-radius:11px;background:#f1f6f0;display:grid;place-items:center;font-size:20px}.deviceinfo{flex:1}.deviceinfo b{font-size:12px;display:block}.deviceinfo small{color:var(--muted);font-size:10px}.device button{font-size:10px;padding:8px 10px}.quality{background:#f6f9f5;padding:13px;border-radius:10px;margin-top:14px}.qualityrow{display:flex;justify-content:space-between;font-size:12px;font-weight:750;margin-bottom:9px}.quality p{font-size:10px;color:var(--muted);margin:8px 0 0}.runbox{background:#173d2d;color:white;border-radius:14px;padding:17px}.runbox h3{margin:0 0 5px;font-size:14px}.runbox p{font-size:11px;color:#b8d0c0;margin:0 0 14px}.runbuttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.runbox .primary{background:#4ca873;color:#fff}.runbox .outline{background:#ffffff16;color:white;border-color:#ffffff35}.runbox .speed{display:flex;gap:7px;margin-top:12px}.runbox .speed button{flex:1;padding:7px;background:#ffffff12;border:1px solid #ffffff30;color:#d6e9dc;border-radius:7px;font-size:10px}.runbox .speed button.active{background:#4ca873;border-color:#4ca873;color:white}.loglist{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:7px}.logitem{font-size:11px;color:var(--muted);padding:9px;background:#f7f9f6;border-radius:8px}.tag{font-size:10px;border-radius:20px;padding:5px 8px;background:#e5f4e9;color:#23764d;font-weight:800}.tag.warn{background:#fff0db;color:#a96c1d}.tag.bad{background:#fae8e6;color:#b84b43}.bottomgrid{display:grid;grid-template-columns:1fr 1fr;gap:17px}.select{padding:9px;border:1px solid var(--line);border-radius:8px;background:white;font-size:12px;width:100%;margin-top:8px}.hidden{display:none!important}.notice{font-size:11px;color:var(--muted);line-height:1.6}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#173d2d;color:white;padding:11px 17px;border-radius:9px;font-size:12px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:9}.toast.show{opacity:1}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.top{padding:0 16px}.wrap{padding:20px 14px}.welcome h1{font-size:22px}.envgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.topright .date{display:none}.farmscene{height:275px}.greenhouse{top:60px;height:180px}.bottomgrid{grid-template-columns:1fr}.stat{padding:13px}.stat strong{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top"><div class="brand"><div class="brandmark">🌱</div><div>GREEN FARM<small>SMART AGRICULTURE PLATFORM</small></div></div><div class="topright"><span class="date" id="topDate"></span><span class="live">● 시스템 준비</span></div></header>
+<main class="wrap">
+<div class="welcome"><div><div class="eyebrow">FARM MANAGEMENT / DASHBOARD</div><h1>스마트팜 운영 센터</h1><p>농장 환경을 직접 설정하고 작물의 성장을 관리하세요.</p></div><div class="date">GREENHOUSE A · TOMATO FARM</div></div>
+<section class="stats">
+<div class="stat"><div class="stathead">운영 일차 <span class="staticon">📅</span></div><strong id="day">01일차</strong><small>전체 운영 기간 30일</small></div>
+<div class="stat"><div class="stathead">보유 예산 <span class="staticon">💰</span></div><strong id="money">₩1,000,000</strong><small id="moneyChange">초기 운영 자금</small></div>
+<div class="stat"><div class="stathead">작물 건강도 <span class="staticon">💚</span></div><strong id="health">100%</strong><small>작물 생육 상태</small></div>
+<div class="stat"><div class="stathead">작물 성장률 <span class="staticon">🌿</span></div><strong id="growth">0%</strong><small>수확 목표 100%</small></div>
+</section>
+<div class="layout">
+<div>
+<section class="card">
+<div class="cardhead"><h2>🌿 재배 구역 모니터링</h2><span class="tag" id="farmStatus">정상 운영 대기</span></div>
+<div class="farmscene"><div class="sun"></div><div class="scene-label">GREENHOUSE A · LIVE VIEW</div><div class="greenhouse"><div class="ghroof"></div><div class="ghline"></div><div class="beds" id="beds"><div class="bed"><span class="plant">🌱</span><span class="plant">🌱</span><span class="plant">🌱</span></div><div class="bed"><span class="plant">🌱</span><span class="plant">🌱</span><span class="plant">🌱</span></div><div class="bed"><span class="plant">🌱</span><span class="plant">🌱</span><span class="plant">🌱</span></div></div></div><div class="ground"></div><div class="scene-bottom"><span id="sceneCrop">🍅 토마토 재배 구역</span><span id="sceneStage">발아 전</span></div></div>
+<div style="display:flex;justify-content:space-between;font-size:11px;margin:15px 0 7px"><b>전체 생육 진행률</b><b id="progressText">0%</b></div><div class="progress"><span id="progressBar" style="width:0%"></span></div>
+<div class="envgrid"><div class="env"><label>🌡 온도</label><b id="vtemp">24°C</b></div><div class="env"><label>💧 습도</label><b id="vhum">65%</b></div><div class="env"><label>☀ 조명</label><b id="vlight">75%</b></div><div class="env"><label>🚿 급수</label><b id="vwater">70%</b></div></div>
+</section>
+<section class="card">
+<div class="cardhead"><h2>농장 운영 설정</h2><span class="sub">CONTROL PANEL</span></div>
+<div class="tabs"><button class="tab active" data-tab="environment">환경 제어</button><button class="tab" data-tab="equipment">장비 설치</button><button class="tab" data-tab="resources">자원 관리</button></div>
+<div class="pane active" id="environment">
+<div class="control"><div class="controltop"><label>🌡️ 온도 설정</label><b id="tempVal">24°C</b></div><input id="temp" type="range" min="5" max="45" value="24"><div class="rangehint"><span>5°C</span><span>45°C</span></div></div>
+<div class="control"><div class="controltop"><label>💧 습도 설정</label><b id="humVal">65%</b></div><input id="hum" type="range" min="10" max="100" value="65"><div class="rangehint"><span>10%</span><span>100%</span></div></div>
+<div class="control"><div class="controltop"><label>☀️ 조명 세기</label><b id="lightVal">75%</b></div><input id="light" type="range" min="0" max="100" value="75"><div class="rangehint"><span>0%</span><span>100%</span></div></div>
+<div class="control"><div class="controltop"><label>🚿 급수량</label><b id="waterVal">70%</b></div><input id="water" type="range" min="0" max="100" value="70"><div class="rangehint"><span>0%</span><span>100%</span></div></div>
+<button class="btn soft" id="recommended">✦ 작물별 권장 환경 적용</button>
+<div class="quality"><div class="qualityrow"><span>환경 적합도</span><span id="score">100 / 100</span></div><div class="progress"><span id="scoreBar" style="width:100%"></span></div><p id="advice">환경이 작물 생육에 적합합니다.</p></div>
+</div>
+<div class="pane" id="equipment">
+<p class="notice">장비를 구매하면 농장에 설치됩니다. 장비는 환경 관리 효율을 높여줍니다.</p>
+<div id="deviceList"></div>
+</div>
+<div class="pane" id="resources">
+<div class="controltop"><label>💧 물 저장 탱크</label><b id="tankText">100%</b></div><div class="progress"><span id="tankBar" style="width:100%"></span></div>
+<div class="controltop" style="margin-top:18px"><label>⚡ 누적 전력 사용량</label><b id="power">0 kWh</b></div>
+<div class="controltop" style="margin-top:18px"><label>📦 예상 수확량</label><b id="harvest">0 kg</b></div>
+<div style="margin-top:20px"><label class="notice">재배 작물 선택</label><select id="crop" class="select"><option value="tomato">🍅 토마토</option><option value="lettuce">🥬 상추</option><option value="strawberry">🍓 딸기</option></select></div>
+<p class="notice">작물을 변경하면 성장률과 건강도가 초기화됩니다. 환경 권장값도 작물에 맞춰 조절하세요.</p>
+</div>
+</section>
+<div class="bottomgrid">
+<section class="card"><div class="cardhead"><h2>📊 운영 성과</h2></div><div class="controltop"><span>생육 건강도</span><b id="health2">100%</b></div><div class="progress"><span id="healthBar" style="width:100%"></span></div><div class="controltop" style="margin-top:16px"><span>환경 적합도</span><b id="score2">100점</b></div><div class="progress"><span id="scoreBar2" style="width:100%"></span></div><p class="notice" style="margin-top:13px">환경을 안정적으로 유지하고 물과 예산을 관리해 보세요.</p></section>
+<section class="card"><div class="cardhead"><h2>📝 최근 운영 기록</h2><span class="sub">ACTIVITY</span></div><div class="loglist" id="logs"><div class="logitem">농장 시스템이 준비되었습니다.</div></div></section>
+</div>
+</div>
+<aside>
+<section class="runbox">
+<h3>시뮬레이션 컨트롤</h3><p>시간을 진행해 작물의 성장 결과를 확인하세요.</p>
+<div class="runbuttons"><button class="btn primary" id="start">▶ 시작</button><button class="btn outline" id="pause">Ⅱ 일시정지</button></div>
+<button class="btn outline full" id="next" style="margin-top:9px">⏩ 하루 진행</button>
+<div class="speed"><button class="active" data-speed="1">1배속</button><button data-speed="2">2배속</button><button data-speed="4">4배속</button></div>
+<div style="display:flex;justify-content:space-between;font-size:10px;color:#c1d7c9;margin-top:13px"><span id="runState">현재 상태: 대기 중</span><span>30일 목표</span></div>
+</section>
+<section class="card"><div class="cardhead"><h2>🧰 설치된 장비</h2><span class="sub" id="deviceCount">0개 설치</span></div><div id="installed"><p class="notice">아직 설치된 장비가 없습니다.</p></div></section>
+<section class="card"><div class="cardhead"><h2>🎯 농장 운영 목표</h2></div><div style="font-size:12px;line-height:2"><div>① 작물 성장률 100% 달성</div><div>② 건강도 70% 이상 유지</div><div>③ 30일 이내 수확 성공</div><div>④ 예산을 효율적으로 사용</div></div><div class="progress" style="margin-top:12px"><span id="goalBar" style="width:0%"></span></div><p class="notice" id="goalText">수확 목표까지 100% 남았습니다.</p></section>
+<section class="card"><button class="btn outline full" id="reset">↻ 농장 전체 초기화</button><p class="notice" style="margin:12px 0 0">이 시뮬레이터는 학습용 가상 모델이며 실제 작물 생육 데이터를 단순화해 표현합니다.</p></section>
+</aside>
+</div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const crops={tomato:{name:'토마토',icon:'🍅',t:24,h:65,l:75,w:70},lettuce:{name:'상추',icon:'🥬',t:20,h:70,l:55,w:55},strawberry:{name:'딸기',icon:'🍓',t:21,h:65,l:70,w:65}};
+const devices=[['thermo','🌡️','온도 조절기','온도를 안정적으로 유지합니다.',100000],['humid','💦','자동 가습기','습도 조절 효율을 높입니다.',80000],['lamp','💡','스마트 조명','작물에 필요한 빛을 공급합니다.',120000],['irrigation','🚿','자동 급수기','급수 효율을 개선합니다.',90000],['sensor','📡','환경 센서','환경 상태를 정밀하게 확인합니다.',60000]];
+let day=1,money=1000000,health=100,growth=0,tank=100,power=0,installed=new Set(),running=false,timer=null,speed=1,logs=[],crop='tomato',finished=false;
+const fmt=n=>'₩'+n.toLocaleString('ko-KR');
+const v=id=>+$(id).value;
+function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
+function addLog(s){logs.unshift(`${String(day).padStart(2,'0')}일차 · ${s}`);logs=logs.slice(0,10);$('logs').innerHTML=logs.map(x=>`<div class="logitem">${x}</div>`).join('')}
+function score(){let c=crops[crop];return Math.max(0,Math.round(100-Math.abs(v('temp')-c.t)*3-Math.abs(v('hum')-c.h)*.55-Math.abs(v('light')-c.l)*.35-Math.abs(v('water')-c.w)*.45))}
+function stage(){return growth>=100?'수확 완료':growth>=75?'열매 성장':growth>=45?'꽃이 피는 중':growth>=15?'잎이 자라는 중':'발아 전'}
+function render(){
+ let s=score(),c=crops[crop];
+ $('day').textContent=String(day).padStart(2,'0')+'일차';$('money').textContent=fmt(money);$('health').textContent=health+'%';$('growth').textContent=Math.floor(growth)+'%';
+ $('vtemp').textContent=v('temp')+'°C';$('vhum').textContent=v('hum')+'%';$('vlight').textContent=v('light')+'%';$('vwater').textContent=v('water')+'%';
+ $('tempVal').textContent=v('temp')+'°C';$('humVal').textContent=v('hum')+'%';$('lightVal').textContent=v('light')+'%';$('waterVal').textContent=v('water')+'%';
+ $('score').textContent=s+' / 100';$('score2').textContent=s+'점';$('scoreBar').style.width=s+'%';$('scoreBar2').style.width=s+'%';
+ $('advice').textContent=s>=85?'환경이 작물 생육에 적합합니다.':s>=65?'환경을 조금 조정하면 더 좋은 성장을 기대할 수 있습니다.':'환경이 적합하지 않습니다. 설정을 다시 조절하세요.';
+ $('health2').textContent=health+'%';$('healthBar').style.width=health+'%';$('tankText').textContent=tank+'%';$('tankBar').style.width=tank+'%';$('power').textContent=power+' kWh';$('harvest').textContent=Math.floor(growth/100*30)+' kg';
+ $('progressText').textContent=Math.floor(growth)+'%';$('progressBar').style.width=growth+'%';$('sceneCrop').textContent=c.icon+' '+c.name+' 재배 구역';$('sceneStage').textContent=stage();
+ $('farmStatus').textContent=running?'시뮬레이션 실행 중':health<40?'작물 관리 필요':finished?'수확 완료':'정상 운영 대기';
+ $('farmStatus').className='tag'+(health<40?' bad':s<65?' warn':'');
+ $('beds').querySelectorAll('.plant').forEach(p=>{p.textContent=growth>=75?c.icon:growth>=35?'🌿':'🌱';p.classList.toggle('grown',growth>=35)});
+ $('deviceCount').textContent=installed.size+'개 설치';$('deviceList').innerHTML=devices.map(([id,icon,name,desc,cost])=>`<div class="device"><div class="deviceicon">${icon}</div><div class="deviceinfo"><b>${name}</b><small>${desc}<br>${fmt(cost)}</small></div><button class="btn ${installed.has(id)?'soft':'outline'}" data-buy="${id}" ${installed.has(id)||money<cost?'disabled':''}>${installed.has(id)?'설치 완료':'구매'}</button></div>`).join('');
+ $('installed').innerHTML=installed.size?devices.filter(d=>installed.has(d[0])).map(d=>`<div class="device"><div class="deviceicon">${d[1]}</div><div class="deviceinfo"><b>${d[2]}</b><small>정상 작동 중</small></div><span class="tag">ON</span></div>`).join(''):'<p class="notice">아직 설치된 장비가 없습니다.</p>';
+ $('goalBar').style.width=growth+'%';$('goalText').textContent=growth>=100?'수확 목표를 달성했습니다!':'수확 목표까지 '+(100-Math.floor(growth))+'% 남았습니다.';
+ $('runState').textContent='현재 상태: '+(running?'실행 중':'대기 중');
+ $('start').disabled=running||finished||day>30||health<=0;
+ $('pause').disabled=!running;
+ $('topDate').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+}
+function stop(){running=false;clearInterval(timer);timer=null;render()}
+function finish(success){stop();finished=true;render();toast(success?'🎉 수확에 성공했습니다!':'재배가 종료되었습니다.');addLog(success?'수확 성공! 판매 수익 150,000원을 획득했습니다.':'작물 건강도 저하로 재배 종료')}
+function advance(){
+ if(finished||day>30||health<=0)return;
+ let s=score(),w=v('water');
+ if(w>tank){health=Math.max(0,health-13);addLog('물 저장량 부족! 급수가 중단되었습니다.')}
+ else{
+  let bonus=installed.size*.45;
+  health=Math.max(0,Math.min(100,health+(s>=80?1:s>=65?0:-Math.max(1,Math.ceil((65-s)/9)))));
+  let waterUse=Math.max(2,Math.round(w/18));tank=Math.max(0,tank-waterUse);
+  growth=Math.min(100,growth+Math.max(.3,s/100*5+bonus)*(health>0?1:0));
+  power+=3+installed.size*2;
+  addLog(`환경 점수 ${s}점 · 성장률 ${growth.toFixed(1)}% · 건강도 ${health}%`);
+ }
+ day++;
+ if(growth>=100){money+=150000;finish(true);return}
+ if(health<=0){finish(false);return}
+ if(day>30){stop();finished=true;render();toast('30일 운영이 종료되었습니다.');addLog('최종 성장률 '+Math.floor(growth)+'%');return}
+ render();
+}
+function start(){if(finished||day>30||health<=0)return;running=true;clearInterval(timer);timer=setInterval(advance,4000/speed);render();addLog('시뮬레이션 시작')}
+$('start').onclick=start;$('pause').onclick=()=>{stop();addLog('시뮬레이션 일시정지')};$('next').onclick=()=>{if(!running)advance();else toast('하루 진행은 일시정지 후 이용하세요.')};
+document.querySelectorAll('.speed button').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('.speed button').forEach(x=>x.classList.toggle('active',x===b));if(running)start()});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
+['temp','hum','light','water'].forEach(id=>$(id).oninput=render);
+$('recommended').onclick=()=>{let c=crops[crop];$('temp').value=c.t;$('hum').value=c.h;$('light').value=c.l;$('water').value=c.w;render();addLog('작물 권장 환경을 적용했습니다.')};
+$('deviceList').onclick=e=>{let b=e.target.closest('[data-buy]');if(!b)return;let d=devices.find(x=>x[0]===b.dataset.buy);if(!d||installed.has(d[0])||money<d[4])return;money-=d[4];installed.add(d[0]);addLog(d[2]+' 구매 및 설치 완료');render();toast(d[2]+' 설치 완료')};
+$('crop').onchange=()=>{if(!confirm('작물을 변경하면 현재 성장률이 초기화됩니다. 계속할까요?')){$('crop').value=crop;return}stop();crop=$('crop').value;growth=0;health=100;finished=false;let c=crops[crop];$('temp').value=c.t;$('hum').value=c.h;$('light').value=c.l;$('water').value=c.w;addLog(c.name+' 재배를 시작합니다.');render()};
+$('reset').onclick=()=>{if(!confirm('예산, 장비, 성장 기록을 모두 초기화할까요?'))return;stop();day=1;money=1000000;health=100;growth=0;tank=100;power=0;installed.clear();logs=[];finished=false;crop='tomato';$('crop').value=crop;$('temp').value=24;$('hum').value=65;$('light').value=75;$('water').value=70;addLog('농장이 초기화되었습니다.');render();toast('농장 초기화 완료')};
+addLog('스마트팜 운영 시스템이 준비되었습니다.');render();
+})();
+</script>
+</body>
+</html>

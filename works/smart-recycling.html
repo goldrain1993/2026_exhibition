@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스마트 분리수거 연구소 · EXTREME HARD 모드</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #162032;
+    --panel-2: #0f172a;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --safe: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, 'Malgun Gothic', sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 14px 24px; background: #020617; border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 1.15rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .badge-extreme {
+    background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid var(--danger);
+    padding: 3px 10px; border-radius: 99px; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.03em;
+  }
+  .sound-btn {
+    cursor: pointer; font-size: 0.84rem; color: #cbd5e1; background: #1e293b;
+    border: 1px solid #475569; padding: 6px 12px; border-radius: 8px;
+  }
+  .layout {
+    display: grid; grid-template-columns: 1fr 400px; gap: 16px;
+    padding: 16px; max-width: 1420px; margin: 0 auto;
+  }
+  @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid #475569;
+    background: var(--bg); color: var(--muted); cursor: pointer; font-weight: 700; font-size: 0.88rem;
+  }
+  .tab-btn.active { background: var(--accent); color: #020617; border-color: var(--accent); }
+  .hidden { display: none !important; }
+
+  .sim-stage {
+    position: relative; background: #020617; border-radius: 12px; padding: 18px;
+    border: 2px solid var(--border); min-height: 300px; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .sim-stage.alert-flash { border-color: var(--danger); box-shadow: 0 0 28px rgba(239,68,68,0.65); }
+  .sim-stage.safe-flash { border-color: var(--safe); box-shadow: 0 0 20px rgba(34,197,94,0.45); }
+
+  .alert-banner {
+    text-align: center; padding: 10px 12px; border-radius: 8px; font-weight: 800; font-size: 0.96rem;
+    margin-bottom: 18px; background: #1e293b; color: var(--muted);
+  }
+  .alert-banner.danger { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid var(--danger); }
+  .alert-banner.safe { background: rgba(34,197,94,0.2); color: #86efac; border: 1px solid var(--safe); }
+
+  .belt-wrap {
+    display: flex; align-items: center; justify-content: space-between; position: relative;
+    height: 156px; background: repeating-linear-gradient(90deg,#1e293b 0 22px,#0f172a 22px 44px);
+    border-radius: 10px; padding: 0 24px; border: 2px solid #475569; margin-top: 8px;
+  }
+  .gate {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 12px; transform: translateX(-50%);
+    background: linear-gradient(180deg, #38bdf8, #0284c7); box-shadow: 0 0 18px rgba(56,189,248,0.75);
+  }
+  .gate-label {
+    position: absolute; left: 50%; top: -22px; transform: translateX(-50%);
+    font-size: 0.78rem; color: var(--accent); font-weight: 700; white-space: nowrap;
+  }
+  .item-box {
+    position: relative; z-index: 2; width: 132px; height: 118px; border-radius: 14px;
+    background: #334155; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 2.3rem; border: 3px solid #64748b; transition: transform 0.25s;
+  }
+  .item-box small { font-size: 0.74rem; margin-top: 4px; color: var(--text); text-align: center; padding: 0 6px; font-weight: 700; }
+  .bins { display: flex; flex-direction: column; gap: 10px; z-index: 2; }
+  .bin {
+    padding: 10px 14px; border-radius: 10px; font-weight: 700; font-size: 0.85rem;
+    min-width: 132px; text-align: center; border: 2px solid transparent;
+  }
+  .bin.recycle { background: rgba(34,197,94,0.18); border-color: var(--safe); color: #86efac; }
+  .bin.trash { background: rgba(239,68,68,0.18); border-color: var(--danger); color: #fca5a5; }
+
+  .live-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip {
+    font-size: 0.76rem; padding: 4px 10px; border-radius: 99px;
+    background: #0f172a; border: 1px solid #475569; color: #cbd5e1;
+  }
+  .chip.over { background: rgba(239,68,68,0.22); border-color: var(--danger); color: #fca5a5; font-weight: 700; }
+
+  .guide-box {
+    margin-top: 12px; padding: 10px 14px; border-radius: 8px;
+    background: var(--bg); border-left: 4px solid var(--accent); font-size: 0.88rem; line-height: 1.45;
+  }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .kpi { background: var(--bg); padding: 10px; border-radius: 10px; text-align: center; border: 1px solid var(--border); }
+  .kpi .num { font-size: 1.4rem; font-weight: 800; }
+  .kpi .lbl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+  .section-title { font-size: 0.94rem; font-weight: 700; margin: 12px 0 8px; color: var(--accent); }
+  .sensor-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .sensor-card.off { opacity: 0.45; }
+  .sensor-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.9rem; }
+  .sensor-desc { font-size: 0.74rem; color: var(--muted); margin: 4px 0 8px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+  .logic-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 8px; }
+  .logic-btn {
+    padding: 8px 6px; border-radius: 8px; border: 1px solid #475569; background: var(--bg);
+    color: var(--text); cursor: pointer; font-weight: 700; font-size: 0.82rem;
+  }
+  .logic-btn.active { background: var(--warn); color: #020617; border-color: var(--warn); }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 120px; gap: 8px; margin-top: 8px; }
+  .btn-main {
+    width: 100%; padding: 12px; border: none; border-radius: 10px;
+    cursor: pointer; font-weight: 800; font-size: 0.94rem;
+  }
+  .btn-start { background: var(--safe); color: #020617; }
+  .btn-start:hover { filter: brightness(1.06); }
+  .btn-reset { background: #334155; color: #f8fafc; border: 1px solid #475569; }
+  .btn-eval { background: var(--accent); color: #020617; margin-top: 8px; }
+
+  .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .filter-btn {
+    padding: 6px 11px; border-radius: 99px; border: 1px solid #475569; background: var(--bg);
+    color: var(--muted); cursor: pointer; font-size: 0.78rem; font-weight: 700;
+  }
+  .filter-btn.active { background: var(--accent); color: #020617; border-color: var(--accent); }
+
+  .log-item { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 0.83rem; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+  .bar-track { position: relative; flex: 1; height: 10px; background: #334155; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; }
+  .bar-th { position: absolute; top: 0; bottom: 0; width: 2px; background: #f8fafc; box-shadow: 0 0 4px #000; }
+
+  .badge { padding: 2px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+  .b-ok { background: rgba(34,197,94,0.2); color: #86efac; }
+  .b-miss { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .b-fp { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .b-tn { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>♻️ 스마트 분리수거 연구소 <span class="badge-extreme">EXTREME HARD · 복합 함정 9종</span></h1>
+    <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">±5 경계선 노이즈 & 고난도 위장 함정! 직접 센서를 설치하고 N개 이상 논리를 설계하세요.</div>
+  </div>
+  <button type="button" id="soundToggle" class="sound-btn">🔊 효과음 ON</button>
+</header>
+
+<div class="layout">
+  <div class="card">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="sim">🎥 시뮬레이션</button>
+      <button type="button" class="tab-btn" data-tab="bank">📊 데이터뱅크</button>
+      <button type="button" class="tab-btn" data-tab="eval">🏆 형성평가 (100회)</button>
+    </div>
+
+    <!-- 시뮬레이션 탭 -->
+    <div id="tab-sim">
+      <div class="sim-stage" id="simStage">
+        <div class="alert-banner" id="alertBanner">오른쪽에서 센서를 설치하고 기준값을 정한 뒤 [시뮬레이션 시작]을 누르세요.</div>
+        <div class="belt-wrap">
+          <div class="gate-label">4센서 AI 스캔 게이트</div>
+          <div class="gate"></div>
+          <div class="item-box" id="itemBox">
+            <span id="itemEmoji">📦</span>
+            <small id="itemName">대기 중</small>
+          </div>
+          <div class="bins">
+            <div class="bin recycle">♻️ 재활용함<br><span id="cntRecycle">0</span>개</div>
+            <div class="bin trash">🗑️ 일반/세척함<br><span id="cntTrash">0</span>개</div>
+          </div>
+        </div>
+        <div class="live-chips" id="liveChips"></div>
+        <div class="guide-box" id="guideBox">
+          💡 <strong>EXTREME HARD 팁:</strong> 갈색 유리병·젖은 페트·압착 페트·검은 라벨 캔·반투명 유리컵 같은 <strong>정상품 함정 5종</strong>과 <strong>위장 오염품 4종</strong>이 ±5 노이즈와 함께 등장합니다. <strong>N개 이상</strong> 조건을 조합해 구분하세요!
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="num" style="color:var(--safe)" id="kCaught">0</div><div class="lbl">오염 적발</div></div>
+        <div class="kpi"><div class="num" style="color:var(--danger)" id="kMiss">0</div><div class="lbl">오염 놓침</div></div>
+        <div class="kpi"><div class="num" style="color:var(--warn)" id="kFp">0</div><div class="lbl">억울한 의심</div></div>
+        <div class="kpi"><div class="num" style="color:var(--accent)" id="kProgress">0/20</div><div class="lbl">진행 품목</div></div>
+      </div>
+    </div>
+
+    <!-- 데이터뱅크 탭 -->
+    <div id="tab-bank" class="hidden">
+      <div style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">
+        흰색 수직선(<code>#f8fafc</code>)이 내가 설정한 기준값입니다. 필터로 함정과 놓친 오염품을 분석하세요.
+      </div>
+      <div class="filter-row" id="filterRow">
+        <button type="button" class="filter-btn active" data-filter="all">전체</button>
+        <button type="button" class="filter-btn" data-filter="caught">오염 적발</button>
+        <button type="button" class="filter-btn" data-filter="miss">오염 놓침</button>
+        <button type="button" class="filter-btn" data-filter="fp">억울한 의심</button>
+        <button type="button" class="filter-btn" data-filter="tn">정상 통과</button>
+      </div>
+      <div id="bankList" style="color:var(--muted);font-size:0.88rem;">아직 기록이 없습니다. 시뮬레이션을 먼저 실행해 주세요.</div>
+    </div>
+
+    <!-- 형성평가 탭 -->
+    <div id="tab-eval" class="hidden">
+      <div style="font-size:0.88rem;margin-bottom:12px;line-height:1.5;">
+        현재 설계로 처음 보는 <strong>쓰레기 100개(오염품 35개, 정상품 65개 · 복합 함정 9종 + ±5 노이즈)</strong>를 검증합니다.<br>
+        <span style="color:var(--warn);font-size:0.82rem;">※ EXTREME 등급 기준: LEGEND 95점+ / MASTER 88점+ / EXPERT 75점+ / TRAINEE 75점 미만</span>
+      </div>
+      <button type="button" class="btn-main btn-eval" id="btnEval">🏆 100회 형성평가 실행하기</button>
+      <div id="evalResult" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <!-- 우측 제어판 -->
+  <div class="card">
+    <div class="section-title">① 센서 직접 설치 (ON/OFF) & 기준값 (10~95)</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
+      설치된 센서: <strong id="activeCount" style="color:var(--accent)">4</strong> / 4개 · 기준값 이상이면 <strong>위험</strong>
+    </div>
+    <div id="sensorControls"></div>
+
+    <div class="section-title">② 위험 경보 조건 (N개 이상)</div>
+    <div class="logic-grid">
+      <button type="button" class="logic-btn" data-logic="OR">하나라도 (OR)</button>
+      <button type="button" class="logic-btn" data-logic="AND">모두 (AND)</button>
+      <button type="button" class="logic-btn active" data-logic="N">N개 이상</button>
+    </div>
+    <div id="nControl" style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-bottom:8px;">
+      <span>위험 센서가</span>
+      <input type="number" id="nInput" min="1" max="4" value="2" style="width:56px;padding:5px;border-radius:6px;background:#0b1120;color:#fff;border:1px solid #475569;text-align:center;font-weight:700;">
+      <span>개 이상이면 위험 신호 발령</span>
+    </div>
+
+    <div class="section-title">③ 시뮬레이션 제어</div>
+    <div class="btn-row">
+      <button type="button" class="btn-main btn-start" id="btnStart">▶ 시뮬레이션 시작 (20개)</button>
+      <button type="button" class="btn-main btn-reset" id="btnReset">↺ 초기화/중지</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const SENSORS = [
+    { key: 'weight', name: '⚖️ 무게·밀도', desc: '내용물 잔류 시 높음 (함정: 갈색 유리병·반투명 컵)', th: 60, on: true },
+    { key: 'dirt', name: '🧪 오염도·탁도', desc: '기름·국물·곰팡이 (함정: 어두운 라벨·갈색병)', th: 58, on: true },
+    { key: 'ir', name: '📡 적외선·이물질', desc: '비닐·알루미늄 코팅 (함정: 물기 묻은 정상 페트)', th: 60, on: true },
+    { key: 'deform', name: '🔧 변형·파손도', desc: '파손·이물 압착 (함정: 잘 밟아 압착한 페트)', th: 65, on: true }
+  ];
+
+  let logicMode = 'N';
+  let soundOn = true;
+  let simLogs = [];
+  let running = false;
+  let stopFlag = false;
+  let activeFilter = 'all';
+
+  function rnd(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function clampNoise(val) {
+    const n = val + rnd(-5, 5);
+    return Math.max(5, Math.min(99, n));
+  }
+
+  function beep(freq, dur) {
+    if (!soundOn) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function updateNBounds() {
+    const active = Math.max(1, SENSORS.filter(s => s.on).length);
+    const nInput = document.getElementById('nInput');
+    nInput.max = String(active);
+    if (Number(nInput.value) > active) nInput.value = String(active);
+    if (Number(nInput.value) < 1) nInput.value = '1';
+  }
+
+  function renderSensors() {
+    const wrap = document.getElementById('sensorControls');
+    wrap.innerHTML = '';
+    let activeCount = 0;
+
+    SENSORS.forEach((s, i) => {
+      if (s.on) activeCount++;
+      const card = document.createElement('div');
+      card.className = 'sensor-card' + (s.on ? '' : ' off');
+      card.innerHTML = `
+        <div class="sensor-head">
+          <span>${s.name}</span>
+          <label style="font-size:0.78rem;cursor:pointer;">
+            <input type="checkbox" data-idx="${i}" class="sensor-toggle" ${s.on ? 'checked' : ''}> 설치
+          </label>
+        </div>
+        <div class="sensor-desc">${s.desc}</div>
+        <div class="slider-row">
+          <input type="range" min="10" max="95" value="${s.th}" data-idx="${i}" class="sensor-range" ${s.on ? '' : 'disabled'}>
+          <strong id="thVal-${i}" style="width:32px;text-align:right;color:var(--accent)">${s.th}</strong>
+        </div>`;
+      wrap.appendChild(card);
+    });
+
+    document.getElementById('activeCount').textContent = String(activeCount);
+    updateNBounds();
+
+    wrap.querySelectorAll('.sensor-toggle').forEach(el => {
+      el.addEventListener('change', e => {
+        const idx = Number(e.target.dataset.idx);
+        SENSORS[idx].on = e.target.checked;
+        renderSensors();
+      });
+    });
+
+    wrap.querySelectorAll('.sensor-range').forEach(el => {
+      el.addEventListener('input', e => {
+        const idx = Number(e.target.dataset.idx);
+        SENSORS[idx].th = Number(e.target.value);
+        document.getElementById(`thVal-${idx}`).textContent = e.target.value;
+      });
+    });
+  }
+
+  function switchTab(tab) {
+    ['sim', 'bank', 'eval'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+    if (tab === 'bank') renderBank();
+  }
+
+  function generateItem(isDirtyForced) {
+    const isDirty = typeof isDirtyForced === 'boolean' ? isDirtyForced : Math.random() < 0.35;
+    if (isDirty) {
+      const dirtyTypes = [
+        { name: '기름 밴 종이컵(위장)', emoji: '☕', guide: '가볍지만 기름·코팅이 밴 오염품입니다. 일반쓰레기로 배출!', v: { weight: 36, dirt: 72, ir: 74, deform: 62 } },
+        { name: '내부 곰팡이 플라스틱(위장)', emoji: '🥤', guide: '겉은 멀쩡해 보여도 내부 오염이 심합니다. 세척/일반 배출!', v: { weight: 64, dirt: 76, ir: 66, deform: 28 } },
+        { name: '소량 음료 남은 페트병', emoji: '🧃', guide: '남은 음료를 버리고 헹군 뒤 라벨을 떼어 배출하세요!', v: { weight: 70, dirt: 56, ir: 68, deform: 32 } },
+        { name: '코팅 비닐 섞인 용기', emoji: '🍱', guide: '이물질 코팅이 분리되지 않는 복합 재질입니다. 일반쓰레기!', v: { weight: 58, dirt: 62, ir: 78, deform: 54 } }
+      ];
+      const pick = dirtyTypes[rnd(0, dirtyTypes.length - 1)];
+      return {
+        isDirty: true,
+        name: pick.name,
+        emoji: pick.emoji,
+        guide: pick.guide,
+        v: {
+          weight: clampNoise(pick.v.weight),
+          dirt: clampNoise(pick.v.dirt),
+          ir: clampNoise(pick.v.ir),
+          deform: clampNoise(pick.v.deform)
+        }
+      };
+    } else {
+      const cleanTypes = [
+        { name: '갈색 유리병(함정)', emoji: '🍾', guide: '무겁고 어둡지만 깨끗한 유리병입니다! 유리병류 배출!', v: { weight: 74, dirt: 62, ir: 34, deform: 22 } },
+        { name: '물기 묻은 페트(함정)', emoji: '💧', guide: '헹군 직후 물기 때문에 적외선·무게가 높습니다. 정상 재활용!', v: { weight: 62, dirt: 28, ir: 72, deform: 26 } },
+        { name: '완벽 압착 페트(함정)', emoji: '♻️', guide: '잘 밟아 찌그러뜨린 정상 페트병입니다! 재활용함 통과!', v: { weight: 28, dirt: 26, ir: 32, deform: 78 } },
+        { name: '검은 라벨 캔(함정)', emoji: '🥫', guide: '어두운 인쇄 때문에 오염도가 높지만 깨끗한 캔입니다!', v: { weight: 38, dirt: 68, ir: 36, deform: 30 } },
+        { name: '두꺼운 반투명 유리컵(함정)', emoji: '🥛', guide: '무겁고 굴절이 커도 깨끗한 정상품입니다! (유리/재활용)', v: { weight: 70, dirt: 32, ir: 62, deform: 20 } }
+      ];
+      const pick = cleanTypes[rnd(0, cleanTypes.length - 1)];
+      return {
+        isDirty: false,
+        name: pick.name,
+        emoji: pick.emoji,
+        guide: pick.guide,
+        v: {
+          weight: clampNoise(pick.v.weight),
+          dirt: clampNoise(pick.v.dirt),
+          ir: clampNoise(pick.v.ir),
+          deform: clampNoise(pick.v.deform)
+        }
+      };
+    }
+  }
+
+  function evaluateItem(item) {
+    const active = SENSORS.filter(s => s.on);
+    if (active.length === 0) return { alert: false, triggered: 0, total: 0 };
+    let triggered = 0;
+    active.forEach(s => { if (item.v[s.key] >= s.th) triggered++; });
+    const nVal = Math.max(1, Math.min(active.length, Number(document.getElementById('nInput').value) || 1));
+    let alert = false;
+    if (logicMode === 'OR') alert = triggered >= 1;
+    else if (logicMode === 'AND') alert = triggered === active.length;
+    else alert = triggered >= nVal;
+    return { alert, triggered, total: active.length };
+  }
+
+  function getStatusKey(item, res) {
+    if (item.isDirty && res.alert) return 'caught';
+    if (item.isDirty && !res.alert) return 'miss';
+    if (!item.isDirty && res.alert) return 'fp';
+    return 'tn';
+  }
+
+  function renderBank() {
+    const list = document.getElementById('bankList');
+    if (simLogs.length === 0) {
+      list.innerHTML = '아직 기록이 없습니다. 시뮬레이션을 먼저 실행해 주세요.';
+      return;
+    }
+    const filtered = activeFilter === 'all'
+      ? simLogs
+      : simLogs.filter(entry => getStatusKey(entry.item, entry.res) === activeFilter);
+
+    if (filtered.length === 0) {
+      list.innerHTML = '선택한 필터에 해당하는 품목이 없습니다.';
+      return;
+    }
+
+    list.innerHTML = filtered.map(({ item, res }) => {
+      const st = getStatusKey(item, res);
+      let badge = '<span class="badge b-tn">정상 통과</span>';
+      if (st === 'caught') badge = '<span class="badge b-ok">오염 적발</span>';
+      else if (st === 'miss') badge = '<span class="badge b-miss">오염 놓침</span>';
+      else if (st === 'fp') badge = '<span class="badge b-fp">억울한 의심(함정)</span>';
+
+      const bars = SENSORS.filter(s => s.on).map(s => {
+        const val = item.v[s.key];
+        const over = val >= s.th;
+        return `
+          <div class="bar-row">
+            <span style="width:118px;font-size:0.78rem;">${s.name}</span>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${val}%;background:${over ? '#ef4444' : '#38bdf8'};"></div>
+              <div class="bar-th" style="left:${s.th}%;"></div>
+            </div>
+            <span style="width:28px;text-align:right;color:${over ? '#fca5a5' : '#cbd5e1'}">${val}</span>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="log-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>${item.emoji} ${item.name}</strong> ${badge}
+          </div>
+          <div style="font-size:0.74rem;color:var(--muted);margin:4px 0;">${item.guide}</div>
+          ${bars}
+        </div>`;
+    }).join('');
+  }
+
+  function resetUI() {
+    stopFlag = true;
+    running = false;
+    simLogs = [];
+    document.getElementById('simStage').classList.remove('alert-flash', 'safe-flash');
+    const banner = document.getElementById('alertBanner');
+    banner.className = 'alert-banner';
+    banner.textContent = '초기화되었습니다. [시뮬레이션 시작]을 눌러 다시 실행하세요.';
+    document.getElementById('itemEmoji').textContent = '📦';
+    document.getElementById('itemName').textContent = '대기 중';
+    document.getElementById('liveChips').innerHTML = '';
+    document.getElementById('cntRecycle').textContent = '0';
+    document.getElementById('cntTrash').textContent = '0';
+    document.getElementById('kCaught').textContent = '0';
+    document.getElementById('kMiss').textContent = '0';
+    document.getElementById('kFp').textContent = '0';
+    document.getElementById('kProgress').textContent = '0/20';
+    renderBank();
+  }
+
+  async function startSimulation() {
+    if (running) return;
+    if (SENSORS.filter(s => s.on).length === 0) {
+      alert('최소 1개 이상의 센서를 설치해 주세요!');
+      return;
+    }
+    switchTab('sim');
+    running = true;
+    stopFlag = false;
+    simLogs = [];
+    let caught = 0, miss = 0, fp = 0, rec = 0, tr = 0;
+
+    const btnStart = document.getElementById('btnStart');
+    btnStart.disabled = true;
+    btnStart.textContent = '⏳ 시뮬레이션 진행 중...';
+
+    try {
+      for (let i = 1; i <= 20; i++) {
+        if (stopFlag) break;
+        const item = generateItem();
+        const res = evaluateItem(item);
+        simLogs.push({ item, res });
+
+        document.getElementById('itemEmoji').textContent = item.emoji;
+        document.getElementById('itemName').textContent = item.name;
+        document.getElementById('kProgress').textContent = `${i}/20`;
+
+        const stage = document.getElementById('simStage');
+        const banner = document.getElementById('alertBanner');
+        stage.classList.remove('alert-flash', 'safe-flash');
+
+        if (res.alert) {
+          tr++;
+          stage.classList.add('alert-flash');
+          banner.className = 'alert-banner danger';
+          banner.textContent = `🚨 위험 신호! (${res.triggered}/${res.total}개 초과) → 일반/세척함 이동`;
+          beep(680, 0.12);
+        } else {
+          rec++;
+          stage.classList.add('safe-flash');
+          banner.className = 'alert-banner safe';
+          banner.textContent = `✅ 정상 통과 (${res.triggered}/${res.total}개 초과) → 재활용함 이동`;
+          beep(440, 0.08);
+        }
+
+        const chips = SENSORS.filter(s => s.on).map(s => {
+          const val = item.v[s.key];
+          const over = val >= s.th;
+          return `<span class="chip ${over ? 'over' : ''}">${s.name}: ${val} (기준 ${s.th})</span>`;
+        }).join('');
+        document.getElementById('liveChips').innerHTML = chips;
+
+        if (item.isDirty && res.alert) caught++;
+        else if (item.isDirty && !res.alert) miss++;
+        else if (!item.isDirty && res.alert) fp++;
+
+        document.getElementById('guideBox').innerHTML = `<strong>[${item.name}]</strong> ${item.guide}`;
+        document.getElementById('cntRecycle').textContent = String(rec);
+        document.getElementById('cntTrash').textContent = String(tr);
+        document.getElementById('kCaught').textContent = String(caught);
+        document.getElementById('kMiss').textContent = String(miss);
+        document.getElementById('kFp').textContent = String(fp);
+
+        await new Promise(r => setTimeout(r, 550));
+      }
+      if (!stopFlag) {
+        const banner = document.getElementById('alertBanner');
+        banner.className = 'alert-banner';
+        banner.textContent = '✨ 20개 품목 시뮬레이션 완료! [데이터뱅크]에서 함정과 기준선을 확인하세요.';
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      document.getElementById('simStage').classList.remove('alert-flash', 'safe-flash');
+      btnStart.disabled = false;
+      btnStart.textContent = '▶ 시뮬레이션 시작 (20개)';
+      running = false;
+      renderBank();
+    }
+  }
+
+  function runEvaluation() {
+    if (SENSORS.filter(s => s.on).length === 0) {
+      alert('최소 1개 이상의 센서를 설치해 주세요!');
+      return;
+    }
+    let caught = 0, miss = 0, fp = 0, tn = 0;
+    for (let i = 0; i < 100; i++) {
+      const isDirty = i < 35;
+      const item = generateItem(isDirty);
+      const res = evaluateItem(item);
+      if (isDirty && res.alert) caught++;
+      else if (isDirty && !res.alert) miss++;
+      else if (!isDirty && res.alert) fp++;
+      else tn++;
+    }
+    const qualityScore = Math.round((caught / 35) * 50);
+    const resourceScore = Math.round((tn / 65) * 50);
+    const total = qualityScore + resourceScore;
+    let rank = 'TRAINEE';
+    if (total >= 95) rank = '🏆 LEGEND';
+    else if (total >= 88) rank = '🥇 MASTER';
+    else if (total >= 75) rank = '🥈 EXPERT';
+
+    document.getElementById('evalResult').innerHTML = `
+      <div style="background:#0b1120;padding:16px;border-radius:12px;border:1px solid var(--accent);text-align:center;">
+        <div style="font-size:0.88rem;color:var(--muted);">EXTREME HARD 시스템 등급</div>
+        <div style="font-size:1.9rem;font-weight:900;color:var(--accent);margin:4px 0;">${rank}</div>
+        <div style="font-size:1.3rem;font-weight:800;">총점 ${total} / 100점</div>
+        <div style="font-size:0.84rem;color:var(--muted);margin-top:6px;">
+          품질 보호(오염 적발): ${qualityScore}/50 · 자원 보존(정상품 보호): ${resourceScore}/50
+        </div>
+        <div class="kpi-row" style="margin-top:12px;">
+          <div class="kpi"><div class="num" style="color:var(--safe)">${caught}/35</div><div class="lbl">오염 적발</div></div>
+          <div class="kpi"><div class="num" style="color:var(--danger)">${miss}</div><div class="lbl">오염 놓침</div></div>
+          <div class="kpi"><div class="num" style="color:var(--warn)">${fp}</div><div class="lbl">억울한 폐기</div></div>
+          <div class="kpi"><div class="num" style="color:var(--accent)">${tn}/65</div><div class="lbl">정상 통과</div></div>
+        </div>
+      </div>`;
+  }
+
+  // Event bindings
+  document.getElementById('soundToggle').addEventListener('click', () => {
+    soundOn = !soundOn;
+    document.getElementById('soundToggle').textContent = soundOn ? '🔊 효과음 ON' : '🔇 효과음 OFF';
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.logic-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      logicMode = btn.dataset.logic;
+      document.querySelectorAll('.logic-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.getElementById('nControl').style.display = logicMode === 'N' ? 'flex' : 'none';
+    });
+  });
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.filter;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+      renderBank();
+    });
+  });
+
+  document.getElementById('btnStart').addEventListener('click', startSimulation);
+  document.getElementById('btnReset').addEventListener('click', resetUI);
+  document.getElementById('btnEval').addEventListener('click', runEvaluation);
+
+  renderSensors();
+})();
+</script>
+</body>
+</html>

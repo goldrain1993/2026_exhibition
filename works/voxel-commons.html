@@ -1,0 +1,228 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Voxel Commons v0.50</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#8fc4ee;font:12px system-ui,"Noto Sans KR",sans-serif;color:#fff;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%}.p{background:#10241be8;border:1px solid #9bb08a88;border-radius:10px}
+button,input{font:inherit}button{background:#25402f;color:#fff;border:1px solid #7f9a80;border-radius:8px;padding:6px 8px;touch-action:manipulation}button.on{background:#5a8a4f}
+#top{position:fixed;top:6px;left:6px;right:6px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;z-index:5}#top>*{pointer-events:auto}#brand{padding:6px 8px}#st{font:10px ui-monospace,monospace;color:#cfe;margin-top:2px;white-space:pre}
+#bar{position:fixed;bottom:6px;left:50%;transform:translateX(-50%);display:flex;gap:3px;padding:4px;max-width:calc(100vw - 230px);overflow-x:auto;z-index:4}
+#bar b{width:34px;height:34px;flex:none;border:2px solid #fff3;background-size:cover;image-rendering:pixelated;border-radius:4px;display:grid;place-items:center;font-size:16px}#bar b.on{border-color:#fff;box-shadow:0 0 6px #fff9}
+#joy{position:fixed;left:12px;bottom:12px;width:92px;height:92px;border-radius:50%;border:2px solid #ecf8e5a6;background:#10241d88;touch-action:none;z-index:6}#kn{position:absolute;left:28px;top:28px;width:32px;height:32px;border-radius:50%;background:#e9f5e5e8;pointer-events:none}
+#jb{position:fixed;right:12px;bottom:12px;width:62px;height:62px;border-radius:50%;z-index:6;font-size:20px}
+#ai{position:fixed;left:6px;top:50px;bottom:112px;width:min(310px,88vw);display:none;flex-direction:column;gap:5px;padding:8px;z-index:7}
+#log{flex:1;overflow:auto;white-space:pre-wrap;line-height:1.45;background:#0b1a13;border-radius:8px;padding:7px}#log i{color:#9fd6a5;font-style:normal}
+#ai input{width:100%;background:#0b1a13;color:#fff;border:1px solid #6f8a72;border-radius:8px;padding:7px;min-width:0}.row{display:flex;gap:4px}.row>*{flex:1}
+#arm{position:fixed;bottom:-20px;right:22%;width:64px;height:150px;background:linear-gradient(#e0ac86 0 38%,#2f5b84 38%);border-radius:8px 8px 0 0;transform:rotate(-8deg);display:none;pointer-events:none;z-index:3}
+#wet{position:fixed;inset:0;background:#1760a855;display:none;pointer-events:none}#cross{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff9;border-radius:50%;pointer-events:none;display:none}
+</style></head><body>
+<canvas id="c"></canvas><div id="wet"></div><div id="cross"></div><div id="arm"></div>
+<div id="top"><div><div id="brand" class="p"><b>🌿 VOXEL COMMONS v0.50</b><div id="st"></div></div></div><div class="row"><button id="b3" class="on">3인칭</button><button id="b1">1인칭</button><button id="bai">✨ AI 건축</button></div></div>
+<div id="ai" class="p"><div class="row"><button data-m="auto" class="on">자동 완성</button><button data-m="plan">설계도</button><button data-m="fb">피드백</button></div>
+<div id="log"></div><div class="row"><input id="ask" placeholder="예: 강 옆에 작은 오두막을 지어줘"><button id="send" style="flex:0 0 52px">보내기</button></div>
+<div class="row"><button id="undo">되돌리기</button><button id="clr">설계도 지우기</button></div>
+<input id="key" type="password" placeholder="내 API 키(선택): Groq gsk_… / Claude sk-ant…"><input id="model" value="claude-sonnet-5-5"></div>
+<div id="bar" class="p"></div><div id="joy"><div id="kn"></div></div><button id="jb" class="p">⤒</button>
+<script>
+/* ===== 관리자 설정 (여기만 고치면 모든 사용자가 기본 AI를 공유합니다) =====
+   proxyUrl  : (권장) 관리자 키를 서버가 대신 들고 있는 중계 서버 주소. 키가 사용자에게 노출되지 않음.
+   sharedKey : (간단하지만 위험) 키를 파일에 직접 넣음. 이 HTML을 받은 누구나 소스에서 키를 볼 수 있음.
+   둘 다 비우면 기본 AI 없이 오프라인 설계로 동작. 사용자가 자기 키를 입력하면 항상 그 키가 우선. */
+const CONFIG={proxyUrl:'https://voxel-ai.hangunwoo2013.workers.dev/',sharedKey:'',sharedModel:'llama-3.3-70b-versatile'};
+(()=>{'use strict';
+const $=s=>document.querySelector(s),cv=$('#c'),gl=cv.getContext('webgl',{antialias:true});
+const SX=96,SZ=96,SY=40,B=new Uint8Array(SX*SY*SZ),ix=(x,y,z)=>x+SX*(z+SZ*y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const get=(x,y,z)=>y<0?1:(x<0||z<0||x>=SX||z>=SZ||y>=SY)?0:B[ix(x,y,z)];
+/* ---------- 16×16 텍스처 아틀라스 ---------- */
+const R=s=>{s=Math.sin(s)*43758.5453;return s-Math.floor(s)};
+const AT=document.createElement('canvas');AT.width=AT.height=128;const ag=AT.getContext('2d');let tc=0;
+function mk(c,amp,kind){const id=tc++,im=ag.createImageData(16,16),d=im.data;
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){const rn=R(x*12.9+y*78.2+id*37.7);let n=(rn-.5)*2*amp,k=1,a=255,[r,g,b]=c;
+  switch(kind){
+   case'brick':{const o=(y>>2)&1?4:0;if(y%4==3||(x+o)%8==7){k=.65;n*=.3}break}
+   case'plank':if(y%4==3)k=.72;else n+=((x*3+(y>>2)*5)%7-3)*2.5;break;
+   case'bark':n+=((x*5+(y>>3)*3)%4-1.5)*7;break;
+   case'ring':{const q=Math.max(Math.abs(x-7.5),Math.abs(y-7.5))|0;k=q>6?.62:q%2?.88:1.05;break}
+   case'cobble':k=.78+.4*R((x>>2)*7.1+(y>>2)*3.3+id);if(x%4==3||y%4==3)k*=.8;break;
+   case'roof':k=y%4==0?.7:1;if((x+((y>>2)&1)*4)%8==0)k*=.85;break;
+   case'gside':if(y<4+(R(x*3.1)*2|0))[r,g,b]=[86,140,60];else[r,g,b]=[118,86,58];break;
+   case'glass':a=(x%15==0||y%15==0)?255:55;if(a==55&&(x+y)%9==0)a=140;break;
+   case'water':a=175;break;case'leaves':a=rn>.25?255:0;break;
+   case'lamp':k=(Math.abs(x-7.5)<3&&Math.abs(y-7.5)<3)?1.15:.9;break;
+   case'ghost':a=(x%15==0||y%15==0)?210:85;break}
+  const o=(y*16+x)*4;d[o]=clamp(r*k+n,0,255);d[o+1]=clamp(g*k+n,0,255);d[o+2]=clamp(b*k+n,0,255);d[o+3]=a}
+ ag.putImageData(im,(id%8)*16,(id>>3)*16);return id}
+const tG=mk([86,140,60],16),tGS=mk([0,0,0],14,'gside'),tD=mk([118,86,58],14),tS=mk([128,128,128],12),tC=mk([110,110,110],8,'cobble'),tSa=mk([219,205,150],8),
+ tLg=mk([100,76,48],10,'bark'),tLr=mk([180,140,90],8,'ring'),tP=mk([166,125,75],8,'plank'),tLf=mk([60,130,55],24,'leaves'),tBr=mk([150,70,55],12,'brick'),
+ tGl=mk([190,230,240],0,'glass'),tW=mk([40,100,190],8,'water'),tRf=mk([170,72,48],10,'roof'),tCo=mk([226,226,220],4),tLm=mk([245,205,100],8,'lamp'),
+ tWr=mk([190,50,50],6),tWb=mk([50,80,180],6),tGd=mk([235,200,60],10),tPa=mk([150,115,75],14),tDp=mk([84,58,38],8,'plank'),tSs=mk([214,196,140],8),tGh=mk([120,200,255],0,'ghost'),tWh=mk([255,255,255],0);
+/* 블록 종류: [이름, 윗면, 옆면, 아랫면, 종류(0불투명 1잎 2유리 3물 4설계도)] */
+const o1=(n,t,f=0)=>[n,t,t,t,f];
+const BL=[0,['grass',tG,tGS,tD,0],o1('dirt',tD),o1('stone',tS),o1('cobble',tC),o1('sand',tSa),['log',tLr,tLg,tLr,0],o1('planks',tP),o1('leaves',tLf,1),o1('brick',tBr),o1('glass',tGl,2),o1('water',tW,3),
+ o1('roof',tRf),o1('concrete',tCo),o1('lamp',tLm),o1('wool_red',tWr),o1('wool_blue',tWb),o1('gold',tGd),o1('path',tPa),o1('dark_planks',tDp),o1('sandstone',tSs),o1('ghost',tGh,4)];
+const ID={air:0},FL=[0],OPQ=[0];BL.forEach((b,i)=>{if(i){ID[b[0]]=i;FL[i]=b[4];OPQ[i]=b[4]==0?1:0}});
+const WATER=ID.water,GHOST=ID.ghost,sol=(x,y,z)=>{const b=get(x,y,z);return b>0&&FL[b]<3};
+/* ---------- 월드 생성 ---------- */
+const hs=(x,z)=>R(x*127.1+z*311.7),sm=t=>t*t*(3-2*t);
+function vn(x,z){const i=Math.floor(x),j=Math.floor(z),fx=sm(x-i),fz=sm(z-j),a=hs(i,j),b=hs(i+1,j),c=hs(i,j+1),d=hs(i+1,j+1);return a+(b-a)*fx+(c-a)*fz+(a-b-c+d)*fx*fz}
+const river=x=>34+Math.sin(x*.115)*3+Math.sin(x*.043)*1.8,city=Math.random()<.4,rects=[];
+function setB(x,y,z,b){if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY)return false;B[ix(x,y,z)]=b;dirty(x,z);return true}
+const dirtySet=new Set();function dirty(x,z){const cx=x>>4,cz=z>>4;dirtySet.add(cx+cz*6);if((x&15)==0&&cx>0)dirtySet.add(cx-1+cz*6);if((x&15)==15&&cx<5)dirtySet.add(cx+1+cz*6);if((z&15)==0&&cz>0)dirtySet.add(cx+(cz-1)*6);if((z&15)==15&&cz<5)dirtySet.add(cx+(cz+1)*6)}
+const isRoad=(x,z)=>Math.abs(x+.5-32)<1.2||Math.abs(z+.5-19)<1.2||Math.abs(z+.5-49)<1.2;
+for(let x=0;x<SX;x++)for(let z=0;z<SZ;z++){
+ const e=clamp(Math.hypot(Math.max(0,Math.abs(x-36)-30),Math.max(0,Math.abs(z-34)-30))/12,0,1),dr=Math.abs(z-river(x));let T=4+Math.round(e*(vn(x/9,z/9)*5+vn(x/4,z/4)*1.5-2));
+ if(dr<2.4)T=1;else if(dr<3.6&&T>3)T=3;
+ for(let y=0;y<=T;y++)B[ix(x,y,z)]=y==T?(T<=3?ID.sand:(isRoad(x,z)&&T==4?ID.path:ID.grass)):y>=T-3?ID.dirt:ID.stone;
+ for(let y=T+1;y<=3;y++)B[ix(x,y,z)]=WATER;
+ if(Math.abs(x-31.5)<=2&&dr<4){setB(x,4,z,ID.planks);if((x==30||x==33)&&z%2==0)setB(x,5,z,ID.log)}}
+function house(x0,z0,w,d,fl,k){const t=4,y0=5,hh=city?fl*4:4,wall=city?['brick','concrete','stone','sandstone'][k%4]:(k%2?'planks':'brick');rects.push([x0-3,z0-3,x0+w+3,z0+d+3]);
+ for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){setB(x,t,z,ID.planks);for(let y=y0;y<y0+hh;y++){const edge=x==x0||z==z0||x==x0+w-1||z==z0+d-1;setB(x,y,z,edge?ID[wall]:0)}}
+ for(let y=y0;y<y0+hh;y++){const c=(x,z)=>{if(x==x0||x==x0+w-1)setB(x,y,z,ID.log)};c(x0,z0);c(x0,z0+d-1);c(x0+w-1,z0);c(x0+w-1,z0+d-1);
+  if((y-y0)%4==1||(y-y0)%4==2)if(y>y0||false)for(let i=1;i<w-1;i+=2){if(y-y0>=1){setB(x0+i,y,z0,ID.glass);setB(x0+i,y,z0+d-1,ID.glass)}}}
+ const dx=x0+(w>>1);setB(dx,y0,z0+d-1,0);setB(dx,y0+1,z0+d-1,0);setB(dx,y0+hh-1,z0+(d>>1)+0,0);setB(x0+(w>>1),y0+hh-1,z0+(d>>1),ID.lamp);
+ if(city){for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d;z++){const ed=x<x0||z<z0||x>=x0+w||z>=z0+d;setB(x,y0+hh,z,ID.concrete);if(ed)setB(x,y0+hh+1,z,ID.concrete)}}
+ else for(let i=0;i<4;i++)for(let x=x0-1+i;x<=x0+w-i;x++)for(let z=z0-1+i;z<=z0+d-i;z++)setB(x,y0+hh+i,z,ID.roof)}
+const cols=city?[12,19,40,47,54]:[14,21,40,47],rows=[10,21,42,54];let hi=0;
+for(const z of rows)for(const x of cols){if(!city&&hi%5==3){hi++;continue}house(x,z,5,5,city?2+(hi%3)*1:1,hi);hi++}
+for(let i=0;i<260;i++){const x=2+Math.floor(Math.random()*92),z=2+Math.floor(Math.random()*92);if(rects.some(r=>x>r[0]-2&&x<r[2]+2&&z>r[1]-2&&z<r[3]+2)||isRoad(x,z)||(Math.abs(x-32)<8&&z<18)||get(x,4,z)!==ID.grass||get(x,5,z))continue;
+ const h=4+(Math.random()*2|0);for(let y=5;y<5+h;y++)setB(x,y,z,ID.log);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c=0;c<3;c++){if(Math.abs(a)+Math.abs(b)+c*1.2>3.6)continue;if(!get(x+a,3+h+c,z+b))setB(x+a,3+h+c,z+b,ID.leaves)}}
+dirtySet.clear();for(let i=0;i<36;i++)dirtySet.add(i);
+/* ---------- WebGL ---------- */
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pg=gl.createProgram();
+gl.attachShader(pg,sh(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec2 t;attribute vec4 c;uniform mat4 M;uniform vec3 cam;varying vec2 v;varying vec4 k;varying float f;void main(){gl_Position=M*vec4(p,1.);v=t;k=c;f=length(p-cam);}'));
+gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D s;uniform vec3 fog;uniform float fd,u;varying vec2 v;varying vec4 k;varying float f;void main(){vec4 q=texture2D(s,v);if(q.a<(u<.5?.5:.03))discard;vec3 c=q.rgb*k.rgb*k.a;c=mix(c,fog,clamp((f-fd*.55)/(fd*.45),0.,1.));gl_FragColor=vec4(c,u<.5?1.:q.a);}'));
+gl.linkProgram(pg);gl.useProgram(pg);
+const L=n=>gl.getAttribLocation(pg,n),U=n=>gl.getUniformLocation(pg,n);
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,AT);
+for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST);for(const q of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,q,gl.CLAMP_TO_EDGE);
+const FOG=[.56,.77,.93],FD=95;gl.uniform3fv(U('fog'),FOG);gl.uniform1f(U('fd'),FD);gl.clearColor(...FOG,1);
+function bindBuf(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const[n,s,o]of[['p',3,0],['t',2,12],['c',4,20]]){const l=L(n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,36,o)}}
+const D6=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],SHD=[.8,.8,1,.55,.88,.88],AOV=[.5,.68,.85,1],chunks=[];
+function build(ci){const cx=ci%6,cz=(ci/6)|0,O=[],Tr=[];
+ for(let y=0;y<SY;y++)for(let z=cz*16;z<cz*16+16;z++)for(let x=cx*16;x<cx*16+16;x++){const b=B[ix(x,y,z)];if(!b)continue;const f=FL[b],out=f<2?O:Tr;
+  for(let d=0;d<6;d++){const n=D6[d],nb=get(x+n[0],y+n[1],z+n[2]);if(nb===b||OPQ[nb])continue;
+   const a=d>>1,u=(a+1)%3,v=(a+2)%3,pos=n[a]>0?1:0,tl=BL[b][d==2?1:d==3?3:2],tx=(tl&7)*16,ty=(tl>>3)*16,vs=[],ao=[];
+   for(const[i,j]of[[0,0],[1,0],[1,1],[0,1]]){const p=[x,y,z];p[a]+=pos;p[u]+=i;p[v]+=j;let l=SHD[d];
+    if(f<2){const q=(du,dv)=>{const m=[x+n[0],y+n[1],z+n[2]];m[u]+=du;m[v]+=dv;return OPQ[get(m[0],m[1],m[2])]|0},su=i?1:-1,sv=j?1:-1,s1=q(su,0),s2=q(0,sv),c=q(su,sv),k=s1&&s2?0:3-(s1+s2+c);ao.push(k);l*=AOV[k]}else ao.push(3);
+    const hh=a==0?j:i,vt=a==0?i:j;vs.push([p[0],p[1],p[2],(tx+(hh?15.98:.02))/128,(ty+(vt?.02:15.98))/128,1,1,1,l])}
+   const tr=ao[0]+ao[2]<ao[1]+ao[3]?[1,2,3,1,3,0]:[0,1,2,0,2,3];for(const t of tr)out.push(...vs[t])}}
+ const c=chunks[ci]||(chunks[ci]={});for(const[k,arr]of[['o',O],['t',Tr]]){if(!c[k])c[k]={b:gl.createBuffer(),n:0};gl.bindBuffer(gl.ARRAY_BUFFER,c[k].b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);c[k].n=arr.length/9}}
+const eb=gl.createBuffer();
+function ebox(o,px,py,pz,w,h,d,hang,sw,yaw,col){ // 몸 부위 상자: 피벗(px,py,pz) 기준, sw=앞뒤 스윙
+ const cs=Math.cos(sw),sn=Math.sin(sw),cy=Math.cos(yaw),sy=Math.sin(yaw),y0=hang?-h:0,xs=[-w/2,w/2],ys=[y0,y0+h],zs=[-d/2,d/2],
+ pt=i=>{let x=xs[i&1],y=ys[(i>>1)&1],z=zs[(i>>2)&1],y2=y*cs-z*sn,z2=y*sn+z*cs;y=y2+py;z=z2+pz;x+=px;return[x*cy+z*sy+o.x,y+o.y,-x*sy+z*cy+o.z]};
+ const F=[[0,2,6,4],[1,5,7,3],[0,4,5,1],[2,3,7,6],[0,1,3,2],[4,6,7,5]],S=[.75,.75,.55,1,.85,.85],out=o.out;
+ F.forEach((q,fi)=>{for(const t of[0,1,2,0,2,3]){const p=pt(q[t]);out.push(p[0],p[1],p[2],(7*16+8)/128,(2*16+8)/128,col[0],col[1],col[2],S[fi])}})}
+function person(out,x,y,z,yaw,ph,sw,shirt){const o={x,y,z,out},s=Math.sin(ph)*.8*sw,hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255),sh=hex(shirt),pa=[.2,.28,.45],sk=[.86,.65,.5];
+ ebox(o,-.15,.8,0,.3,.8,.3,1,s,yaw,pa);ebox(o,.15,.8,0,.3,.8,.3,1,-s,yaw,pa);ebox(o,0,.8,0,.6,.7,.34,0,0,yaw,sh);
+ ebox(o,-.4,1.5,0,.2,.7,.28,1,-s,yaw,sh);ebox(o,.4,1.5,0,.2,.7,.28,1,s,yaw,sh);ebox(o,0,1.5,0,.44,.45,.44,0,0,yaw,sk);ebox(o,0,1.88,0,.46,.1,.46,0,0,yaw,[.28,.2,.15])}
+/* ---------- 플레이어 · 물리 ---------- */
+const P={x:32.5,y:5,z:6.5,vx:0,vz:0,vy:0,on:0,w:0,head:0,face:0,ph:0,ey:5},hit=(x,y,z)=>{for(let i=Math.floor(x-.3+1e-4);i<=Math.floor(x+.3-1e-4);i++)for(let k=Math.floor(z-.3+1e-4);k<=Math.floor(z+.3-1e-4);k++)for(let j=Math.floor(y+1e-4);j<=Math.floor(y+1.95-1e-4);j++)if(sol(i,j,k))return 1;return 0};
+function mv(e,dx,dy,dz){const was=e.on||e.w,n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))/.05));dx/=n;dy/=n;dz/=n;e.on=0;
+ for(let i=0;i<n;i++){for(const ax of['x','z']){const dd=ax=='x'?dx:dz;if(!dd)continue;const nx=ax=='x'?e.x+dd:e.x,nz=ax=='z'?e.z+dd:e.z;
+   if(!hit(nx,e.y,nz))e[ax]+=dd;else if(was){const ny=Math.floor(e.y+1e-3)+1.001;if(!hit(e.x,ny,e.z)&&!hit(nx,ny,nz)){e.y=Math.floor(e.y+1e-3)+1;e[ax]+=dd}else if(ax=='x')e.vx=0;else e.vz=0}else if(ax=='x')e.vx=0;else e.vz=0}
+  if(dy){if(!hit(e.x,e.y+dy,e.z))e.y+=dy;else{if(dy<0){e.on=1;e.y=Math.floor(e.y+1e-4)}e.vy=0}}}}
+const keys={},joy={x:0,y:0};let view=3,yaw=0,pit=.35,sel=1;
+function stepPlayer(dt){const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,m=Math.hypot(f,s),ff=m>1?f/m:f,ss=m>1?s/m:s,sp=P.w?2.3:4.3,
+ tx=(Math.sin(yaw)*ff+Math.cos(yaw)*ss)*sp,tz=(Math.cos(yaw)*ff-Math.sin(yaw)*ss)*sp,k=Math.min(1,dt*(P.on||P.w?14:4));P.vx+=(tx-P.vx)*k;P.vz+=(tz-P.vz)*k;
+ P.w=get(Math.floor(P.x),Math.floor(P.y+.4),Math.floor(P.z))==WATER;P.head=get(Math.floor(P.x),Math.floor(P.y+1.6),Math.floor(P.z))==WATER;
+ if(P.w){P.vy+=-7*dt;P.vy*=1-3*dt;if(keys[' ']||jump)P.vy=P.head?Math.min(P.vy+30*dt,3.6):6.5}else{P.vy=Math.max(P.vy-20*dt,-40);if((keys[' ']||jump)&&P.on){P.vy=9.5;P.on=0}}
+ mv(P,P.vx*dt,P.vy*dt,P.vz*dt);P.x=clamp(P.x,1.5,SX-1.5);P.z=clamp(P.z,1.5,SZ-1.5);if(P.y<-8){P.x=32.5;P.z=6.5;P.y=gy(32.5,6.5,5);P.vy=0}
+ const sp2=Math.hypot(P.vx,P.vz);if(sp2>.4){let tg=view==1?yaw:Math.atan2(P.vx,P.vz),df=((tg-P.face+Math.PI*3)%(Math.PI*2))-Math.PI;P.face+=df*Math.min(1,dt*12)}else if(view==1)P.face=yaw;
+ P.ph+=sp2*dt*2.2;P.ey=Math.abs(P.y-P.ey)>2?P.y:P.ey+(P.y-P.ey)*Math.min(1,dt*16)}
+let jump=0;
+/* ---------- 주민 ---------- */
+const gy=(x,z,y0)=>{for(let j=Math.min(SY-1,Math.floor(y0)+1);j>=0;j--)if(sol(Math.floor(x),j,Math.floor(z)))return j+1;return 0},npcs=[],shirts=['#b96652','#527ca8','#c4a44e','#67956b'];
+for(let i=0;i<(city?20:12);i++){const r=rects[i%rects.length],x=r[0]+3+Math.random()*(r[2]-r[0]-6),z=r[3]-1,y=gy(x,z,5);npcs.push({x,z,y,dir:Math.random()*6.28,ph:Math.random()*9,c:shirts[i%4],t:0})}
+function stepNpc(n,dt){n.t-=dt;if(n.t<0){n.t=2+Math.random()*4;n.dir+=(Math.random()-.5)*2.4}const nx=n.x+Math.sin(n.dir)*1.1*dt,nz=n.z+Math.cos(n.dir)*1.1*dt,g=gy(nx,nz,n.y);
+ if(nx<4||nz<4||nx>SX-4||nz>SZ-4||g-n.y>1.01||get(Math.floor(nx),g,Math.floor(nz))==WATER||sol(Math.floor(nx),g+1,Math.floor(nz))){n.dir+=2.2;return}n.x=nx;n.z=nz;n.y+=(g-n.y)*Math.min(1,dt*10);n.ph+=dt*5}
+/* ---------- 카메라 · 렌더 ---------- */
+let CAM={x:0,y:0,z:0};const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
+function camera(){const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pit),cp=Math.cos(pit),F=[sy*cp,-sp,cy*cp];let e=[P.x,P.ey+1.62,P.z];
+ if(view==3){let t=.3;const dist=4.6;for(;t<dist;t+=.15)if(OPQ[get(Math.floor(e[0]-F[0]*t),Math.floor(e[1]-F[1]*t),Math.floor(e[2]-F[2]*t))])break;t=Math.max(.4,t-.25);e=[e[0]-F[0]*t,e[1]-F[1]*t,e[2]-F[2]*t]}
+ CAM={x:e[0],y:e[1],z:e[2],F,Rt:[cy,0,-sy],Up:[sy*sp,cp,cy*sp]};return CAM}
+function render(){const D=Math.min(devicePixelRatio||1,1.5),W=innerWidth,H=innerHeight;if(cv.width!=(W*D|0)||cv.height!=(H*D|0)){cv.width=W*D;cv.height=H*D}gl.viewport(0,0,cv.width,cv.height);
+ const c=camera(),F=c.F,Rt=c.Rt,Up=c.Up,t=1/Math.tan(.6),a=W/H,n=.1,fa=200,Pm=[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0],e=[c.x,c.y,c.z],dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],
+ V=[Rt[0],Up[0],-F[0],0,Rt[1],Up[1],-F[1],0,Rt[2],Up[2],-F[2],0,-dot(Rt,e),-dot(Up,e),dot(F,e),1];
+ gl.uniformMatrix4fv(U('M'),false,mul(Pm,V));gl.uniform3f(U('cam'),c.x,c.y,c.z);gl.uniform1i(U('s'),0);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform1f(U('u'),0);for(const ch of chunks)if(ch&&ch.o.n){bindBuf(ch.o.b);gl.drawArrays(gl.TRIANGLES,0,ch.o.n)}
+ const out=[];for(const nn of npcs)person(out,nn.x,nn.y,nn.z,nn.dir,nn.ph,1,nn.c);if(view==3)person(out,P.x,P.ey,P.z,P.face,P.ph,Math.min(1,Math.hypot(P.vx,P.vz)/3),'#527ca8');
+ gl.bindBuffer(gl.ARRAY_BUFFER,eb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(out),gl.DYNAMIC_DRAW);bindBuf(eb);gl.drawArrays(gl.TRIANGLES,0,out.length/9);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(U('u'),1);for(const ch of chunks)if(ch&&ch.t.n){bindBuf(ch.t.b);gl.drawArrays(gl.TRIANGLES,0,ch.t.n)}
+ $('#wet').style.display=get(Math.floor(c.x),Math.floor(c.y),Math.floor(c.z))==WATER?'block':'none'}
+/* ---------- 블록 편집 ---------- */
+function rayAt(sx,sy){const c=CAM,W=innerWidth,H=innerHeight,t=Math.tan(.6),nx=(sx/W*2-1)*t*W/H,ny=(1-sy/H*2)*t,d=[0,1,2].map(i=>c.F[i]+c.Rt[i]*nx+c.Up[i]*ny),l=Math.hypot(...d);let pv=null;
+ for(let s=0;s<10;s+=.04){const x=Math.floor(c.x+d[0]/l*s),y=Math.floor(c.y+d[1]/l*s),z=Math.floor(c.z+d[2]/l*s),b=get(x,y,z);if(b&&b!==GHOST&&b!==WATER)return{x,y,z,pv};pv=[x,y,z]}return null}
+function edit(sx,sy){const r=rayAt(sx,sy);if(!r)return;if(sel==0){setB(r.x,r.y,r.z,0)}else if(r.pv){const[x,y,z]=r.pv;if(OPQ[sel]&&(Math.abs(x+.5-P.x)<.8&&Math.abs(z+.5-P.z)<.8&&y+1>P.y&&y<P.y+1.95))return;setB(x,y,z,sel)}}
+const bar=$('#bar');for(let i=0;i<=20;i++){const b=document.createElement('b');if(i==0)b.textContent='⌫';else{const cc=document.createElement('canvas');cc.width=cc.height=16;cc.getContext('2d').drawImage(AT,(BL[i][2]&7)*16,(BL[i][2]>>3)*16,16,16,0,0,16,16);b.style.backgroundImage='url('+cc.toDataURL()+')'}b.title=i?BL[i][0]:'제거';b.onclick=()=>pick(i);bar.appendChild(b)}
+function pick(i){sel=(i+21)%21;[...bar.children].forEach((b,j)=>b.classList.toggle('on',j==sel));$('#st').dataset.sel=sel}pick(1);
+addEventListener('wheel',e=>pick(sel+(e.deltaY>0?1:-1)),{passive:true});
+/* ---------- 입력 ---------- */
+const rot=(dx,dy)=>{yaw+=dx*.0028;pit=clamp(pit+dy*.0025,view==3?-.25:-1.4,view==3?1.3:1.4)};let rd=null,pt=null;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(e.pointerType=='mouse'&&e.button==2){rd={id:e.pointerId,x:e.clientX,y:e.clientY};return}if(e.pointerType=='mouse'&&e.button!=0)return;pt={id:e.pointerId,x:e.clientX,y:e.clientY,mv:0,tc:e.pointerType!='mouse',lx:e.clientX,ly:e.clientY}};
+cv.onpointermove=e=>{if(rd&&rd.id==e.pointerId){rot(e.clientX-rd.x,e.clientY-rd.y);rd.x=e.clientX;rd.y=e.clientY;return}if(pt&&pt.id==e.pointerId){if(Math.hypot(e.clientX-pt.x,e.clientY-pt.y)>8)pt.mv=1;if(pt.tc&&pt.mv)rot(e.clientX-pt.lx,e.clientY-pt.ly);pt.lx=e.clientX;pt.ly=e.clientY}};
+cv.onpointerup=e=>{if(rd&&rd.id==e.pointerId){rd=null;return}if(pt&&pt.id==e.pointerId){if(!pt.mv)edit(e.clientX,e.clientY);pt=null}};cv.onpointercancel=()=>{rd=pt=null};cv.oncontextmenu=e=>e.preventDefault();
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();keys[k]=true}if(k=='v')setView(view==3?1:3)});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;joy.x=joy.y=0;rd=pt=null});
+const jb=$('#jb');jb.onpointerdown=e=>{e.preventDefault();jump=1};jb.onpointerup=jb.onpointercancel=()=>{jump=0};
+const je=$('#joy'),kn=$('#kn');let jid=null;function jm(e){const r=je.getBoundingClientRect();let dx=e.clientX-r.left-46,dy=e.clientY-r.top-46,l=Math.hypot(dx,dy);if(l>30){dx=dx/l*30;dy=dy/l*30}joy.x=dx/30;joy.y=dy/30;kn.style.transform=`translate(${dx}px,${dy}px)`}
+je.onpointerdown=e=>{e.preventDefault();jid=e.pointerId;je.setPointerCapture(jid);jm(e)};je.onpointermove=e=>{if(e.pointerId==jid)jm(e)};je.onpointerup=je.onpointercancel=e=>{if(e.pointerId!=jid)return;jid=null;joy.x=joy.y=0;kn.style.transform=''};
+function setView(v){view=v;pit=clamp(pit,view==3?-.25:-1.4,1.3);$('#b3').classList.toggle('on',v==3);$('#b1').classList.toggle('on',v==1);$('#arm').style.display=v==1?'block':'none';$('#cross').style.display=v==1?'block':'none'}
+$('#b3').onclick=()=>setView(3);$('#b1').onclick=()=>setView(1);
+/* ---------- AI 건축 ---------- */
+const ai=$('#ai'),log=$('#log');let mode='auto',queue=[],hist=[],ghosts=new Set();
+$('#bai').onclick=()=>{ai.style.display=ai.style.display=='flex'?'none':'flex'};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x==b));say('<i>'+{auto:'자동 완성: 요청하면 내가 바로 지어줄게.',plan:'설계도: 점선 파란 블록으로 도면만 보여줄게. 시공은 네가 직접 해.',fb:'피드백: 네가 지은 건물 근처를 보고 조언해줄게.'}[mode]+'</i>')});
+try{$('#key').value=localStorage.getItem('vc_key')||'';$('#model').value=localStorage.getItem('vc_model')||$('#model').value}catch(_){}
+const autoModel=()=>{if($('#key').value.trim().startsWith('gsk_')&&/claude/i.test($('#model').value))$('#model').value='llama-3.3-70b-versatile'};autoModel();$('#key').oninput=autoModel;
+function say(h){const d=document.createElement('div');d.innerHTML=h;log.appendChild(d);log.scrollTop=1e9}const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+say('<i>AI 건축 동료야. '+((CONFIG.proxyUrl||CONFIG.sharedKey)?'기본 AI가 연결돼 있어서 바로 쓸 수 있어. 내 키를 넣으면 그 키가 우선 사용돼.':'기본 AI가 없어서 내장(오프라인) 설계 규칙으로 동작해. Groq/Claude 키를 넣으면 AI가 직접 설계해.')+' 예: "오두막", "탑", "다리", "성", "우물"</i>');
+const fill=(b,a,c,h)=>({op:'fill',b,a,c,hollow:!!h}),set=(b,x,y,z)=>({op:'set',b,at:[x,y,z]});
+const local={
+ cottage:()=>{const o=[fill('planks',[-3,-1,0],[3,-1,6]),fill('planks',[-3,0,0],[3,3,6],1),fill('air',[0,0,0],[0,1,0]),set('glass',-2,1,0),set('glass',2,1,0),set('glass',-3,1,3),set('glass',3,1,3),set('glass',-2,1,6),set('glass',2,1,6),set('lamp',0,3,3)];
+  for(const x of[-3,3])for(const z of[0,6])o.push(fill('log',[x,0,z],[x,3,z]));for(let i=0;i<4;i++)o.push(fill('roof',[-4+i,4+i,-1+i],[4-i,4+i,7-i]));return o},
+ tower:()=>{const o=[fill('cobble',[-2,-1,0],[2,-1,4]),fill('stone',[-2,0,0],[2,13,4],1),fill('air',[0,0,0],[0,1,0]),fill('planks',[-1,5,1],[1,5,3]),fill('planks',[-1,10,1],[1,10,3]),set('lamp',0,4,2),set('lamp',0,9,2)];
+  for(const y of[3,7,11])for(const[x,z]of[[0,0],[2,2],[-2,2],[0,4]])o.push(set('glass',x,y,z));for(let x=-2;x<=2;x+=2)for(let z=0;z<=4;z+=2)o.push(set('stone',x,14,z));o.push(fill('roof',[-2,14,0],[2,14,4],1));return o},
+ bridge:()=>{const o=[fill('planks',[-1,0,0],[1,0,12]),fill('log',[-1,1,0],[-1,1,12],1),fill('log',[1,1,0],[1,1,12],1)];for(let z=0;z<=12;z+=3)o.push(fill('log',[-1,0,z],[-1,2,z]),fill('log',[1,0,z],[1,2,z]),set('lamp',-1,3,z));return o},
+ castle:()=>{const o=[fill('stone',[-7,-1,0],[7,-1,14]),fill('cobble',[-7,0,0],[7,5,14],1),fill('air',[-1,0,0],[1,3,0])];for(const x of[-7,7])for(const z of[0,14]){o.push(fill('stone',[x-1,0,z-1],[x+1,9,z+1]),set('lamp',x,8,z));for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])o.push(set('stone',x+a,10,z+b))}
+  for(let x=-7;x<=7;x+=2)o.push(set('stone',x,6,0),set('stone',x,6,14));return o},
+ well:()=>[fill('cobble',[-1,0,0],[1,1,2],1),fill('water',[0,0,1],[0,0,1]),fill('log',[-1,2,0],[-1,4,0]),fill('log',[1,2,0],[1,4,0]),fill('roof',[-2,5,-1],[2,5,3]),set('lamp',0,4,1)]};
+const names=Object.keys(ID).filter(k=>k!='ghost');
+function plan(txt){const t=txt.toLowerCase(),k=/탑|tower/.test(t)?'tower':/다리|bridge/.test(t)?'bridge':/성|castle/.test(t)?'castle':/우물|well/.test(t)?'well':'cottage';return{name:{cottage:'오두막',tower:'석탑',bridge:'나무다리',castle:'작은 성',well:'우물'}[k],note:'오프라인 설계 규칙으로 만들었어. (API 키를 넣으면 AI가 더 다양하게 설계해)',ops:local[k]()}}
+async function askClaude(system,user){const own=$('#key').value.trim();try{localStorage.setItem('vc_key',own);localStorage.setItem('vc_model',$('#model').value)}catch(_){}
+ if(!own&&CONFIG.proxyUrl){const r=await fetch(CONFIG.proxyUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system,user,json:system===SYS})}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('서버 오류 '+r.status));return j.text}
+ const key=own||CONFIG.sharedKey;
+ if(key.startsWith('gsk_')){let m=own?$('#model').value.trim():CONFIG.sharedModel;if(!m||/claude/i.test(m))m=CONFIG.sharedModel;const wantJson=system===SYS,
+  call=async js=>{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(Object.assign({model:m,max_tokens:4000,temperature:.4,messages:[{role:'system',content:system},{role:'user',content:user}]},js?{response_format:{type:'json_object'}}:{}))});return{r,j:await r.json().catch(()=>({}))}};
+  let x=await call(wantJson);if(!x.r.ok&&x.r.status==400&&wantJson)x=await call(false);if(!x.r.ok)throw new Error(x.j.error&&x.j.error.message||x.r.status);return x.j.choices[0].message.content}
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('#model').value,max_tokens:6000,system,messages:[{role:'user',content:user}]})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||r.status);return j.content.map(c=>c.text||'').join('')}
+const SYS='You are an architect AI inside a Minecraft-like voxel game. Reply with ONLY JSON: {"name":string,"note":string(Korean, 1-2 sentences),"ops":[...]}. ops are {"op":"fill","b":BLOCK,"a":[x,y,z],"c":[x,y,z],"hollow":bool} or {"op":"set","b":BLOCK,"at":[x,y,z]}. Integer coords. x=-15..15 (left/right of builder), z=0..30 (away from builder; z=0 is the FRONT wall facing the builder), y=-1..30 (y=-1 foundation, y=0 first layer above ground). BLOCK is one of: '+names.join(',')+',air. hollow=true makes only the outer shell. Buildings need a 2-high doorway at the front (use air), windows (glass), lighting (lamp), a roof, varied materials. Max 3000 blocks. Order ops bottom to top.';
+function expand(ops){const cells=[],rot=Math.round(yaw/(Math.PI/2)),sn=Math.round(Math.sin(rot*Math.PI/2)),cs=Math.round(Math.cos(rot*Math.PI/2)),ox=Math.floor(P.x+sn*5),oz=Math.floor(P.z+cs*5),oy=gy(ox,oz,P.y);
+ const W=(x,y,z,b)=>{if(cells.length<6000)cells.push({x:ox+x*cs+z*sn,y:oy+y,z:oz-x*sn+z*cs,b})},cl=(v,a,b)=>clamp(Math.round(+v)||0,a,b);
+ for(const o of ops||[]){const b=ID[o.b];if(b===undefined)continue;if(o.op=='set'&&o.at)W(cl(o.at[0],-20,20),cl(o.at[1],-1,32),cl(o.at[2],-5,40),b);
+  else if(o.op=='fill'&&o.a&&o.c){const A=[cl(o.a[0],-20,20),cl(o.a[1],-1,32),cl(o.a[2],-5,40)],C=[cl(o.c[0],-20,20),cl(o.c[1],-1,32),cl(o.c[2],-5,40)];
+   for(let y=Math.min(A[1],C[1]);y<=Math.max(A[1],C[1]);y++)for(let x=Math.min(A[0],C[0]);x<=Math.max(A[0],C[0]);x++)for(let z=Math.min(A[2],C[2]);z<=Math.max(A[2],C[2]);z++){
+    if(o.hollow&&x>Math.min(A[0],C[0])&&x<Math.max(A[0],C[0])&&y>Math.min(A[1],C[1])&&y<Math.max(A[1],C[1])&&z>Math.min(A[2],C[2])&&z<Math.max(A[2],C[2]))continue;W(x,y,z,b)}}}
+ return cells}
+function start(res,asPlan){const cells=expand(res.ops);if(!cells.length){say('설계에 쓸 수 있는 블록이 없었어. 다시 말해줄래?');return}
+ if(asPlan){for(const c of cells)if(!get(c.x,c.y,c.z)&&c.b)if(setB(c.x,c.y,c.z,GHOST))ghosts.add(ix(c.x,c.y,c.z));say('📐 <b>'+esc(res.name||'설계도')+'</b> 설계도를 월드에 파란 블록으로 표시했어 ('+cells.length+'칸). 블록을 골라 직접 채워 봐!<br>'+esc(res.note||''))}
+ else{queue=cells;hist.push([]);say('🧱 <b>'+esc(res.name||'건물')+'</b> 짓는 중… ('+cells.length+'칸)<br>'+esc(res.note||''))}}
+async function send(){const q=$('#ask').value.trim();if(!q)return;$('#ask').value='';say('🙋 '+esc(q));const key=$('#key').value.trim()||CONFIG.proxyUrl||CONFIG.sharedKey;
+ try{if(mode=='fb'){const cnt={},r=10;for(let x=Math.floor(P.x)-r;x<=P.x+r;x++)for(let y=0;y<SY;y++)for(let z=Math.floor(P.z)-r;z<=P.z+r;z++){const b=get(x,y,z);if(b>=7&&b!=ID.leaves&&b!=ID.path)cnt[BL[b][0]]=(cnt[BL[b][0]]||0)+1}
+   const sm=JSON.stringify(cnt);if(key){say('<i>AI가 살펴보는 중…</i>');say('🤖 '+esc(await askClaude('너는 마인크래프트식 건축 코치야. 한국어로 3문장 이내로 구체적인 개선점을 말해줘.','플레이어 주변 블록 개수: '+sm+'\n질문: '+q)))}
+   else{const t=[];if(!cnt.glass)t.push('창문(glass)이 없어요');if(!cnt.lamp)t.push('조명(lamp)을 달면 밤에도 좋아요');if(!cnt.roof)t.push('지붕(roof)을 얹어 보세요');say('🤖 주변 건축 블록: '+esc(sm)+'<br>'+(t.length?t.join(' · '):'구조가 잘 갖춰졌어요! 재료를 섞어 디테일을 더해 보세요.'))}return}
+  let res;if(key){say('<i>AI가 설계하는 중…</i>');const tx=await askClaude(SYS,q),m=tx.match(/\{[\s\S]*\}/);res=JSON.parse(m[0])}else res=plan(q);start(res,mode=='plan')}
+ catch(e){say('⚠️ API 오류: '+esc(e.message)+'<br>오프라인 설계로 대신 만들게요.');start(plan(q),mode=='plan')}}
+$('#send').onclick=send;$('#ask').onkeydown=e=>{if(e.key=='Enter')send()};
+$('#undo').onclick=()=>{queue=[];const h=hist.pop();if(h)for(const c of h.reverse())setB(c.x,c.y,c.z,c.p);say('↩️ 되돌렸어.')};
+$('#clr').onclick=()=>{for(const i of ghosts){if(B[i]==GHOST){B[i]=0;dirty(i%SX,Math.floor(i/SX/SZ)?(i%SX):i%SX)}}const s=[...ghosts];ghosts.clear();for(const i of s){const x=i%SX,z=Math.floor(i/SX)%SZ;dirty(x,z)}say('설계도를 지웠어.')};
+/* ---------- 메인 루프 ---------- */
+let last=performance.now(),hud=0;
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;try{
+ stepPlayer(dt);npcs.forEach(n=>stepNpc(n,dt));
+ for(let i=0;i<90&&queue.length;i++){const c=queue.shift();if(c.b==0&&get(c.x,c.y,c.z)==0)continue;const p=get(c.x,c.y,c.z);if(c.y>=0&&setB(c.x,c.y,c.z,c.b)&&hist.length)hist[hist.length-1].push({x:c.x,y:c.y,z:c.z,p});if(!queue.length)say('✅ 완성!')}
+ let n=0;for(const ci of dirtySet){build(ci);dirtySet.delete(ci);if(++n>=4)break}
+ render();if(t-hud>250){hud=t;$('#st').textContent=`X ${P.x.toFixed(1)} Y ${P.y.toFixed(1)} Z ${P.z.toFixed(1)} · ${city?'도시':'마을'} · ${P.w?'물속':P.on?'착지':'공중'}`}
+}catch(e){$('#st').textContent='오류: '+e.message;console.error(e)}}
+P.y=P.ey=gy(P.x,P.z,5);setView(3);requestAnimationFrame(frame);
+})();
+</script></body></html>

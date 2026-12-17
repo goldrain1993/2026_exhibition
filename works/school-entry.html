@@ -1,0 +1,1042 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="학교 출입 확인 절차와 시설 상태를 살펴보는 교육용 안전 설계 시뮬레이션입니다."><title>학교 출입안전 설계 연구소</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;800;900&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"><style>
+/* Layout: night-shift CCTV control room — map monitor left, design bench right; single dark theme, school-zone yellow as the one accent */
+:root{
+  --bg:#0A0F15; --panel:#111922; --panel2:#17212C; --ink:#E3EAF2; --muted:#8D9BAC; --line:#24303D;
+  --zone:#F2B705; --zone-ink:#221A00; --alert:#FF4D63; --ok:#38C98A; --false:#F5A030; --thr:#FF8A3D; --band:rgba(141,155,172,.22);
+  --grass:#1B3725; --grass2:#1F3F2A; --ground:#24252A; --walk:#32343A; --road:#13181F; --bldg:#1C2632; --floor:#202B37; --wall:#6B7D91;
+  --track:#6B3326; --tree:#1D4A2C; --chalk:rgba(230,236,243,.5); --person:#D8E1EC; --student:#5B9BFF;
+  --f-display:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.55}
+.wrap{max-width:1360px;margin:0 auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--zone);outline-offset:2px}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{width:40px;height:40px;flex:none;border-radius:8px;background:var(--zone);display:grid;place-items:center;color:var(--zone-ink);font:900 13px/1 var(--f-display);letter-spacing:-.02em;
+  background-image:repeating-linear-gradient(-45deg,transparent 0 6px,rgba(0,0,0,.14) 6px 9px)}
+.brand h1{font-size:20px;font-weight:900;letter-spacing:-.02em}
+.brand small{display:block;font:600 10.5px/1.2 var(--f-mono);letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.status{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.rec{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--f-mono);letter-spacing:.1em;color:var(--alert)}
+.rec i{width:8px;height:8px;border-radius:50%;background:var(--alert);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.clock{font:600 12px var(--f-mono);padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+
+/* grid */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;margin-top:14px;align-items:start}
+@media (max-width:1020px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+
+/* tabs */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px}
+.tab[aria-selected="true"]{background:var(--zone);color:var(--zone-ink);border-color:var(--zone)}
+
+/* stage */
+.stage{position:relative;overflow:hidden}
+canvas#map{display:block;width:100%;height:auto;aspect-ratio:900/560;max-width:100%;border-radius:10px 10px 0 0}
+.mapbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--ink)}
+.chip input{margin:0}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(2px)}
+.intro{max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 22px 18px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+.intro .eyebrow{font:600 11px var(--f-mono);letter-spacing:.1em;color:var(--muted)}
+.intro h2{font-size:26px;font-weight:900;margin:6px 0 10px;letter-spacing:-.02em}
+.intro p{margin:0 0 10px;color:var(--ink)}
+.intro .hint{font-size:12px;color:var(--muted)}
+.btn{border:0;border-radius:8px;padding:10px 16px;font-weight:700;background:var(--zone);color:var(--zone-ink)}
+.btn:hover{filter:brightness(1.05)}
+.btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 14px;border-radius:8px;font-weight:700;font-size:13px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:center;pointer-events:none}
+.banner.alert{background:var(--alert)} .banner.false{background:var(--false)} .banner.ok{background:var(--ok)}
+
+/* counters */
+.counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:620px){.counters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ctr{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-top:4px solid var(--line)}
+.ctr b{display:block;font:800 26px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.ctr span{font-size:12px;color:var(--muted)}
+.ctr.c-ok{border-top-color:var(--ok)} .ctr.c-miss{border-top-color:var(--alert)} .ctr.c-false{border-top-color:var(--false)} .ctr.c-time{border-top-color:var(--zone)}
+.log{margin-top:10px;max-height:150px;overflow:auto;font:500 12px/1.6 var(--f-mono);padding:8px 12px;color:var(--muted)}
+.log div b{color:var(--ink);font-weight:600}
+
+/* panel */
+.side{display:flex;flex-direction:column;gap:12px}
+.sec{padding:14px}
+.sec h3{font-size:15px;font-weight:800;display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.sec h3 em{font-style:normal;font:600 11.5px var(--f-body);color:var(--muted)}
+.subtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.subtabs .tab{text-align:center}
+.sensor{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px dashed var(--line)}
+.sensor:first-of-type{border-top:0}
+.sensor .ic{font-size:18px}
+.sensor label{font-weight:600;font-size:13px}
+.sensor output{font:600 13px var(--f-mono);font-variant-numeric:tabular-nums;min-width:66px;text-align:right}
+.sensor input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--thr)}
+.logic-box{margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);display:grid;gap:7px}.logic-box b{font-size:12.5px}.logic-select{width:100%;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit}.n-wrap{font-size:12.5px;display:flex;align-items:center;gap:8px}.n-wrap input{width:64px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}.threshold-input[aria-invalid="true"]{border-color:var(--alert)!important;outline:1px solid var(--alert)}.logic-box .note{margin:0;color:var(--muted);font-size:11.5px}
+.sensor .use{grid-column:3;justify-self:end;font-size:11.5px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.sensor.off{opacity:.45}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mode{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;padding:8px 4px;font-weight:600;font-size:12.5px}
+.mode[aria-pressed="true"]{background:var(--zone);color:var(--zone-ink);border-color:var(--zone)}
+.nrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.nrow input{width:60px;accent-color:var(--thr)}
+.rule{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--panel2);font-size:12.5px}
+.muted{color:var(--muted)}
+.result{font-size:13px}
+.result table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.result td{padding:4px 0;border-bottom:1px solid var(--line)}
+.result td:last-child{text-align:right;font-family:var(--f-mono);font-weight:600}
+.grade{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;background:var(--panel2);margin-bottom:10px}
+.grade b{font:900 30px/1 var(--f-display)}
+.hist{font:500 12px/1.7 var(--f-mono);color:var(--muted);max-height:140px;overflow:auto}
+
+/* sensor cards (info) */
+.infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.info{padding:12px;font-size:12.5px}
+.info h4{margin:0 0 4px;font:800 13.5px var(--f-display)}
+.info .trap{margin-top:6px;color:var(--false);font-weight:600}
+
+/* databank */
+.dbhead{padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.dblist{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;padding:12px}
+.rec-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);border-left:5px solid var(--line)}
+.rec-card.caught{border-left-color:var(--ok)} .rec-card.missed{border-left-color:var(--alert)} .rec-card.false{border-left-color:var(--false)} .rec-card.normal{border-left-color:#6B7D91}
+.rec-card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-weight:700;font-size:13px}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+.pill.caught{background:var(--ok)} .pill.missed{background:var(--alert)} .pill.false{background:var(--false)} .pill.normal{background:#64748b}
+.bar{display:grid;grid-template-columns:92px minmax(0,1fr) 58px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0}
+.bar .trk{position:relative;height:10px;background:var(--panel);border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.bar .band{position:absolute;top:0;bottom:0;background:var(--band)}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--muted);opacity:.7}
+.bar .fill.hot{background:var(--alert);opacity:.9}
+.bar .th{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--thr)}
+.bar span:last-child{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.vtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:10px}
+.vcard{padding:12px 14px;min-width:0;border-top:4px solid var(--line)}
+.vcard.k-ok{border-top-color:var(--ok)} .vcard.k-false{border-top-color:var(--false)}
+.vcard h3{font-size:14.5px;font-weight:800;margin-bottom:2px}
+.vcard p{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.vscroll{overflow-x:auto}
+.vt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.vt th{font-weight:600;color:var(--muted);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px}
+.vt th:first-child,.vt td:first-child{text-align:left}
+.vt td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--f-mono);white-space:nowrap}
+.vt td:first-child{font-family:var(--f-body);font-weight:600}
+.vt td.hot{color:var(--alert);font-weight:700}
+.vt td.hot::after{content:" ▲";font-size:9px}
+.vt tr.thr td{color:var(--thr);font-size:11.5px;border-bottom:2px solid var(--line)}
+.vt .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;color:#fff;margin-left:4px}
+.vt .tag.missed{background:var(--alert)} .vt .tag.caught{background:var(--ok)}
+.empty{padding:30px 14px;text-align:center;color:var(--muted)}
+.dblegend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:6px}
+.sw{display:inline-block;width:14px;height:8px;border-radius:2px;vertical-align:middle;margin-right:4px}
+
+/* article tabs */
+.doc{padding:18px 20px;font-size:14px}
+.doc h2{font-size:20px;font-weight:900;margin-bottom:6px}
+.doc h3{font-size:15.5px;font-weight:800;margin:20px 0 8px}
+.doc p{max-width:70ch;margin:0 0 10px}
+.tl{list-style:none;padding:0;margin:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 12px 16px}
+.tl li::before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--muted)}
+.tl li.hot::before{border-color:var(--alert);background:var(--alert)}
+.tl time{font:600 12px var(--f-mono);color:var(--muted);display:block}
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.gap{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:13px}
+.gap b{display:block;margin-bottom:4px}
+.gap .fix{margin-top:6px;font-size:12.5px;color:var(--ok);font-weight:600}
+.pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.stage-box{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel2);font-size:12.5px}
+.stage-box b{display:block;font:800 13px var(--f-display);margin-bottom:4px}
+.stage-box .k{font:600 10.5px var(--f-mono);letter-spacing:.08em;color:var(--muted)}
+.arrow{align-self:center;color:var(--muted);font-weight:700}
+@media (max-width:620px){.arrow{display:none}}
+.ethic{margin:0;padding-left:18px}
+.ethic li{margin-bottom:6px;max-width:72ch}
+.src{font-size:12.5px;color:var(--muted)}
+.src a{color:inherit}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+@media (prefers-reduced-motion:reduce){.rec i{animation:none}}
+</style></head><body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">학교</div>
+      <div><h1>학교 출입안전 설계 연구소</h1><small>SCHOOL ACCESS SAFETY LAB · DESIGN & REVIEW v3</small></div>
+    </div>
+    <div class="status">
+      <span class="rec"><i></i>REC</span>
+      <span class="clock" id="clock">2교시 수업 중</span>
+      <button class="btn ghost" id="helpBtn" style="padding:5px 10px;font-size:12.5px">❓ 설명 다시 보기</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <main style="min-width:0">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="map" aria-selected="true">🗺 학교 지도</button>
+        <button class="tab" role="tab" data-tab="db" aria-selected="false">📊 데이터뱅크</button>
+        <button class="tab" role="tab" data-tab="case" aria-selected="false">📰 사건 분석</button>
+        <button class="tab" role="tab" data-tab="arch" aria-selected="false">🧭 시스템 설계도</button>
+      </div>
+
+      <!-- MAP -->
+      <section id="tab-map">
+        <div class="card stage">
+          <canvas id="map" width="900" height="560" aria-label="위에서 내려다본 학교 지도 시뮬레이션"></canvas>
+          <div class="banner" id="banner" hidden></div>
+          <div class="overlay" id="intro">
+            <div class="intro">
+              <div class="eyebrow">2026학년도 2학기 · 월요일 2교시</div>
+              <h2>학교 출입안전 설계 연구소</h2>
+              <p>학교 출입 안전을 돕는 시스템을 설계하는 실습입니다. 출입 절차와 시설 상태를 확인하고, 이상 신호가 있으면 담당자가 사실을 확인하는 흐름을 설계해 보세요.</p>
+              <p>사람의 표정·외모·움직임으로 의도를 추측하지 않습니다. 이 실습의 센서는 출입 확인 절차와 시설의 기술적 상태만 다룹니다. AI는 경보 후보를 정리하고, 최종 확인과 대응은 학교 담당자가 합니다.</p>
+              <p class="hint">오른쪽에서 센서 기준과 확인 절차를 살펴본 뒤 시작하세요. 목표는 안전뿐 아니라 오경보 최소화, 수업권, 개인정보 보호를 함께 지키는 것입니다.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                <button class="btn" id="introStart">▶ 시뮬레이션 시작</button>
+                <button class="btn ghost" id="introClose">먼저 둘러보기</button>
+              </div>
+            </div>
+          </div>
+          <div class="mapbar">
+            <label class="chip"><input type="checkbox" id="showCam" checked> 카메라 시야</label>
+            <label class="chip"><input type="checkbox" id="showSensor" checked> 담장 센서</label>
+            <label class="chip"><input type="checkbox" id="showVals"> 분석값 표시</label>
+            <span class="chip"><span class="dot" style="background:var(--person)"></span>사람</span>
+            <span class="chip"><span class="dot" style="background:var(--student)"></span>학생</span>
+            <span class="chip"><span class="dot" style="background:var(--false)"></span>오경보</span>
+            <span class="chip"><span class="dot" style="background:var(--alert)"></span>확인 요청</span>
+          </div>
+        </div>
+        <div class="counters">
+          <div class="ctr c-ok"><b id="cCaught">0</b><span>🚨 확인 요청 발생</span></div>
+          <div class="ctr c-miss"><b id="cMissed">?</b><span>❌ 확인 누락</span></div>
+          <div class="ctr c-false"><b id="cFalse">0</b><span>😥 잘못 생성된 확인 요청</span></div>
+          <div class="ctr c-time"><b id="cStop">0분</b><span>⏸ 오경보로 멈춘 수업</span></div>
+        </div>
+        <div class="vtabs">
+          <div class="card vcard k-ok">
+            <h3>🚨 확인 요청이 발생한 사례</h3>
+            <p>이번 학교 시뮬레이션 사례의 센서 기록입니다. <b style="color:var(--alert)">빨간 ▲</b>는 각 항목의 확인 기준값 이상인 값이에요. 이 표시는 사람의 위험도를 뜻하지 않습니다.</p>
+            <div class="vscroll" id="vtCaught"><div class="muted">시뮬레이션을 실행하면 수치가 기록됩니다.</div></div>
+          </div>
+          <div class="card vcard k-false">
+            <h3>😥 불필요한 확인 요청 사례</h3>
+            <p>방문객·학생 등에게 불필요한 확인 요청이 발생한 사례입니다. 어떤 센서 기준이 영향을 주었는지 살펴보세요.</p>
+            <div class="vscroll" id="vtFalse"><div class="muted">시뮬레이션을 실행하면 수치가 기록됩니다.</div></div>
+          </div>
+        </div>
+        <div class="card log" id="log" aria-live="polite"><div>대기 중 · 시뮬레이션을 시작하면 이벤트가 여기에 기록됩니다.</div></div>
+
+        <div class="infos" id="infos"></div>
+      </section>
+
+      <!-- DATABANK -->
+      <section id="tab-db" hidden>
+        <div class="card">
+          <div class="dbhead">
+            <b>시뮬레이션 감지 기록</b> · 시뮬레이션에서 센서 판정 지점을 통과한 인물과 움직임을 모두 기록합니다. 각 카드에서 각 출입 확인 결과와 사용자가 직접 입력한 기준과 측정값을 비교할 수 있어요.
+            <div class="dblegend">
+              <span><span class="sw" style="background:var(--ok)"></span>확인 요청</span>
+              <span><span class="sw" style="background:var(--alert)"></span>확인 누락</span>
+              <span><span class="sw" style="background:var(--false)"></span>오경보</span>
+              <span><span class="sw" style="background:#64748b"></span>일반 감지 기록</span>
+            </div>
+            <div id="dbSummary" class="muted" style="margin-top:8px">시뮬레이션을 시작하면 감지 기록이 여기에 쌓입니다.</div>
+          </div>
+          <div class="dblist" id="dblist"><div class="empty">아직 감지 기록이 없습니다.<br>① 센서 기준값을 직접 입력하고<br>② 학교 지도에서 시뮬레이션을 시작하세요.</div></div>
+        </div>
+      </section>
+
+      <!-- CASE -->
+      <section id="tab-case" hidden>
+        <div class="card doc">
+          <h2>학교 출입 안전 사고에서 배우는 예방 원칙</h2>
+          <p>학교 안전 사고는 한 가지 장치만으로 예방하기 어렵습니다. 출입 확인 절차, 방문 기록, 시설 점검, 담당자 간 연락 체계가 서로 연결되어야 합니다. 이 페이지는 특정 사건의 침입 방법이나 세부 행동을 재현하지 않고, 학교가 점검할 수 있는 예방 원칙을 정리합니다.</p>
+          <h3>점검해야 할 안전 체계</h3>
+          <div class="gaps">
+            <div class="gap"><b>🚪 공식 출입구 관리</b>학교가 정한 출입구와 방문 확인 절차를 명확히 하고, 담당자가 확인 결과를 기록합니다.<div class="fix">→ 출입구별 담당 역할과 대체 연락 체계 마련</div></div>
+            <div class="gap"><b>🪪 방문 확인 절차</b>방문 목적과 담당자 확인 여부를 절차에 따라 확인합니다. 확인이 늦어지는 상황은 곧바로 위험으로 단정하지 않습니다.<div class="fix">→ 방문 등록·담당자 확인·대기 안내를 일관되게 운영</div></div>
+            <div class="gap"><b>🏢 중요 공간 관리</b>행정실·보건실 등 공간별 업무 특성에 맞춰 출입 권한과 방문 절차를 정합니다.<div class="fix">→ 필요한 권한만 부여하고 확인 기록을 관리</div></div>
+            <div class="gap"><b>🛠 시설 이상 점검</b>문 접점이나 잠금장치의 이상 신호는 시설 문제일 수도 있으므로 시설 담당자가 확인합니다.<div class="fix">→ 설비 알림과 정기 점검 결과를 연결</div></div>
+            <div class="gap"><b>📣 비상 연락 체계</b>학교 구성원이 상황을 알릴 방법과 담당자 연락 순서를 사전에 안내합니다.<div class="fix">→ 학교의 공식 비상대응 계획에 따라 안내·연락</div></div>
+            <div class="gap"><b>🔒 개인정보 보호</b>필요한 정보만 수집하고, 접근 권한·보관 기간·열람 기록을 정합니다.<div class="fix">→ 얼굴·행동을 근거로 사람의 의도를 자동 추정하지 않기</div></div>
+          </div>
+          <h3>생각해 볼 질문</h3>
+          <p>센서를 많이 설치하는 것만으로 안전해질까요? 확인 요청이 자주 발생하면 담당자는 어떻게 검토해야 할까요? 방문객과 학생의 권리를 지키면서 출입 절차를 개선하려면 어떤 역할 분담이 필요할까요?</p>
+          <p class="src">※ 교육용 일반 사례입니다. 특정 학교의 실제 출입 구조나 사고의 구체적인 경로·행동을 안내하지 않습니다.</p>
+        </div>
+      </section>
+
+      <!-- ARCH -->
+      <section id="tab-arch" hidden>
+        <div class="card doc">
+          <h2>AI CCTV 학교 안전 시스템 설계도</h2>
+          <p>이 시뮬레이션은 실제 시스템을 단순화한 모델입니다. 센서가 값을 재고, AI가 규칙으로 판단하고, 학교가 자동으로 대응하는 4단계로 이루어집니다.</p>
+          <div class="pipe">
+            <div class="stage-box"><span class="k">STEP 1 · 감지</span><b>센서</b>출입증 재확인 실패 횟수(회), 방문 확인 대기 시간(분), 출입문 설비 이상 지속 시간(초), 담당자 확인 완료 건수(건)</div>
+            <span class="arrow">→</span>
+            <div class="stage-box"><span class="k">STEP 2 · 분석</span><b>엣지 AI</b>학교 안 서버에서 출입 기록과 설비 상태 알림을 최소한으로 분석. 얼굴·행동 분석은 사용하지 않으며 기록 접근 권한과 보관 기간을 제한</div>
+            <span class="arrow">→</span>
+            <div class="stage-box"><span class="k">STEP 3 · 판단</span><b>규칙 엔진</b>여러 확인 신호를 함께 살펴 확인 요청을 생성. 자동 판정만으로 사람을 제지하거나 처벌하지 않음</div>
+            <span class="arrow">→</span>
+            <div class="stage-box"><span class="k">STEP 4 · 대응</span><b>담당자 확인</b>확인 요청을 담당자에게 전달하고 학교의 공식 절차에 연결. 최종 확인과 조치는 사람이 수행</div>
+          </div>
+          <h3>센서별 설치 위치</h3>
+          <div class="gaps">
+            <div class="gap"><b>🪪 출입증 재확인 실패 횟수</b>출입증을 다시 읽혔을 때 권한 정보가 확인되지 않은 횟수를 셉니다. 측정값만 기록하며 판정 기준은 설계자가 직접 정합니다.</div>
+            <div class="gap"><b>📋 방문 확인 대기 시간</b>방문 등록 또는 담당자 확인이 끝나지 않은 상태의 대기 시간을 분 단위로 기록합니다. 측정값만 기록하며 판정 기준은 설계자가 직접 정합니다.</div>
+            <div class="gap"><b>🚪 출입문 설비 이상 지속 시간</b>문 접점이나 잠금장치의 기술적 이상 상태가 이어진 시간을 초 단위로 측정합니다. 측정값만 기록하며 판정 기준은 설계자가 직접 정합니다.</div>
+            <div class="gap"><b>🧑‍💼 담당자 확인 완료 건수</b>담당자가 현장을 확인한 뒤 결과를 건수로 기록합니다. 이 항목은 사후 기록이며 자동 경보 기준에는 포함하지 않습니다.</div>
+          </div>
+          <h3>윤리·안전 체크리스트</h3>
+          <ul class="ethic">
+            <li><b>조기 등교는 침입 증거가 아닙니다.</b> 등교 시작 전 도착은 출입 시각 확인용으로만 기록합니다. 동아리·보충수업·약속 등 이유가 있을 수 있어 자동 경보나 제재에 사용하지 않습니다.</li>
+            <li><b>오경보도 피해입니다.</b> 경보 한 번마다 수업이 약 10분 멈추고, 의심받은 사람은 상처를 받습니다. 이 시뮬레이션은 오경보 1건을 수업 중단 10분으로 셉니다.</li>
+            <li><b>AI는 신고만, 판단은 사람이.</b> 경보가 울리면 교직원과 경찰이 확인합니다. AI가 사람을 붙잡거나 처벌하지 않습니다.</li>
+            <li><b>얼굴·행동 분석은 사용하지 않습니다.</b> 출입 권한과 방문 일정, 설비 상태 등 필요한 정보만 처리하고 접근 권한·보관 기간을 제한합니다.</li>
+            <li><b>영상 보관 기간과 접근 권한</b>을 정하고, 학생·학부모에게 설치 사실을 안내합니다.</li>
+            <li><b>기술은 사람을 대신하지 않습니다.</b> 배움터 지킴이 처우 개선, 출입 통제, 위험 정보 공유 같은 제도와 함께 쓰여야 합니다.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="subtabs">
+        <button class="tab" id="stPractice" aria-selected="true">🛠 시스템 설계·연습</button>
+        <button class="tab" id="stExam" aria-selected="false">🏆 형성평가</button>
+      </div>
+
+      <div id="panelPractice" class="side">
+        <div class="card sec">
+          <h3>① 센서 측정값·판정 기준 설정 <em>기준값은 직접 입력</em></h3>
+          <div id="sensors"></div><p class="note" style="padding:10px;background:var(--panel2);border-radius:8px"><strong>중요:</strong> 점수나 미리 정해진 고정 기준은 사용하지 않습니다. 센서값은 회·분·초·건으로 측정하고, 경보에 사용할 기준값은 설계자가 직접 입력합니다. 사람에 대한 최종 판단은 담당자가 합니다.</p>
+          <div class="logic-box"><label for="ruleMode"><b>센서 판정 방식</b></label><select id="ruleMode" class="logic-select"><option value="or">OR · 설정한 센서 중 하나라도 기준값 이상이면 확인 요청</option><option value="and">AND · 설정한 모든 센서가 기준값 이상이면 확인 요청</option><option value="n">N개 이상 · 설정한 센서 중 선택한 개수 이상이면 확인 요청</option></select><label id="nWrap" class="n-wrap" for="nCount" hidden>필요한 센서 개수 <input id="nCount" type="number" min="1" max="3" step="1" value="2"></label><p class="note" id="logicHint">OR 방식은 기준값을 입력한 센서 중 하나라도 기준에 도달하면 확인 요청을 표시합니다.</p></div>
+        </div>
+        <div class="card sec">
+          <h3>② 등교 시간 전 도착 확인</h3>
+          <label for="schoolStartTime" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">정해진 등교 시작 시간 <input id="schoolStartTime" type="time" value="08:30" style="background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px"></label>
+          <p class="note">시뮬레이션 속 학생의 도착 시각과 비교해 등교 시작 전이면 지도에 ‘등교 전 도착 확인’으로 표시합니다. 조기 등교·동아리·보충수업일 수 있으므로 확인 요청에는 반영하지 않습니다.</p>
+        </div>
+        <div class="card sec">
+          <h3>③ 확인 요청 규칙 <em>자동 확정이 아닌 검토 알림</em></h3>
+          <p class="note">센서별 기준값은 미리 정해져 있지 않습니다. 각 센서의 측정 단위에 맞춰 원하는 기준값을 직접 입력하고, 입력한 기준에 따라 확인 요청이 발생하도록 설계합니다. 담당자 확인 완료 건수는 사후 기록이며 자동 경보에 사용하지 않습니다.</p>
+          <div class="rule" id="ruleText"></div>
+        </div>
+        <div class="card sec">
+          <h3>④ 연습 시뮬레이션</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="runBtn">▶ 시뮬레이션 시작</button>
+            <button class="btn ghost" id="replayBtn" disabled>⟲ 같은 상황 다시</button>
+          </div>
+          <p class="note">학교 1곳 · 약 20~26초 · 결과는 데이터뱅크에 기록됩니다 · 횟수 제한 없음. '같은 상황 다시'는 같은 사례를 다시 실행해 측정값과 확인 기록을 비교할 수 있어요.</p>
+        </div>
+        <div class="card sec result">
+          <h3>⑤ 연습 결과</h3>
+          <div id="practiceResult" class="muted">아직 실행 결과가 없습니다.</div>
+        </div>
+      </div>
+
+      <div id="panelExam" class="side" hidden>
+        <div class="card sec">
+          <h3>🏆 형성평가 도전</h3>
+          <p class="muted" style="margin:0 0 10px">지금 설계한 시스템을 <b>학교 100곳</b>에 동시에 설치해 시험합니다. 학교마다 다양한 출입 상황과 시설 상태 사례가 포함되어 있어요.</p>
+          <div class="rule" id="ruleText2" style="margin:0 0 10px"></div>
+          <button class="btn" id="examBtn">🏆 가상 학교 100곳에서 시험</button>
+          <p class="note">★★★ 교육용 설계 평가: 가상 사례의 확인 요청 감지율과 오경보 수를 비교<br>※ 본 평가는 교육용 가상 데이터의 설계 점검이며 실제 학교의 보안 인증이 아닙니다.</p>
+        </div>
+        <div class="card sec result">
+          <h3>최근 형성평가 결과</h3>
+          <div id="examResult" class="muted">아직 도전 기록이 없습니다. 연습으로 충분히 설계를 다듬은 뒤 도전하세요.</div>
+        </div>
+        <div class="card sec">
+          <h3>도전 기록</h3>
+          <div class="hist" id="hist">-</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(()=>{
+/* ---------- config ---------- */
+const SENSORS=[
+ {key:'credential',icon:'🪪',name:'출입증 재확인 실패 횟수',unit:'회',min:0,max:6,step:1,def:null,normal:[0,1],dec:0,
+  criterion:'출입증을 다시 읽혔을 때 권한 정보가 확인되지 않은 횟수를 셉니다. 기준값은 직접 입력합니다.',
+  desc:'출입증 판독 실패 횟수를 셉니다. 카드 손상이나 단말기 오류도 원인일 수 있어 사람을 자동으로 제지하지 않습니다.',trap:'판정 기준은 사용자가 직접 설정합니다.'},
+ {key:'visitor',icon:'📋',name:'방문 확인 대기 시간',unit:'분',min:0,max:20,step:1,def:null,normal:[0,2],dec:0,
+  criterion:'방문 등록 또는 담당자 확인이 완료되지 않은 상태로 대기한 시간을 기록합니다. 기준값은 직접 입력합니다.',
+  desc:'방문 절차가 완료될 때까지의 대기 시간을 기록합니다. 예약 변경이나 담당자 부재일 수 있으므로 침입 판정이 아닙니다.',trap:'판정 기준은 사용자가 직접 설정합니다.'},
+ {key:'door',icon:'🚪',name:'출입문 설비 이상 지속 시간',unit:'초',min:0,max:120,step:1,def:null,normal:[0,5],dec:0,
+  criterion:'문 접점 또는 잠금장치에서 설비 이상 상태가 이어진 시간을 기록합니다. 기준값은 직접 입력합니다.',
+  desc:'문 상태 센서가 설비 이상을 보고한 지속 시간입니다. 정비·전원 문제·센서 오류 가능성을 함께 확인합니다.',trap:'판정 기준은 사용자가 직접 설정합니다. 사람의 신원이나 의도를 판정하지 않습니다.'},
+ {key:'staff',icon:'🧑‍💼',name:'담당자 확인 완료 건수',unit:'건',min:0,max:1,step:1,def:null,normal:[0,1],dec:0,observeOnly:true,
+  criterion:'담당자가 현장을 확인했는지 기록합니다. 자동 경보 기준값을 설정하지 않는 사후 기록 항목입니다.',
+  desc:'담당자가 직접 확인한 결과를 남기는 절차 기록입니다. 센서나 AI가 대신 판단하지 않습니다.',trap:'사후 확인 기록이며 자동 경보에는 사용하지 않습니다.'}
+];
+const TYPES={
+ visitor:{label:'등록 방문객 (학부모)',kind:'person'},
+ rush:{label:'급한 학부모 (미등록)',kind:'person'},
+ delivery:{label:'택배기사 (미등록)',kind:'person'},
+ worker:{label:'시설 기사 (공구)',kind:'person'},
+ student:{label:'체육수업 학생',kind:'student'},
+ cat:{label:'길고양이',kind:'cat'},
+ intruder:{label:'가상 출입 이상 사례',kind:'person'},
+};
+const state={th:SENSORS.map(s=>s.def),use:[false,false,false,false],mode:'or',n:2};
+function captureRule(){return {th:state.th.slice(),use:state.use.slice(),mode:state.mode,n:state.n};}
+function decide(vals,rule=captureRule()){
+  const flags=vals.map((v,i)=>i<3&&rule.use[i]&&Number.isFinite(rule.th[i])?v>=rule.th[i]:false);
+  const active=rule.use.slice(0,3).filter(Boolean).length,hits=flags.filter(Boolean).length;
+  let alarm=false;
+  if(active){
+    if(rule.mode==='and')alarm=hits===active;
+    else if(rule.mode==='n')alarm=hits>=Math.min(Math.max(1,rule.n),active);
+    else alarm=hits>=1;
+  }
+  return {alarm,flags,hits,active};
+}
+const fmt=(i,v)=>Number(v).toFixed(SENSORS[i].dec);
+function ruleSentence(rule=captureRule()){
+  const active=SENSORS.slice(0,3).filter((s,i)=>rule.use[i]).map(s=>s.name);
+  const mode=rule.mode==='and'?'설정한 모든 센서(AND)':rule.mode==='n'?`설정한 센서 중 ${rule.n}개 이상(N개 이상)`:'설정한 센서 중 하나 이상(OR)';
+  const criteria=active.length?`기준값 입력 센서: ${active.join(' · ')}.`:'기준값이 입력된 센서가 없습니다.';
+  const condition=rule.mode==='and'?'설정한 모든 센서가 기준값 이상일 때':rule.mode==='n'?`설정한 센서 중 ${rule.n}개 이상이 기준값 이상일 때`:'설정한 센서 중 하나라도 기준값 이상일 때';
+  const status=active.length?`${condition} 담당자 확인 요청을 표시합니다.`:'센서 측정값만 기록합니다. 기준값을 입력하기 전에는 자동 확인 요청을 만들지 않습니다.';
+  return `<b>현재 판정 규칙</b><br>${criteria}<br>${status}<br><span class="muted">기준값을 입력하지 않은 센서는 판정에서 제외합니다. 담당자 확인 완료 건수는 사후 기록이며, 사람의 의도나 신원을 자동 확정하지 않습니다.</span>`;
+}
+
+/* ---------- rng ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const gauss=(r,m,s)=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return m+s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const between=(r,a,b)=>a+(b-a)*r();
+
+/* ---------- geometry ---------- */
+const F={x0:60,y0:50,x1:840,y1:500};       // fence
+const GATE={x0:430,x1:490};                 // bottom main gate gap
+const BACK={y0:118,y1:162};                 // right back gate gap
+const DOOR={x:455,y:208}, OFFICE={x:392,y:176}, BOOTH={x:512,y:476};
+
+function sampleValues(r,type,variant){
+  // 교육용 예시 데이터: 각 항목은 실제 단위(회·분·초·건)로 저장합니다.
+  const int=(a,b)=>Math.floor(a+r()*(b-a+1));
+  switch(type){
+   case 'intruder': return [int(3,5),int(7,12),int(35,75),0];
+   case 'visitor': return [0,int(0,2),int(0,4),1];
+   case 'rush': return [int(0,2),int(3,8),int(0,4),0];
+   case 'delivery': return [0,int(0,2),int(0,4),1];
+   case 'worker': return [0,int(1,3),int(5,18),1];
+   case 'student': return [0,0,0,1];
+   case 'cat': return [0,0,0,0];
+   default: return [0,0,0,0];
+  }
+}
+
+function buildEntity(r,type,id,spawn){
+  const e={id,type,spawn,isIntruder:type==='intruder',variant:null,pts:[],evalIdx:1};
+  const P=(x,y,p=0)=>({x,y,p});
+  if(type==='intruder'){
+    if(r()<.55){e.variant='gate';e.pts=[P(885,200),P(846,140),P(800,152),P(800,235),P(DOOR.x,DOOR.y+4),P(OFFICE.x,OFFICE.y)];e.evalIdx=2;}
+    else{const sx=between(r,330,620);e.variant='front';e.pts=[P(sx,548),P(445,F.y1),P(470,440),P(DOOR.x,DOOR.y+4),P(OFFICE.x,OFFICE.y)];e.evalIdx=2;}
+  }else if(type==='visitor'){
+    const sx=between(r,500,620);e.pts=[P(sx,548),P(460,522),P(460,F.y1),P(BOOTH.x-6,BOOTH.y,1.4),P(462,430),P(DOOR.x,DOOR.y+4,.4)];e.evalIdx=4;e.enter=true;
+  }else if(type==='rush'){
+    const sx=between(r,300,420);e.pts=[P(sx,548),P(450,F.y1),P(452,440),P(DOOR.x,DOOR.y+4)];e.evalIdx=2;e.enter=true;
+  }else if(type==='delivery'){
+    e.pts=[P(885,140),P(846,140),P(800,150),P(800,235),P(DOOR.x+4,DOOR.y+6,1.2),P(800,235),P(800,150),P(846,140),P(885,140)];e.evalIdx=2;
+  }else if(type==='worker'){
+    e.pts=[P(560,548),P(470,F.y1),P(BOOTH.x-6,BOOTH.y,1.4),P(620,330),P(760,300,1.6),P(735,214)];e.evalIdx=3;e.enter=true;
+  }else if(type==='student'){
+    const y=between(r,270,465);const sx=between(r,200,330),sy=between(r,320,420);
+    e.pts=[P(sx,sy),P(F.x0+16,y,.5),P(sx+20,sy-10)];e.evalIdx=1;e.ball={x:F.x0,y};
+  }else if(type==='cat'){
+    if(r()<.5){const y=between(r,230,400);e.pts=[P(F.x0,y),P(F.x0,y+70),P(F.x0,y+100)];}
+    else{const x=between(r,620,780);e.pts=[P(x,F.y1),P(x+60,F.y1),P(x+90,F.y1)];}
+    e.evalIdx=1;
+  }
+  e.values=sampleValues(r,type,e.variant);
+  if(type==='student'){
+    const arrivalMinutes=7*60+35+Math.floor(r()*76); // 교육용 예시: 07:35~08:50
+    const startField=document.getElementById('schoolStartTime');
+    const startParts=(startField?.value||'08:30').split(':').map(Number);
+    const schoolStart=(Number.isFinite(startParts[0])?startParts[0]:8)*60+(Number.isFinite(startParts[1])?startParts[1]:30);
+    e.arrivalMinutes=arrivalMinutes;
+    e.arrivalTimeLabel=String(Math.floor(arrivalMinutes/60)).padStart(2,'0')+':'+String(arrivalMinutes%60).padStart(2,'0');
+    e.earlyArrival=arrivalMinutes<schoolStart;
+  }
+  return e;
+}
+
+const MIX=[['visitor',4],['rush',2],['delivery',2],['worker',1],['student',3],['cat',2]];
+function makeScenario(seed){
+  const r=mulberry(seed);const list=[];let id=1;
+  for(const [t,n] of MIX)for(let i=0;i<n;i++)list.push(buildEntity(r,t,id++,between(r,0,13)));
+  const k=r();const nI=k<.2?0:k<.8?1:2;
+  for(let i=0;i<nI;i++)list.push(buildEntity(r,'intruder',id++,between(r,1.5,10)));
+  return list;
+}
+
+/* ---------- rule ---------- */
+/* ---------- UI build ---------- */
+const $=s=>document.querySelector(s);
+const sensorsEl=$('#sensors');
+SENSORS.forEach((s,i)=>{
+  const d=document.createElement('div');d.className='sensor';d.id='sw'+i;
+  d.style.gridTemplateColumns='auto minmax(0,1fr)';
+  d.innerHTML=`<span class="ic">${s.icon}</span><div><label>${s.name} (${s.unit})</label><div class="muted" style="font-size:11.5px;margin:3px 0 7px">${s.criterion}</div>${s.observeOnly?'<div style="font-size:11px;color:var(--muted);font-weight:700">사후 기록 전용 · 자동 판정 제외</div>':`<label for="threshold-${i}" style="font-size:11px">내가 정할 기준값 (${s.unit})</label><input id="threshold-${i}" class="threshold-input" data-sensor="${i}" type="number" min="${s.min}" max="${s.max}" step="${s.step}" placeholder="기준값 직접 입력" style="width:100%;margin-top:4px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px">`}</div>`;
+  sensorsEl.appendChild(d);
+});
+sensorsEl.querySelectorAll('.threshold-input').forEach(input=>input.addEventListener('input',()=>{
+  const i=Number(input.dataset.sensor),raw=input.value.trim(),v=raw===''?null:Number(raw),sensor=SENSORS[i];
+  const valid=v!==null&&Number.isFinite(v)&&v>=sensor.min&&v<=sensor.max&&Number.isInteger(v);
+  input.setAttribute('aria-invalid',raw!==''&&!valid?'true':'false');
+  state.th[i]=valid?v:null;
+  state.use[i]=valid;
+  refreshRule();
+}));
+const ruleMode=$('#ruleMode'),nCount=$('#nCount'),nWrap=$('#nWrap');
+ruleMode.addEventListener('change',()=>{state.mode=ruleMode.value;refreshRule();});
+nCount.addEventListener('input',()=>{const v=Number(nCount.value);if(Number.isInteger(v)&&v>=1&&v<=3)state.n=v;refreshRule();});
+const infos=$('#infos');
+SENSORS.forEach(s=>{const d=document.createElement('div');d.className='card info';d.innerHTML=`<h4>${s.icon} ${s.name} (${s.unit})</h4>${s.desc}<div class="trap">${s.trap}</div>`;infos.appendChild(d);});
+function refreshRule(){const t=ruleSentence();$('#ruleText').innerHTML=t;$('#ruleText2').innerHTML=t;const active=state.use.slice(0,3).filter(Boolean).length;nWrap.hidden=state.mode!=='n';nCount.max=String(Math.max(1,active));if(active>0&&state.n>active){state.n=active;nCount.value=String(state.n);}$('#logicHint').textContent=state.mode==='and'?'기준값을 입력한 모든 센서가 각각 기준값 이상일 때 확인 요청을 표시합니다.':state.mode==='n'?`기준값을 입력한 센서 중 ${state.n}개 이상이 기준값 이상일 때 확인 요청을 표시합니다. 현재 설정 센서: ${active}개.`:'기준값을 입력한 센서 중 하나라도 기준값 이상이면 확인 요청을 표시합니다.';if(!sim.running)renderDB();}
+/* tabs */
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['map','db','case','arch'].forEach(k=>$('#tab-'+k).hidden=k!==b.dataset.tab);
+  if(b.dataset.tab==='map')resize();if(b.dataset.tab==='db')renderDB();
+}));
+function sub(which){$('#stPractice').setAttribute('aria-selected',which==='p');$('#stExam').setAttribute('aria-selected',which==='e');$('#panelPractice').hidden=which!=='p';$('#panelExam').hidden=which!=='e';}
+$('#stPractice').onclick=()=>sub('p');$('#stExam').onclick=()=>sub('e');
+
+/* ---------- canvas ---------- */
+const cv=$('#map');const mainCtx=cv.getContext('2d');let ctx=mainCtx;let dpr=1,scale=1;
+const bgc=document.createElement('canvas'),ovc=document.createElement('canvas');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C={};function readColors(){['--bg','--panel','--panel2','--ink','--muted','--line','--zone','--alert','--ok','--false','--thr','--grass','--grass2','--ground','--walk','--road','--bldg','--floor','--wall','--track','--tree','--chalk','--person','--student'].forEach(k=>C[k.slice(2)]=css(k));}
+function resize(){const w=cv.clientWidth||900;dpr=window.devicePixelRatio||1;scale=w/900;
+  const W=Math.round(w*dpr),H=Math.round(w*560/900*dpr);
+  [cv,bgc,ovc].forEach(c=>{c.width=W;c.height=H;});readColors();buildLayers();draw();}
+window.addEventListener('resize',resize);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{buildLayers();draw();});
+
+const sim={running:false,t:0,ents:[],ripples:[],lock:0,flash:0,ended:false,seed:0,stats:null,police:null,rule:null};
+const showCam=$('#showCam'),showSensor=$('#showSensor'),showVals=$('#showVals');
+[showCam,showSensor,showVals].forEach(x=>x.addEventListener('change',draw));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function text(t,x,y,size=11,color=C.muted,weight=600,align='center'){ctx.font=`${weight} ${size}px "IBM Plex Sans KR",sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(t,x,y);}
+function mono(t,x,y,size=10,color=C.ink,align='left'){ctx.font=`600 ${size}px "IBM Plex Mono",monospace`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(t,x,y);}
+function line(x0,y0,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();}
+function box(x,y,w,h,fill,stroke,lw=1){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.strokeRect(x,y,w,h);}}
+const CAR_COLORS=['#C9CED6','#2E4A6B','#8A2E2E','#E1E4E8','#3C3F44','#6E7F5A','#9A8A6A','#46607A'];
+function car(x,y,len,wid,col,ang){ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+  ctx.fillStyle='rgba(0,0,0,.45)';rr(-len/2+2,-wid/2+2,len,wid,3);ctx.fill();
+  ctx.fillStyle=col;rr(-len/2,-wid/2,len,wid,3);ctx.fill();
+  ctx.fillStyle='rgba(8,14,22,.78)';rr(len*.06,-wid/2+1.5,len*.2,wid-3,1.5);ctx.fill();rr(-len*.38,-wid/2+1.5,len*.13,wid-3,1.5);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.12)';rr(-len*.2,-wid/2+2,len*.24,wid-4,1);ctx.fill();
+  ctx.restore();}
+function tree(x,y,r){ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(x+3,y+3,r,r*.9,0,0,7);ctx.fill();
+  ctx.fillStyle=C.tree;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  ctx.fillStyle='rgba(140,210,150,.16)';ctx.beginPath();ctx.arc(x-r*.3,y-r*.3,r*.55,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();}
+
+/* static layer: everything that does not move */
+function drawStatic(){
+  // outside world
+  box(0,0,900,560,C.road);
+  ctx.fillStyle=C.bldg;for(let i=0;i<6;i++){rr(70+i*128,4,104,28,3);ctx.fill();ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.05)';for(let k=0;k<4;k++)ctx.fillRect(78+i*128+k*24,12,16,12);ctx.fillStyle=C.bldg;}
+  text('인근 아파트 단지',634,18,9.5,C.muted,700);
+  for(let y=70;y<500;y+=34)tree(22,y,8);
+  // sidewalks
+  ctx.fillStyle=C.walk;ctx.fillRect(0,36,900,14);ctx.fillRect(44,36,16,480);ctx.fillRect(0,500,900,16);ctx.fillRect(840,36,14,480);
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;
+  for(let x=0;x<900;x+=10){line(x,500,x,516);line(x,36,x,50);}for(let y=36;y<516;y+=10){line(840,y,854,y);line(44,y,60,y);}
+  // roads: bottom & right
+  ctx.strokeStyle=C.zone;ctx.lineWidth=1.2;line(0,539,854,539);line(0,542,854,542);
+  ctx.strokeStyle='rgba(230,236,243,.4)';ctx.setLineDash([12,10]);line(877,0,877,560);ctx.setLineDash([]);
+  // school zone (red paint + text)
+  ctx.fillStyle='rgba(190,40,48,.42)';ctx.fillRect(250,516,170,22);ctx.fillRect(500,516,170,22);ctx.fillRect(250,543,170,17);ctx.fillRect(500,543,170,17);
+  text('어린이 보호구역',335,527,10.5,'rgba(255,240,240,.9)',800);text('어린이 보호구역',585,527,10.5,'rgba(255,240,240,.9)',800);
+  ctx.strokeStyle='rgba(255,240,240,.85)';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(268,551,6.5,0,7);ctx.stroke();mono('30',268,551,7.5,'rgba(255,240,240,.95)','center');
+  ctx.beginPath();ctx.arc(652,551,6.5,0,7);ctx.stroke();mono('30',652,551,7.5,'rgba(255,240,240,.95)','center');
+  // crosswalk at main gate
+  ctx.fillStyle='rgba(235,240,246,.75)';for(let x=426;x<496;x+=10)ctx.fillRect(x,518,6,40);
+  // grounds
+  box(F.x0,F.y0,F.x1-F.x0,F.y1-F.y0,C.ground);
+  ctx.strokeStyle='rgba(255,255,255,.025)';for(let x=F.x0;x<F.x1;x+=20)line(x,F.y0,x,F.y1);for(let y=F.y0;y<F.y1;y+=20)line(F.x0,y,F.x1,y);
+  // walkways
+  ctx.fillStyle=C.walk;ctx.fillRect(438,208,44,292);ctx.fillRect(482,228,330,14);ctx.fillRect(790,118,22,124);ctx.fillRect(812,130,28,22);
+  ctx.strokeStyle='rgba(255,255,255,.06)';for(let y=212;y<500;y+=11)line(438,y,482,y);for(let x=486;x<812;x+=11)line(x,228,x,242);
+  // flower beds with shrubs
+  [[152,211,282,13],[484,211,266,13]].forEach(([x,y,w,h])=>{ctx.fillStyle='rgba(30,74,45,.75)';rr(x,y,w,h,5);ctx.fill();
+    for(let k=x+7;k<x+w-4;k+=11){ctx.fillStyle=k%3?'#2E6B43':'#3C7D50';ctx.beginPath();ctx.arc(k,y+6.5,4.2,0,7);ctx.fill();}});
+  // playground: grass with mow stripes
+  ctx.save();rr(88,240,350,236,110);ctx.clip();box(88,240,350,236,C.grass);ctx.fillStyle=C.grass2;for(let x=88;x<440;x+=36)ctx.fillRect(x,240,18,236);ctx.restore();
+  ctx.strokeStyle=C.track;ctx.lineWidth=16;rr(104,256,318,204,98);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=.8;
+  [[96,248,334,220,106],[100,252,326,212,102],[104,256,318,204,98],[108,260,310,196,94],[112,264,302,188,90]].forEach(a=>{rr(...a);ctx.stroke();});
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(262,246,1.5,20); // start line
+  ctx.strokeStyle=C.chalk;ctx.lineWidth=1.2;ctx.strokeRect(150,292,226,132);line(263,292,263,424);
+  ctx.beginPath();ctx.arc(263,358,20,0,7);ctx.stroke();ctx.strokeRect(150,328,28,60);ctx.strokeRect(348,328,28,60);
+  ctx.fillStyle=C.chalk;ctx.beginPath();ctx.arc(263,358,1.8,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(240,244,248,.9)';ctx.lineWidth=2;ctx.strokeRect(143,348,7,20);ctx.strokeRect(376,348,7,20);
+  ctx.strokeStyle='rgba(240,244,248,.25)';ctx.lineWidth=.5;for(let k=0;k<4;k++){line(143,350+k*5,150,350+k*5);line(376,350+k*5,383,350+k*5);}
+  text('운동장',263,436,10,'rgba(230,236,243,.55)',700);
+  // podium & flagpole
+  box(238,227,48,12,C.bldg,C.wall,1);text('조회대',262,233,7.5,C.muted,700);
+  ctx.fillStyle=C.wall;ctx.beginPath();ctx.arc(302,233,2,0,7);ctx.fill();ctx.fillStyle='rgba(240,244,248,.85)';ctx.fillRect(303,226,9,6);
+  // basketball court
+  box(560,254,240,96,C.floor);ctx.strokeStyle=C.chalk;ctx.lineWidth=1;ctx.strokeRect(564,258,232,88);line(680,258,680,346);
+  ctx.beginPath();ctx.arc(680,302,13,0,7);ctx.stroke();ctx.strokeRect(564,288,30,28);ctx.strokeRect(766,288,30,28);
+  ctx.beginPath();ctx.arc(594,302,10,-Math.PI/2,Math.PI/2);ctx.stroke();ctx.beginPath();ctx.arc(766,302,10,Math.PI/2,Math.PI*1.5);ctx.stroke();
+  ctx.strokeStyle='#E07A2E';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(571,302,3,0,7);ctx.stroke();ctx.beginPath();ctx.arc(789,302,3,0,7);ctx.stroke();
+  text('농구장',680,262+4,8.5,C.muted,700);
+  // parking lot
+  box(520,370,296,104,C.road);ctx.strokeStyle='rgba(235,240,246,.45)';ctx.lineWidth=1;
+  for(let i=0;i<=9;i++){const x=528+i*30;line(x,374,x,410);line(x,434,x,470);}
+  text('교직원 주차장',668,422,9,C.muted,700);
+  const parked=[[0,0],[1,0],[3,0],[4,0],[5,0],[7,0],[8,0],[0,1],[2,1],[3,1],[6,1],[7,1]];
+  parked.forEach(([i,row],k)=>car(543+i*30,row?452:392,26,13,CAR_COLORS[(k*3)%CAR_COLORS.length],Math.PI/2*(row?-1:1)));
+  // storage + bike rack
+  box(74,64,62,58,C.bldg,C.wall,1.5);ctx.strokeStyle='rgba(255,255,255,.07)';for(let y=70;y<122;y+=6)line(74,y,136,y);text('체육창고',105,93,9,C.muted,700);
+  ctx.strokeStyle=C.wall;ctx.lineWidth=1.2;for(let x=770;x<832;x+=8)line(x,66,x,92);line(766,79,834,79);text('자전거 보관대',800,101,8.5,C.muted,600);
+  // trees inside fence
+  for(let x=170;x<750;x+=46)tree(x,56,7);
+  for(let y=150;y<470;y+=42)tree(72,y,8);
+  for(let x=82;x<420;x+=42)tree(x,488,7.5);
+  for(let x=566;x<820;x+=42)tree(x,488,7.5);
+  for(let y=258;y<350;y+=36)tree(826,y,7);
+  // building
+  drawBuilding();
+  // fence: posts + mesh
+  const segs=[[F.x0,F.y1,GATE.x0-2,F.y1],[GATE.x1+2,F.y1,F.x1,F.y1],[F.x0,F.y0,F.x0,F.y1],[F.x0,F.y0,F.x1,F.y0],[F.x1,F.y0,F.x1,BACK.y0-2],[F.x1,BACK.y1+2,F.x1,F.y1]];
+  segs.forEach(([x0,y0,x1,y1])=>{
+    ctx.strokeStyle='rgba(107,125,145,.35)';ctx.lineWidth=5;line(x0,y0,x1,y1);
+    ctx.strokeStyle=C.wall;ctx.lineWidth=1.6;line(x0,y0,x1,y1);
+    const len=Math.hypot(x1-x0,y1-y0),n=Math.floor(len/15);ctx.fillStyle='#8FA2B6';
+    for(let k=0;k<=n;k++){const t=k/n;ctx.fillRect(x0+(x1-x0)*t-1.4,y0+(y1-y0)*t-1.4,2.8,2.8);}
+  });
+  // main gate
+  box(GATE.x0-8,F.y1-6,8,12,'#7C8FA4',null);box(GATE.x1,F.y1-6,8,12,'#7C8FA4',null);
+  ctx.strokeStyle='rgba(143,162,182,.6)';ctx.setLineDash([3,3]);ctx.lineWidth=1;line(GATE.x0,F.y1,GATE.x1,F.y1);ctx.setLineDash([]);
+  box(GATE.x1+8,F.y1-2,44,4,'#55687C',null);
+  text('정문',460,509,10.5,C.ink,800);
+  // back gate (open swing doors)
+  box(F.x1-4,BACK.y0-8,8,8,'#7C8FA4',null);box(F.x1-4,BACK.y1,8,8,'#7C8FA4',null);
+  ctx.strokeStyle='#8FA2B6';ctx.lineWidth=2;line(F.x1,BACK.y0,F.x1-14,BACK.y0+10);line(F.x1,BACK.y1,F.x1-14,BACK.y1-10);
+  text('후문',806,112,9.5,C.ink,700);
+  // guard booth
+  ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(BOOTH.x-5,BOOTH.y-9,28,24);
+  box(BOOTH.x-8,BOOTH.y-12,28,24,C.bldg,C.zone,1.5);box(BOOTH.x-8,BOOTH.y-12,28,4,C.zone,null);
+  box(BOOTH.x-8,BOOTH.y-2,3,9,'rgba(160,200,240,.5)',null);
+  text('배움터 지킴이',BOOTH.x+48,BOOTH.y,9.5,C.muted,700);
+}
+
+function drawBuilding(){
+  const X0=150,Y0=68,X1=752,Y1=208;
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(X0+6,Y0+6,X1-X0,Y1-Y0);
+  box(X0,Y0,X1-X0,Y1-Y0,C.floor);
+  box(X0,136,X1-X0,16,C.bldg); // corridor
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(let x=X0;x<X1;x+=12)line(x,136,x,152);
+  // classrooms top row
+  const cw=(X1-X0)/6;
+  for(let i=0;i<6;i++){const x=X0+i*cw;
+    box(x+4,74,3,56,'#2F5747',null); // blackboard
+    box(x+12,98,9,10,'rgba(255,255,255,.12)',null); // teacher desk
+    for(let c=0;c<5;c++)for(let r=0;r<4;r++){const dx=x+28+c*13,dy=78+r*14;
+      ctx.fillStyle='rgba(255,255,255,.1)';ctx.fillRect(dx,dy,9,6);
+      ctx.fillStyle='rgba(91,155,255,.55)';ctx.beginPath();ctx.arc(dx+4.5,dy+9,1.9,0,7);ctx.fill();}
+    mono(`1-${i+1}`,x+cw-6,77,8,C.muted,'right');
+  }
+  ctx.strokeStyle=C.wall;ctx.lineWidth=1.2;
+  for(let i=1;i<6;i++)line(X0+i*cw,Y0,X0+i*cw,136);
+  line(X0,136,X1,136);line(X0,152,X1,152);
+  const rooms=[[150,240,'과학실'],[240,340,'교장실'],[340,438,'행정실'],[438,472,'현관'],[472,560,'보건실'],[560,660,'교무실'],[660,712,'화장실'],[712,752,'계단']];
+  rooms.forEach(([a,b],i)=>{if(i)line(a,152,a,Y1);});
+  // door gaps (corridor side)
+  ctx.fillStyle=C.bldg;
+  for(let i=0;i<6;i++)ctx.fillRect(X0+i*cw+cw-22,134.5,11,3);
+  rooms.forEach(([a,b],i)=>{if(i!==3)ctx.fillRect(a+6,150.5,10,3);});
+  // furniture
+  const f='rgba(255,255,255,.13)';
+  // 과학실
+  box(160,162,68,6,f);box(160,182,68,6,f);for(let x=168;x<228;x+=14){ctx.fillStyle='rgba(120,190,255,.35)';ctx.beginPath();ctx.arc(x,165,1.5,0,7);ctx.arc(x,185,1.5,0,7);ctx.fill();}
+  // 교장실
+  box(254,164,44,7,f);box(254,192,44,7,f);box(262,176,28,11,'rgba(255,255,255,.08)');box(308,162,24,14,f);
+  // 행정실
+  for(let c=0;c<3;c++)for(let r=0;r<2;r++){const dx=350+c*24,dy=164+r*20;box(dx,dy,16,9,f);box(dx+5,dy+1,6,2.5,'rgba(120,190,255,.55)');}
+  box(430,158,5,46,'rgba(255,255,255,.08)');
+  // 현관 shoe lockers
+  box(441,156,6,46,'rgba(255,255,255,.1)');box(463,156,6,46,'rgba(255,255,255,.1)');
+  ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=.6;for(let y=160;y<202;y+=5){line(441,y,447,y);line(463,y,469,y);}
+  // 보건실 beds
+  for(let k=0;k<3;k++){const y=158+k*16;box(478,y,24,11,'rgba(255,255,255,.16)');box(478,y+1,6,9,'rgba(255,255,255,.28)');}
+  ctx.strokeStyle='rgba(255,255,255,.18)';ctx.setLineDash([2,2]);line(506,156,506,206);ctx.setLineDash([]);
+  box(526,162,24,10,f);box(538,190,16,12,'rgba(120,220,170,.2)');
+  ctx.fillStyle='rgba(255,90,110,.75)';ctx.fillRect(542,193,8,2);ctx.fillRect(545,190,2,8);
+  // 교무실
+  for(let g=0;g<2;g++)for(let c=0;c<3;c++)for(let r=0;r<2;r++){const dx=568+g*46+c*12,dy=166+r*14;box(dx,dy,10,8,f);}
+  // 화장실 stalls
+  ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=1;for(let x=668;x<708;x+=10)line(x,180,x,206);line(664,180,708,180);
+  // 계단
+  for(let y=156;y<206;y+=4)line(716,y,748,y);line(732,156,732,206);
+  // labels
+  rooms.forEach(([a,b,n])=>{const key=n==='행정실'||n==='보건실';if(n==='현관')return;
+    ctx.font=`${key?800:600} ${key?10.5:8.5}px "IBM Plex Sans KR",sans-serif`;const w=ctx.measureText(n).width+8;
+    ctx.fillStyle='rgba(11,16,22,.75)';rr((a+b)/2-w/2,key?196:198,w,key?13:11,3);ctx.fill();
+    text(n,(a+b)/2,key?202.5:203.5,key?10.5:8.5,key?C.ink:C.muted,key?800:600);});
+  mono('본관 1층 · 2·3층 교실 수업 중 (학생 약 500명)',X0+8,144,8,C.muted);
+  // outer wall
+  ctx.strokeStyle=C.wall;ctx.lineWidth=3;ctx.strokeRect(X0,Y0,X1-X0,Y1-Y0);
+  ctx.fillStyle=C.floor;ctx.fillRect(441,206.5,28,3); // entrance opening
+}
+
+/* overlay layer: scanlines + vignette (CCTV monitor feel) */
+function buildLayers(){
+  if(!C.bg)readColors();
+  let b=bgc.getContext('2d');ctx=b;ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);ctx.clearRect(0,0,900,560);drawStatic();
+  const o=ovc.getContext('2d');o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,ovc.width,ovc.height);
+  o.fillStyle='rgba(0,0,0,.09)';const step=Math.max(2,Math.round(3*dpr));for(let y=0;y<ovc.height;y+=step)o.fillRect(0,y,ovc.width,Math.max(1,Math.round(dpr)));
+  const g=o.createRadialGradient(ovc.width/2,ovc.height/2,ovc.height*.35,ovc.width/2,ovc.height/2,ovc.width*.62);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.42)');o.fillStyle=g;o.fillRect(0,0,ovc.width,ovc.height);
+  ctx=mainCtx;
+}
+
+/* ---------- dynamic layer ---------- */
+const CAMS=[{x:150,y:214,a:42,id:'01'},{x:752,y:214,a:138,id:'02'},{x:66,y:494,a:-45,id:'03'},{x:834,y:494,a:-135,id:'04'},{x:500,y:494,a:-108,id:'05'},{x:832,y:172,a:168,id:'06'},{x:474,y:216,a:92,id:'07'}];
+let amb=0;
+function drawCams(){
+  CAMS.forEach((c,i)=>{
+    const a=c.a*Math.PI/180,half=27*Math.PI/180;
+    if(showCam.checked){
+      const g=ctx.createRadialGradient(c.x,c.y,4,c.x,c.y,200);g.addColorStop(0,'rgba(242,183,5,.2)');g.addColorStop(1,'rgba(242,183,5,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.arc(c.x,c.y,200,a-half,a+half);ctx.closePath();ctx.fill();
+      const s=a+half*.9*Math.sin(amb*.7+i*1.3);ctx.strokeStyle='rgba(242,183,5,.32)';ctx.lineWidth=1;line(c.x,c.y,c.x+Math.cos(s)*185,c.y+Math.sin(s)*185);
+    }
+    ctx.save();ctx.translate(c.x,c.y);ctx.rotate(a);
+    ctx.fillStyle='#0B1016';rr(-5,-3.5,10,7,1.5);ctx.fill();ctx.strokeStyle=C.zone;ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle=C.zone;ctx.fillRect(4,-1.5,3,3);ctx.restore();
+    mono('C'+c.id,c.x+(c.x>450?-14:6),c.y+(c.y>300?-9:10),7.5,C.zone);
+  });
+}
+function sensorDot(x,y){const hot=sim.ripples.some(r=>sim.t-r.t<1.2&&Math.hypot(r.x-x,r.y-y)<40);
+  if(hot){ctx.fillStyle='rgba(255,138,61,.35)';ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fill();}
+  ctx.fillStyle=hot?C.thr:'#3FA9F5';ctx.beginPath();ctx.arc(x,y,hot?4:2.4,0,7);ctx.fill();}
+function drawAmbient(){
+  // traffic
+  const cars=[[0,528,1,46,0],[380,528,1,46,3],[700,553,-1,40,5],[200,553,-1,40,1]];
+  cars.forEach(([off,y,dir,sp,ci])=>{let x=((off+amb*sp)%1000);if(dir<0)x=900-x;car(x-50,y,28,13,CAR_COLORS[ci],dir>0?0:Math.PI);});
+  const vy=((amb*38)%700)-70;car(866,560-vy,28,13,CAR_COLORS[6],-Math.PI/2);car(889,vy,28,13,CAR_COLORS[2],Math.PI/2);
+  // PE class jogging on the track
+  for(let i=0;i<11;i++){const t=amb*.32+i*.17;const x=263+Math.cos(t)*159,y=358+Math.sin(t)*102;
+    drawPerson(x,y,t+Math.PI/2,C.student,'#1B1712',.78);}
+  drawPerson(250,322,Math.PI/2,'#E6EBF0','#1B1712',.95); // PE teacher
+  text('체육 교사',250,312,8,'rgba(230,236,243,.7)',700);
+  // police car
+  if(sim.police){const k=Math.min(1,(sim.t-sim.police)/3.5);const x=-40+k*(460+40);car(x,528,32,14,'#E8EDF2',0);
+    const on=Math.floor(amb*8)%2;ctx.fillStyle=on?'#FF3B4E':'#3B7BFF';ctx.fillRect(x-3,523,3,3);ctx.fillStyle=on?'#3B7BFF':'#FF3B4E';ctx.fillRect(x+1,523,3,3);
+    if(k>=1){ctx.fillStyle='rgba(6,10,14,.8)';rr(x-38,544,76,14,3);ctx.fill();text('담당자 도착',x,551,9.5,'#9CC2FF',800);}}
+}
+function drawDynamic(){
+  // office flash
+  if(sim.flash>0){ctx.fillStyle=C.alert;ctx.globalAlpha=.25+.22*Math.sin(sim.t*12);ctx.fillRect(341,153,96,54);ctx.globalAlpha=1;}
+  // entrance door
+  if(sim.lock>0){ctx.fillStyle='rgba(255,77,99,.25)';ctx.beginPath();ctx.arc(455,208,22,0,Math.PI);ctx.fill();
+    ctx.strokeStyle=C.alert;ctx.lineWidth=4;line(440,208,470,208);text('🔒 현관 잠금',455,222,9.5,C.alert,800);
+    // classroom lockdown dots
+    const cw=602/6;ctx.fillStyle=C.alert;for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(150+i*cw+cw-16,136,2.6,0,7);ctx.fill();}
+  }else{ctx.strokeStyle=C.ok;ctx.lineWidth=2;line(440,208,446,208);line(464,208,470,208);text('현관',455,218,9,C.ok,700);}
+  if(showSensor.checked){
+    for(let x=F.x0+30;x<F.x1;x+=60){sensorDot(x,F.y0);if(x<GATE.x0-10||x>GATE.x1+10)sensorDot(x,F.y1);}
+    for(let y=F.y0+30;y<F.y1;y+=60){sensorDot(F.x0,y);if(y<BACK.y0-10||y>BACK.y1+10)sensorDot(F.x1,y);}
+  }
+  drawCams();
+  sim.ripples.forEach(rp=>{const age=sim.t-rp.t;if(age<0||age>1.6)return;ctx.strokeStyle=C.thr;ctx.lineWidth=2;ctx.globalAlpha=1-age/1.6;
+    for(let k=0;k<2;k++){ctx.beginPath();ctx.arc(rp.x,rp.y,6+age*26+k*9,0,7);ctx.stroke();}ctx.globalAlpha=1;});
+}
+const CLOTHES=['#C8553D','#3E7CB1','#8E6C8A','#5C946E','#D9A441','#7F8C99','#B5655A','#4F6D7A','#2F3E4E','#A0A7B0'];
+function drawPerson(x,y,ang,body,hair,s=1,extra){
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.ellipse(x+2*s,y+3*s,7*s,4.2*s,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale(s,s);
+  if(extra==='box'){ctx.fillStyle='#A57A4B';ctx.fillRect(3,-4,7,8);ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=.8;ctx.strokeRect(3,-4,7,8);line(3,0,10,0);}
+  if(extra==='tool'){ctx.fillStyle='#C0392B';ctx.fillRect(-3,7,7,4);}
+  if(extra==='umbrella'){ctx.strokeStyle='#1B1F25';ctx.lineWidth=1.6;line(-6,7,6,7);}
+  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,0,3.8,7.2,0,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=.8;ctx.stroke();
+  ctx.fillStyle=extra==='tool'?'#F2C230':hair;ctx.beginPath();ctx.arc(.6,0,3.6,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawCat(x,y,ang){
+  ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(x+1.5,y+2,6.5,3.5,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillStyle='#C98B4C';
+  ctx.beginPath();ctx.ellipse(0,0,6,3.2,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(6.2,0,2.8,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(6.5,-2.2);ctx.lineTo(8.6,-4.4);ctx.lineTo(8.4,-1.2);ctx.fill();ctx.beginPath();ctx.moveTo(6.5,2.2);ctx.lineTo(8.6,4.4);ctx.lineTo(8.4,1.2);ctx.fill();
+  ctx.strokeStyle='#C98B4C';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-5.5,0);ctx.quadraticCurveTo(-10,-1,-10,-5);ctx.stroke();
+  ctx.restore();
+}
+function nearestCam(x,y){let b=CAMS[0],d=1e9;CAMS.forEach(c=>{const k=Math.hypot(c.x-x,c.y-y);if(k<d){d=k;b=c;}});return b;}
+function drawEnts(){
+  for(const e of sim.ents){
+    if(!e.active||e.hidden)continue;
+    const kind=TYPES[e.type].kind;const {x,y}=e;const ang=e.ang??-Math.PI/2;
+    // footprint trail
+    if(e.trail&&e.trail.length>1){ctx.fillStyle=e.alarm?(e.isIntruder?C.alert:C.false):'rgba(200,215,230,1)';
+      e.trail.forEach((p,i)=>{ctx.globalAlpha=(i/e.trail.length)*.28;ctx.beginPath();ctx.arc(p[0],p[1],1.4,0,7);ctx.fill();});ctx.globalAlpha=1;}
+    // camera lock-on for alarms
+    if(e.alarm){const col=e.isIntruder?C.alert:C.false;const c=nearestCam(x,y);
+      ctx.strokeStyle=col;ctx.globalAlpha=.6;ctx.setLineDash([4,4]);ctx.lineWidth=1;line(c.x,c.y,x,y);ctx.setLineDash([]);ctx.globalAlpha=1;
+      const s=13+Math.sin(sim.t*6)*1.5;ctx.lineWidth=2;
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy])=>{ctx.beginPath();ctx.moveTo(x+sx*s,y+sy*(s-5));ctx.lineTo(x+sx*s,y+sy*s);ctx.lineTo(x+sx*(s-5),y+sy*s);ctx.stroke();});}
+    if(sim.ended&&e.isIntruder&&!e.alarm){ctx.strokeStyle=C.alert;ctx.setLineDash([3,3]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,15,0,7);ctx.stroke();ctx.setLineDash([]);}
+    if(kind==='cat')drawCat(x,y,ang);
+    else if(kind==='student'){
+      drawPerson(x,y,ang,C.student,'#1B1712',.85);
+      let bx=null,by=null;
+      if(e.evalT!=null&&sim.t-e.evalT<1.5){const k=sim.t-e.evalT;bx=e.ball.x+6+k*45;by=e.ball.y+Math.sin(k*9)*3;}
+      else if(e.segIdx===0){bx=x+Math.cos(ang)*12;by=y+Math.sin(ang)*12;}
+      if(bx!=null){ctx.fillStyle='#F4F6F8';ctx.beginPath();ctx.arc(bx,by,3,0,7);ctx.fill();ctx.fillStyle='#1B1F25';ctx.beginPath();ctx.arc(bx,by,1.1,0,7);ctx.fill();}
+    }else{
+      const extra=e.type==='delivery'?'box':e.type==='worker'?'tool':null;
+      drawPerson(x,y,ang,CLOTHES[(e.id*7)%CLOTHES.length],e.id%3?'#1E1914':'#3A2A1E',1,extra);
+    }
+    let label=null,col=C.ink;
+    if(e.alarm&&e.isIntruder){label='확인 요청 · 담당자 검토';col=C.alert;}
+    else if(e.alarm){label='오경보 · '+TYPES[e.type].label.split(' ')[0];col=C.false;}
+    else if(sim.ended&&e.isIntruder){label='확인 누락';col=C.alert;}
+    else if(e.type==='student'&&e.earlyArrival){label=`등교 전 도착 확인 · ${e.arrivalTimeLabel}`;col='#F2B705';}
+    if(label){ctx.font='700 11px "IBM Plex Sans KR",sans-serif';const w=ctx.measureText(label).width+12;ctx.fillStyle='rgba(11,16,22,.9)';rr(x-w/2,y-34,w,18,4);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.stroke();text(label,x,y-25,11,col,800);}
+    if(e.evaluated&&(showVals.checked||e.alarm||(sim.ended&&e.isIntruder))){
+      const lines=e.values.map((v,i)=>`${SENSORS[i].icon}${fmt(i,v)}`).join(' ');
+      ctx.font='600 10px "IBM Plex Mono",monospace';const w=ctx.measureText(lines).width+10;ctx.fillStyle='rgba(11,16,22,.88)';rr(x-w/2,y+13,w,16,3);ctx.fill();
+      ctx.strokeStyle='rgba(140,154,171,.4)';ctx.lineWidth=.8;ctx.stroke();
+      ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lines,x,y+21);
+    }
+  }
+}
+function drawHUD(){
+  const tt=sim.running||sim.ended?sim.t:0;
+  ctx.fillStyle='rgba(6,10,14,.72)';rr(10,8,236,20,4);ctx.fill();
+  mono(`CAM-ALL · SIMULATION · ${String(Math.floor(tt)).padStart(2,'0')}s`,18,18.5,9.5,'#D7E0EA');
+  ctx.fillStyle='rgba(6,10,14,.72)';rr(838,8,52,20,4);ctx.fill();
+  if(Math.floor(amb*1.6)%2||RM){ctx.fillStyle='#FF4D63';ctx.beginPath();ctx.arc(850,18,3.5,0,7);ctx.fill();}mono('REC',858,18.5,9.5,'#FF8090');
+  const tracked=sim.ents.filter(e=>e.active&&!e.hidden&&!e.done).length;
+  ctx.fillStyle='rgba(6,10,14,.72)';rr(10,532,sim.running?178:150,20,4);ctx.fill();
+  mono(sim.running?`AI 분석 중 · 추적 대상 ${tracked}`:(sim.ended?'분석 종료 · 리플레이 가능':'대기 · 카메라 7대 · 센서 26개'),18,542.5,9,sim.running?'#7FE0B0':'#B8C4D2');
+}
+function draw(){
+  if(!bgc.width)return;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bgc,0,0);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  drawAmbient();drawDynamic();drawEnts();
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(ovc,0,0);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);drawHUD();
+}
+
+/* ---------- simulation ---------- */
+const banner=$('#banner');let bannerT=0;
+function showBanner(msg,cls){banner.textContent=msg;banner.className='banner '+cls;banner.hidden=false;bannerT=2.6;}
+const logEl=$('#log');
+function log(msg){const t=`10:${String(5+Math.floor(sim.t/60*10)).padStart(2,'0')}:${String(Math.floor(sim.t*3)%60).padStart(2,'0')}`;const d=document.createElement('div');d.innerHTML=`${t}  ${msg}`;logEl.prepend(d);}
+function resetCounters(){sim.stats={caught:0,missed:0,false:0,intruders:0};updCounters();}
+function updCounters(){const s=sim.stats;$('#cCaught').textContent=s.caught;$('#cMissed').textContent=sim.ended?s.missed:'?';$('#cFalse').textContent=s.false;$('#cStop').textContent=(s.false*10)+'분';}
+
+let records=[];
+function setRuleControlsDisabled(disabled){sensorsEl.querySelectorAll('input').forEach(x=>x.disabled=disabled);ruleMode.disabled=disabled;nCount.disabled=disabled;$('#schoolStartTime').disabled=disabled;}
+function start(seed){
+  if(sim.running)return;
+  $('#intro').hidden=true;sim.rule=captureRule();setRuleControlsDisabled(true);
+  sim.seed=seed;sim.ents=makeScenario(seed);sim.t=0;sim.ripples=[];sim.lock=0;sim.flash=0;sim.ended=false;sim.police=null;sim.running=true;
+  sim.ents.forEach(e=>{e.active=false;e.segIdx=0;e.wait=0;e.x=e.pts[0].x;e.y=e.pts[0].y;e.evaluated=false;e.alarm=false;e.done=false;e.hidden=false;e.blocked=false;});
+  resetCounters();sim.stats.intruders=sim.ents.filter(e=>e.isIntruder).length;if(!sim.rule.use.slice(0,3).some(Boolean))showBanner('기준값 미설정 · 이번 실행은 측정값만 기록합니다','false');
+  records=[];renderDB();logEl.innerHTML='';log('<b>시뮬레이션 시작</b> · 규칙: '+ruleSentence(sim.rule).replace(/<[^>]+>/g,''));
+  $('#runBtn').disabled=true;$('#replayBtn').disabled=true;$('#examBtn').disabled=true;
+  $('#tab-map').hidden||0;
+}
+function evaluate(e){
+  e.evaluated=true;e.evalT=sim.t;const d=decide(e.values,sim.rule||captureRule());e.flags=d.flags;
+  if(e.ball||e.type==='cat')sim.ripples.push({x:e.ball?e.ball.x:e.x,y:e.ball?e.ball.y:e.y,t:sim.t,big:false});
+  if(d.alarm){
+    e.alarm=true;sim.lock=e.isIntruder?99:2.5;
+    if(e.isIntruder){
+      sim.stats.caught++;if(sim.police==null)sim.police=sim.t+.6;
+      // stop short of the door
+      const tx=DOOR.x+(e.x-DOOR.x)*0.35,ty=DOOR.y+Math.max(46,(e.y-DOOR.y)*0.35);
+      e.pts=[{x:e.x,y:e.y,p:0},{x:tx,y:ty,p:0}];e.segIdx=0;e.blocked=true;
+      showBanner('🚨 확인 요청 · 담당자에게 알림 · 현장 확인 절차 시작','alert');
+      log(`<b style="color:var(--alert)">확인 요청</b> · ${e.variant==='gate'?'후문':'정문'} 쪽 인물 · 담당자 확인 요청`);
+      records.push({type:e.type,variant:e.variant,outcome:'caught',values:e.values,flags:d.flags,rule:sim.rule});
+    }else{
+      sim.stats.false++;
+      showBanner(`😥 오경보 · ${TYPES[e.type].label} · 수업 10분 중단`,'false');
+      log(`<b style="color:var(--false)">오경보</b> · ${TYPES[e.type].label}`);
+      records.push({type:e.type,outcome:'false',values:e.values,flags:d.flags,rule:sim.rule});
+    }
+  }else if(e.isIntruder){
+    records.push({type:e.type,variant:e.variant,outcome:'missed',values:e.values,flags:d.flags,rule:sim.rule});
+    log('통과 · 확인 요청 기준에 도달하지 않음');
+  }else{
+    records.push({type:e.type,outcome:'normal',values:e.values,flags:d.flags,earlyArrival:!!e.earlyArrival,arrivalTimeLabel:e.arrivalTimeLabel||'',rule:sim.rule});
+    log(`일반 감지 기록 · ${TYPES[e.type].kind==='cat'?'담장 위 움직임':TYPES[e.type].label}`);
+  }
+  updCounters();renderDB();
+}
+function step(dt){
+  sim.t+=dt;if(sim.lock>0&&sim.lock<90)sim.lock-=dt;if(sim.flash>0)sim.flash-=dt;
+  if(bannerT>0){bannerT-=dt;if(bannerT<=0)banner.hidden=true;}
+  for(const e of sim.ents){
+    if(e.done)continue;
+    if(!e.active){if(sim.t>=e.spawn)e.active=true;else continue;}
+    if(e.wait>0){e.wait-=dt;continue;}
+    const tgt=e.pts[e.segIdx+1];
+    if(!tgt){ // reached end
+      e.done=true;
+      if(e.isIntruder&&!e.alarm){sim.stats.missed++;sim.flash=3;showBanner('⚠ 놓쳤어요 · 확인 요청 없이 다음 단계로 진행됐습니다','alert');log('<b style="color:var(--alert)">확인 누락</b> · 담당자 확인 요청이 발생하지 않음');}
+      if(e.enter)e.hidden=true;
+      continue;
+    }
+    const kind=TYPES[e.type].kind;
+    let v=kind==='cat'?28:38;
+    if(e.isIntruder&&e.segIdx===0)v=60; // approach outside fence
+    const dx=tgt.x-e.x,dy=tgt.y-e.y,dist=Math.hypot(dx,dy),mv=v*dt;
+    if(dist<=mv){e.x=tgt.x;e.y=tgt.y;e.segIdx++;e.wait=tgt.p||0;
+      if(!e.evaluated&&e.segIdx>=e.evalIdx&&!e.blocked)evaluate(e);
+    }else{e.x+=dx/dist*mv;e.y+=dy/dist*mv;e.ang=Math.atan2(dy,dx);if(!e.trail)e.trail=[];if(sim.t-(e.lt||0)>.14){e.trail.push([e.x,e.y]);e.lt=sim.t;if(e.trail.length>16)e.trail.shift();}}
+  }
+  const allDone=sim.ents.every(e=>e.done||(e.blocked&&e.segIdx>=1));
+  if((allDone&&sim.t>8)||sim.t>26)finish();
+}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!RM)amb+=dt;
+  if(sim.running){step(dt);const m=Math.floor(sim.t/4);$('#clock').textContent=`2교시 수업 중 · 진행 ${m+1}단계`;}
+  if(!document.hidden)draw();requestAnimationFrame(frame);}
+function finish(){
+  sim.running=false;sim.ended=true;sim.lock=sim.stats.caught?sim.lock:0;
+  // intruders evaluated but not yet arrived -> missed
+  sim.ents.forEach(e=>{if(e.isIntruder&&!e.alarm&&!e.done){sim.stats.missed++;e.done=true;}});
+  updCounters();renderTables();draw();
+  $('#runBtn').disabled=false;$('#replayBtn').disabled=false;$('#examBtn').disabled=false;setRuleControlsDisabled(false);
+  const s=sim.stats;
+  const earlyCount=sim.ents.filter(e=>e.type==='student'&&e.earlyArrival).length;
+  let msg;
+  if(!sim.rule.use.slice(0,3).some(Boolean))msg='기준값을 입력하지 않아 이번 실행에서는 자동 확인 요청을 만들지 않았어요. 측정값만 기록했으니 센서 기준을 직접 정한 뒤 다시 실행해 보세요.';
+  else if(s.intruders===0)msg=s.false?'이번 학교에는 가상 이상 사례가 없었는데 확인 요청이 발생했어요.':'이번 학교에는 가상 이상 사례와 불필요한 확인 요청이 없었어요.';
+  else if(s.missed===0&&s.false===0)msg='이번 실행에서는 모든 가상 이상 사례에 확인 요청이 발생했고, 불필요한 확인 요청은 없었어요.';
+  else if(s.missed>0)msg='확인 요청이 발생하지 않은 사례가 있어요. 데이터뱅크에서 측정값을 확인해 보세요.';
+  else msg='확인 요청과 함께 불필요한 알림도 발생했어요. 주황 기록에서 어떤 센서가 영향을 주었는지 살펴보세요.';
+  $('#practiceResult').innerHTML=`<table>
+    <tr><td>이번 학교의 가상 출입 이상 사례</td><td>${s.intruders}건</td></tr>
+    <tr><td>🚨 확인 요청 발생</td><td style="color:var(--ok)">${s.caught}</td></tr>
+    <tr><td>❌ 확인 누락</td><td style="color:var(--alert)">${s.missed}</td></tr>
+    <tr><td>😥 오경보</td><td style="color:var(--false)">${s.false}</td></tr>
+    <tr><td>⏸ 멈춘 수업 시간</td><td>${s.false*10}분</td></tr>
+    <tr><td>🕗 등교 시간 전 도착 확인</td><td>${earlyCount}명 (참고 기록 · 경보와 별도)</td></tr></table>
+    <p style="margin:10px 0 0">${msg}</p>`;
+  log(`<b>시뮬레이션 종료</b> · 가상 이상 사례 ${s.intruders}건 중 ${s.caught}건 확인 요청, 오경보 ${s.false}건`);
+}
+
+/* ---------- databank ---------- */
+const dbl=$('#dblist');
+function valueTable(rows,showTag){
+  if(!rows.length)return null;
+  const head=`<tr><th>구분</th>${SENSORS.map(s=>`<th>${s.icon} ${s.name}<br>(${s.unit})</th>`).join('')}<th>기준 도달 항목</th></tr>`;
+  const rule=rows[0]?.rule||sim.rule||captureRule();
+  const thr=`<tr class="thr"><td>실행 당시 기준</td>${SENSORS.map((s,i)=>`<td>${s.observeOnly?'참고 전용':(rule.use[i]?'≥ '+fmt(i,rule.th[i]):'기준 미입력')}</td>`).join('')}<td></td></tr>`;
+  const body=rows.map(r=>{const label=r.type==='intruder'?(r.variant==='gate'?'가상 이상 사례 (후문 구역)':'가상 이상 사례 (정문 구역)'):TYPES[r.type].label;
+    const tag=showTag?`<span class="tag ${r.outcome}">${r.outcome==='caught'?'확인 요청':'확인 누락'}</span>`:'';
+    return `<tr><td>${label}${tag}</td>${r.values.map((v,i)=>`<td class="${r.flags[i]?'hot':''}">${fmt(i,v)}</td>`).join('')}<td>${r.flags.filter(Boolean).length}개</td></tr>`;}).join('');
+  return `<table class="vt">${head}${thr}${body}</table>`;
+}
+function renderTables(){
+  const ci=records.filter(r=>r.outcome==='caught'||r.outcome==='missed');const fa=records.filter(r=>r.outcome==='false');
+  const t1=valueTable(ci,true),t2=valueTable(fa,false);
+  $('#vtCaught').innerHTML=t1||`<div class="muted">${sim.ended?'이번 학교에는 가상 이상 사례가 없었어요.':'아직 확인 요청 사례가 없어요.'}</div>`;
+  $('#vtFalse').innerHTML=t2||`<div class="muted">${sim.ended?'억울하게 걸린 사람이 없어요. 잘했어요!':'아직 오경보가 없어요.'}</div>`;
+}
+function renderDB(){
+  renderTables();
+  const counts={caught:0,missed:0,false:0,normal:0};
+  records.forEach(r=>counts[r.outcome]=(counts[r.outcome]||0)+1);
+  const summary=$('#dbSummary');
+  if(summary)summary.textContent=`현재 판 감지 ${records.length}건 · 확인 요청 ${counts.caught}건 · 확인 누락 ${counts.missed}건 · 오경보 ${counts.false}건 · 일반 기록 ${counts.normal}건`;
+  if(!records.length){dbl.innerHTML='<div class="empty">아직 감지 기록이 없습니다.<br>센서 기준값을 직접 입력한 뒤 학교 지도에서 시뮬레이션을 시작하세요.</div>';return;}
+  const nm={caught:'확인 요청',missed:'확인 누락',false:'오경보',normal:'일반 감지'};
+  dbl.innerHTML=records.map((r,idx)=>{
+    const baseLabel=r.type==='intruder'?`가상 이상 사례 · ${r.variant==='gate'?'후문 구역':'정문 구역'}`:TYPES[r.type].label;
+    const label=r.earlyArrival?`${baseLabel} · 등교 전 도착 확인 ${r.arrivalTimeLabel}`:baseLabel;
+    const rr=r.rule||sim.rule||captureRule();
+    const bars=SENSORS.map((s,i)=>{const span=s.max-s.min;const pct=v=>clamp((v-s.min)/span*100,0,100);
+      return `<div class="bar" style="${rr.use[i]&&!s.observeOnly?'':'opacity:.62'}"><span>${s.icon} ${s.name}</span><span class="trk"><span class="band" style="left:${pct(s.normal[0])}%;width:${pct(s.normal[1])-pct(s.normal[0])}%"></span><span class="fill ${r.flags[i]?'hot':''}" style="width:${pct(r.values[i])}%"></span>${!s.observeOnly&&rr.use[i]?`<span class="th" style="left:calc(${pct(rr.th[i])}% - 1px)"></span>`:''}</span><span>${fmt(i,r.values[i])} ${s.unit}</span></div>`;}).join('');
+    return `<div class="rec-card ${r.outcome}"><header><span>#${idx+1} · ${label}</span><span class="pill ${r.outcome}">${nm[r.outcome]||'기록'}</span></header>${bars}</div>`;
+  }).join('');
+}
+
+/* ---------- exam ---------- */
+let hist=[];try{const parsed=JSON.parse(localStorage.getItem('sid-hist')||'[]');hist=Array.isArray(parsed)?parsed.filter(h=>h&&typeof h.when==='string'&&typeof h.grade==='string'&&Number.isFinite(Number(h.rate))&&Number.isFinite(Number(h.fa))).slice(0,20):[];}catch(e){hist=[];}
+function renderHist(){const box=$('#hist');box.replaceChildren();if(!hist.length){box.textContent='-';return;}hist.forEach(h=>{const row=document.createElement('div');row.textContent=`${h.when} · ${h.grade} · 확인 요청 감지율 ${h.rate}% · 오경보 ${h.fa}건`;box.appendChild(row);});}
+refreshRule();
+renderHist();
+$('#examBtn').onclick=()=>{
+  if(sim.running)return;
+  const examRule=captureRule();if(!examRule.use.slice(0,3).some(Boolean)){const box=$('#examResult');box.textContent='형성평가를 시작하기 전에 센서 기준값을 하나 이상 직접 입력해 주세요.';sub('p');return;}
+  const base=(Math.random()*1e9)|0;let I=0,caught=0,fa=0;const faBy={},missBy={front:0,gate:0};
+  const groups={};const add=(k,v,f)=>{const g=groups[k]||(groups[k]={n:0,s:[0,0,0,0],f:[0,0,0,0]});g.n++;v.forEach((x,i)=>{g.s[i]+=x;g.f[i]+=f[i]?1:0;});};
+  for(let s=0;s<100;s++){
+    for(const e of makeScenario(base+s*7919)){
+      const d=decide(e.values,examRule);
+      if(e.isIntruder){I++;if(d.alarm){caught++;add('caught',e.values,d.flags);}else{missBy[e.variant]++;add('missed',e.values,d.flags);}}
+      else if(d.alarm){fa++;faBy[e.type]=(faBy[e.type]||0)+1;add('f_'+e.type,e.values,d.flags);}
+    }
+  }
+  const rate=I?Math.round(caught/I*1000)/10:100;
+  const grade=rate>=95&&fa<=20?'★★★':rate>=85&&fa<=50?'★★':'★';
+  const gname={'★★★':'설계 우수','★★':'개선 중','★':'재설계 필요'}[grade];
+  const faList=Object.entries(faBy).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<tr><td>· ${TYPES[t].label}</td><td>${n}</td></tr>`).join('')||'<tr><td>· 없음</td><td>0</td></tr>';
+  $('#examResult').innerHTML=`<div class="grade"><b style="color:${grade==='★★★'?'var(--ok)':grade==='★★'?'var(--zone)':'var(--alert)'}">${grade}</b><div><b style="font-size:16px">${gname}</b><div class="muted">가상 학교 100곳 · 교육용 합성 사례 ${I}건 · 실제 인증 아님</div></div></div>
+  <table><tr><td>🚨 확인 요청 감지율</td><td>${rate}% (${caught}/${I})</td></tr>
+  <tr><td>❌ 확인 누락 · 정문 구역</td><td>${missBy.front}</td></tr><tr><td>❌ 확인 누락 · 후문 구역</td><td>${missBy.gate}</td></tr>
+  <tr><td>😥 오경보 합계</td><td>${fa}건</td></tr>${faList}
+  <tr><td>⏸ 멈춘 수업 (학교당 평균)</td><td>${(fa*10/100).toFixed(1)}분</td></tr></table>`+avgTable(groups,examRule);
+  const now=new Date();hist.unshift({when:`${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`,grade,rate:Number(rate),fa:Number(fa)});hist=hist.slice(0,20);
+  try{localStorage.setItem('sid-hist',JSON.stringify(hist))}catch(e){}renderHist();
+};
+
+function avgTable(groups,rule=captureRule()){
+  const order=[['caught','🚨 확인 요청 발생 사례'],['missed','❌ 확인 누락'],...Object.keys(TYPES).filter(t=>t!=='intruder').map(t=>['f_'+t,'😥 '+TYPES[t].label])];
+  const rows=order.filter(([k])=>groups[k]).map(([k,l])=>{const g=groups[k];return `<tr><td>${l} <span class="muted">${g.n}명</span></td>${g.s.map((s,i)=>{const avg=s/g.n;const hot=g.f[i]/g.n>=.5;return `<td class="${hot?'hot':''}">${fmt(i,avg)}</td>`;}).join('')}</tr>`;}).join('');
+  if(!rows)return '';
+  return `<h3 style="margin:14px 0 4px;font-size:13.5px">기록 유형별 평균 측정값</h3><p class="muted" style="margin:0 0 6px;font-size:12px">빨간 ▲ = 직접 입력한 기준값 이상인 항목</p><div class="vscroll"><table class="vt"><tr><th>구분</th>${SENSORS.map(s=>`<th>${s.icon}<br>${s.unit}</th>`).join('')}</tr><tr class="thr"><td>평가 당시 기준</td>${SENSORS.map((s,i)=>`<td>${rule.use[i]?'≥ '+fmt(i,rule.th[i]):'기준 미입력'}</td>`).join('')}</tr>${rows}</table></div>`;
+}
+/* ---------- buttons ---------- */
+const newRun=()=>{document.querySelector('[data-tab="map"]').click();start((Math.random()*1e9)|0);};
+$('#runBtn').onclick=newRun;$('#introStart').onclick=newRun;
+$('#replayBtn').onclick=()=>{document.querySelector('[data-tab="map"]').click();start(sim.seed);};
+$('#introClose').onclick=()=>{$('#intro').hidden=true;};
+$('#helpBtn').onclick=()=>{document.querySelector('[data-tab="map"]').click();$('#intro').hidden=false;};
+
+readColors();resize();
+// preview scene: a calm frame of the school
+sim.ents=makeScenario(42);sim.ents.forEach(e=>{e.active=sim.t>=0;e.segIdx=0;e.x=e.pts[0].x;e.y=e.pts[0].y;e.hidden=!(e.type==='student'||e.type==='visitor');});
+draw();
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

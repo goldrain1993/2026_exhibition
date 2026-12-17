@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 보이스피싱·딥페이크 방화벽 연구소 (AI-SHIELD SOC)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #060b19;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+    }
+    .cyber-grid {
+      background-image: 
+        linear-gradient(to right, rgba(30, 41, 59, 0.4) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.4) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.75); }
+    }
+    .glow-active {
+      animation: pulseGlow 2s infinite;
+    }
+    @keyframes legendaryShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .legendary-badge {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(236, 72, 153, 0.25), rgba(56, 189, 248, 0.25));
+      background-size: 200% 200%;
+      animation: legendaryShimmer 3s ease infinite;
+      border-color: #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+    }
+    .legendary-text {
+      background: linear-gradient(90deg, #fde047, #f472b6, #38bdf8, #fde047);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: legendaryShimmer 2.5s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col cyber-grid selection:bg-sky-500 selection:text-white">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 glass-panel border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/25 text-xl font-bold text-white">
+        🛡️
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">AI 보이스피싱·딥페이크 방화벽 연구소</h1>
+          <span class="hidden md:inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-full">
+            AI-SHIELD TELECOM SOC · PROTOTYPE v1.0
+          </span>
+        </div>
+        <p class="text-xs text-slate-400">통신사 AI 보안 관제소 · 다중 센서 임계값 & 논리 조건 기반 실시간 피싱 차단 시뮬레이터</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="openModal('introModal')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 transition flex items-center gap-1.5">
+        <span>❓</span> <span>설명 다시 보기</span>
+      </button>
+      <button onclick="openLeaderboard()" class="px-3 py-2 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-indigo-500/20 transition flex items-center gap-1.5">
+        <span>📋</span> <span>현황판 (조별 순위)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- Left / Center Visualization & Analysis Panel (7 cols on lg) -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+      <!-- View Tabs & Status Bar -->
+      <div class="glass-panel rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+          <button id="tabBtn-3d" onclick="switchMainTab('3d')" class="main-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-sky-600 text-white shadow transition">
+            🎥 3D 통신망 관제
+          </button>
+          <button id="tabBtn-databank" onclick="switchMainTab('databank')" class="main-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
+            📊 데이터뱅크 <span id="databankBadge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-sky-300">0</span>
+          </button>
+          <button id="tabBtn-replay" onclick="switchMainTab('replay')" class="main-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
+            ⟲ 리플레이
+          </button>
+        </div>
+
+        <!-- Live Timer & Scenario Status -->
+        <div class="flex items-center gap-3 px-2">
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">관제 상태</div>
+            <div id="simStatusLabel" class="text-xs font-bold text-emerald-400">대기 중 (설정 가능)</div>
+          </div>
+          <div class="h-7 w-[1px] bg-slate-800"></div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">남은 시간</div>
+            <div id="simTimerDisplay" class="text-sm font-extrabold font-mono text-sky-300">15.0s</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: 3D Telecom Network Viewport -->
+      <div id="view-3d" class="relative glass-panel rounded-2xl overflow-hidden flex flex-col border border-slate-800 min-h-[470px] sm:min-h-[540px]">
+        <!-- Top Overlay Controls -->
+        <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <!-- Camera Presets -->
+          <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto bg-slate-950/80 backdrop-blur-md p-1.5 rounded-xl border border-slate-800">
+            <button onclick="setCameraPreset('overview')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-xs font-semibold text-slate-200 hover:text-white transition">
+              📷 전체 관제 시점
+            </button>
+            <button onclick="setCameraPreset('top')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-xs font-semibold text-slate-200 hover:text-white transition">
+              ⬆ 위에서
+            </button>
+            <button onclick="setCameraPreset('tower')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-xs font-semibold text-slate-200 hover:text-white transition">
+              📡 기지국 시점
+            </button>
+            <button onclick="setCameraPreset('user')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-xs font-semibold text-slate-200 hover:text-white transition">
+              📱 단말기 시점
+            </button>
+          </div>
+
+          <!-- Legend -->
+          <div class="pointer-events-auto bg-slate-950/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-800 flex flex-wrap items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1 text-sky-300"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> 정상 통신</span>
+            <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> 방화벽 차단</span>
+            <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> 피싱 돌파(송금)</span>
+            <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 정상 오차단</span>
+          </div>
+        </div>
+
+        <!-- Three.js Canvas Container -->
+        <div id="threeContainer" class="w-full h-[470px] sm:h-[540px] cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Live Event Ticker Overlay -->
+        <div id="liveTicker" class="absolute bottom-3 left-3 right-3 z-10 pointer-events-none flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2">
+          <!-- Selected Node Inspector Card -->
+          <div id="nodeInspector" class="pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-3 max-w-md w-full shadow-xl">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                <span>🔍 실시간 세션 센서 모니터</span>
+                <span id="inspNodeId" class="px-1.5 py-0.5 bg-slate-800 rounded text-[10px] text-slate-300">노드를 클릭하세요</span>
+              </span>
+              <span id="inspGroundTruth" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">대기</span>
+            </div>
+            <p id="inspDesc" class="text-xs text-slate-300 mb-2 truncate">3D 화면의 단말기(구체)를 클릭하면 4종 센서 측정치를 비교할 수 있습니다.</p>
+            <div id="inspBars" class="grid grid-cols-2 gap-2 text-[11px]">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Real-time Feed Log -->
+          <div class="pointer-events-auto bg-slate-950/85 backdrop-blur-md border border-slate-800 rounded-xl p-2.5 sm:w-72 text-[11px]">
+            <div class="font-bold text-slate-400 mb-1 flex justify-between">
+              <span>📡 실시간 패킷 탐지 로그</span>
+              <span id="progressCount" class="text-sky-400 font-mono">0 / 24</span>
+            </div>
+            <div id="liveFeedList" class="space-y-1 max-h-20 overflow-y-auto text-slate-300">
+              <div class="text-slate-500 italic">시뮬레이션을 시작하면 24건의 통신 패킷이 분석됩니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Data Bank View -->
+      <div id="view-databank" class="hidden glass-panel rounded-2xl p-4 border border-slate-800 min-h-[540px] flex flex-col gap-4">
+        <!-- Summary Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-emerald-300 font-semibold">🚫 차단한 피싱/스미싱</div>
+              <div class="text-[11px] text-emerald-400/70 mt-0.5">실제 공격을 정확히 방어</div>
+            </div>
+            <div id="dbBlockedPhish" class="text-2xl font-black text-emerald-400">0건</div>
+          </div>
+          <div class="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-rose-300 font-semibold">❌ 놓친 피싱 (피해 발생)</div>
+              <div class="text-[11px] text-rose-400/70 mt-0.5">미탐(FN) · 대포통장 송금</div>
+            </div>
+            <div id="dbMissedPhish" class="text-2xl font-black text-rose-400">0건</div>
+          </div>
+          <div class="bg-amber-950/40 border border-amber-500/30 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-amber-300 font-semibold">😥 억울하게 차단된 정상 통신</div>
+              <div class="text-[11px] text-amber-400/70 mt-0.5">오탐(FP) · 함정 케이스 주의</div>
+            </div>
+            <div id="dbFalsePositive" class="text-2xl font-black text-amber-400">0건</div>
+          </div>
+        </div>
+
+        <!-- Filter Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="renderDataBank('all')" class="db-filter-btn px-3 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold">전체 내역 (24)</button>
+            <button onclick="renderDataBank('issues')" class="db-filter-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">오탐·미탐 및 차단 분석</button>
+            <button onclick="renderDataBank('traps')" class="db-filter-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">⚠️ 정상 함정(Trap) 사례</button>
+          </div>
+          <div class="text-[11px] text-slate-400">
+            <span class="inline-block w-3 h-2 bg-slate-600/60 mr-1 align-middle"></span>일반 정상 범위 &nbsp;|&nbsp;
+            <span class="inline-block w-0.5 h-3 bg-rose-500 mr-1 align-middle"></span>내 차단 기준선
+          </div>
+        </div>
+
+        <!-- Cards Grid -->
+        <div id="databankList" class="grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto max-h-[420px] pr-1">
+          <div class="col-span-full text-center py-16 text-slate-500 text-sm">
+            우측 패널에서 <strong>[▶ 시뮬레이션 시작]</strong>을 눌러 24건의 통신 데이터를 수집하세요.
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Replay & Truth Analysis View -->
+      <div id="view-replay" class="hidden glass-panel rounded-2xl p-4 border border-slate-800 min-h-[540px] flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>⟲ 사후 정밀 리플레이 & 트랩(함정) 해부실</span>
+            </h3>
+            <p class="text-xs text-slate-400">시뮬레이션 종료 후 실제 정답(Ground Truth)과 함정 요인을 타임라인별로 되돌려 봅니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="replayPlayBtn" onclick="toggleReplayPlayback()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+              ▶ 타임라인 자동 재생
+            </button>
+          </div>
+        </div>
+
+        <!-- Timeline Scrubber -->
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+          <div class="flex justify-between text-xs font-semibold mb-1.5">
+            <span class="text-slate-300">시점 탐색: <span id="replayTimeLabel" class="text-sky-400 font-mono">0.0s</span></span>
+            <span id="replayStepInfo" class="text-slate-400">세션 #1 / 24</span>
+          </div>
+          <input id="replayScrubber" type="range" min="0" max="23" value="0" oninput="scrubReplay(this.value)" />
+          <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+            <span>0.0s (관제 시작)</span>
+            <span>5.0s</span>
+            <span>10.0s</span>
+            <span>15.0s (관제 종료)</span>
+          </div>
+        </div>
+
+        <!-- Detailed Replay Card -->
+        <div id="replayDetailCard" class="flex-1 bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+          <div class="text-center py-12 text-slate-500 text-sm">
+            먼저 연습 시뮬레이션을 1회 완료하면 리플레이 분석이 활성화됩니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Control Panel (5 cols on lg) -->
+    <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
+      <!-- Mode Switcher Tabs -->
+      <div class="glass-panel rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
+        <button id="rightTab-practice" onclick="switchRightTab('practice')" class="py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-600 text-white shadow transition">
+          🛠 방화벽 설계·연습
+        </button>
+        <button id="rightTab-eval" onclick="switchRightTab('eval')" class="py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-slate-400 hover:text-white transition">
+          🏆 형성평가 (100구역)
+        </button>
+      </div>
+
+      <!-- RIGHT PANEL 1: Practice & Rule Designer -->
+      <div id="panel-practice" class="glass-panel rounded-2xl p-4 flex flex-col gap-4 border border-slate-800">
+        <!-- Step 1: 4 Sensor Threshold Sliders -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center">1</span>
+              <span>센서 위험 기준 설정 (임계값)</span>
+            </h2>
+            <button onclick="resetDefaultThresholds()" class="text-[11px] text-slate-400 hover:text-sky-400 underline">기본값 복원</button>
+          </div>
+
+          <div class="space-y-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+            <!-- Sensor 1 -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-semibold text-slate-200">🎙️ 음성 변조도 (점)</span>
+                <span class="font-mono font-bold text-sky-400"><span id="val-s1">55</span>점 이상</span>
+              </div>
+              <input id="slider-s1" type="range" min="10" max="95" value="55" oninput="updateSensorUI()" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                <span>정상: 10~45점</span>
+                <span class="text-amber-400/80">함정: 감기·통화불량 (58~72점)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 2 -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-semibold text-slate-200">🌐 경로 우회 (회)</span>
+                <span class="font-mono font-bold text-sky-400"><span id="val-s2">3</span>회 이상</span>
+              </div>
+              <input id="slider-s2" type="range" min="1" max="10" value="3" oninput="updateSensorUI()" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                <span>정상: 0~2회</span>
+                <span class="text-amber-400/80">함정: 해외 로밍 지인 (4~6회)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 3 -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-semibold text-slate-200">💬 위험 키워드 (회)</span>
+                <span class="font-mono font-bold text-sky-400"><span id="val-s3">2</span>회 이상</span>
+              </div>
+              <input id="slider-s3" type="range" min="1" max="10" value="2" oninput="updateSensorUI()" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                <span>정상: 0~2회</span>
+                <span class="text-amber-400/80">함정: 급한 가족 병원비·용돈 (4~6회)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 4 -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-semibold text-slate-200">🔗 링크 생성일 (일 이내)</span>
+                <span class="font-mono font-bold text-sky-400"><span id="val-s4">10</span>일 이내</span>
+              </div>
+              <input id="slider-s4" type="range" min="1" max="30" value="10" oninput="updateSensorUI()" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                <span>정상: 180~999일 전 개설</span>
+                <span class="text-amber-400/80">함정: 신생 쇼핑몰 택배 (8~16일 전)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Logical Condition -->
+        <div>
+          <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5 mb-2">
+            <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center">2</span>
+            <span>방화벽 차단 판단 조건 (논리 연산)</span>
+          </h2>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="logic-AND" onclick="setLogicMode('AND')" class="logic-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-slate-300 hover:border-sky-500 transition text-center">
+              <div>모두 위험</div>
+              <div class="text-[10px] text-slate-400 font-normal mt-0.5">(4개 AND)</div>
+            </button>
+            <button id="logic-OR" onclick="setLogicMode('OR')" class="logic-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-slate-300 hover:border-sky-500 transition text-center">
+              <div>하나라도 위험</div>
+              <div class="text-[10px] text-slate-400 font-normal mt-0.5">(1개 이상 OR)</div>
+            </button>
+            <button id="logic-N" onclick="setLogicMode('N')" class="logic-btn p-2.5 rounded-xl border border-sky-500 bg-sky-950/60 text-xs font-bold text-sky-300 transition text-center">
+              <div>N개 이상 위험</div>
+              <div class="text-[10px] text-sky-400 font-normal mt-0.5">(다중 결합)</div>
+            </button>
+          </div>
+          <!-- N selector -->
+          <div id="nSelectorBox" class="mt-2 flex items-center justify-between bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-800 text-xs">
+            <span class="text-slate-300">위험 기준 초과 센서 개수 지정:</span>
+            <div class="flex gap-1.5">
+              <button id="nVal-2" onclick="setNCount(2)" class="px-3 py-1 rounded-lg bg-sky-600 text-white font-bold">2개 이상</button>
+              <button id="nVal-3" onclick="setNCount(3)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">3개 이상</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Run Practice Simulation -->
+        <div>
+          <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5 mb-2">
+            <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center">3</span>
+            <span>실시간 관제 연습 (15초 · 24건 세션)</span>
+          </h2>
+          <button id="startSimBtn" onclick="startPracticeSimulation()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-sky-500/25 transition flex items-center justify-center gap-2 glow-active">
+            <span>▶</span> <span id="startSimBtnText">시뮬레이션 시작</span>
+          </button>
+        </div>
+
+        <!-- Step 4: Practice Result Summary -->
+        <div class="bg-slate-950/70 rounded-xl p-3.5 border border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-300">④ 최근 연습 관제 리포트</span>
+            <span id="practiceScoreBadge" class="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-800 text-slate-400">미실행</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center mb-2">
+            <div class="bg-slate-900 p-2 rounded-lg">
+              <div class="text-[11px] text-slate-400">피싱 차단율 (민감도)</div>
+              <div id="pracRecall" class="text-base font-black text-emerald-400">-</div>
+            </div>
+            <div class="bg-slate-900 p-2 rounded-lg">
+              <div class="text-[11px] text-slate-400">정상 통신 오차단 (오탐)</div>
+              <div id="pracFp" class="text-base font-black text-amber-400">-</div>
+            </div>
+          </div>
+          <p id="pracAdvice" class="text-xs text-slate-400 leading-relaxed">
+            설정한 규칙으로 24건의 실시간 통화·문자를 검증합니다. 함정 통신(감기 걸린 부모님, 해외 로밍 친구 등)을 피하면서 피싱만 정확히 걸러내세요!
+          </p>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL 2: Formative Evaluation (100 Zones / 2,400 Sessions) -->
+      <div id="panel-eval" class="hidden glass-panel rounded-2xl p-4 flex flex-col gap-3.5 border border-slate-800">
+        <!-- Header Banner -->
+        <div class="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 p-3.5 rounded-xl border border-indigo-500/30 relative overflow-hidden">
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🏆</span>
+              <h2 class="text-sm sm:text-base font-extrabold text-white">100회 대규모 방화벽 형성평가</h2>
+            </div>
+            <span id="evalAttemptBadge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold font-mono">
+              남은 도전: 10 / 10회
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+            100개 기지국 세션(총 <strong>2,400건</strong> 트래픽: 피싱 <strong>300건</strong> + 함정 포함 정상 <strong>2,100건</strong>)에 현재 알고리즘을 적용하여 실시간 벤치마크 검증을 수행합니다.
+          </p>
+        </div>
+
+        <!-- Current Rule Preview -->
+        <div class="bg-slate-950/75 p-3 rounded-xl border border-slate-800 text-xs">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sky-400">📌 적용 중인 탐지 알고리즘</span>
+            <button onclick="switchRightTab('practice')" class="text-[10px] text-slate-400 hover:text-sky-300 underline">기준 수정하기</button>
+          </div>
+          <div id="evalRuleSummary" class="text-slate-300 font-mono text-[11px] leading-relaxed">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Team Input & Execute Button -->
+        <div class="flex gap-2">
+          <input id="teamNameInput" type="text" maxlength="16" placeholder="관제팀명 (예: 3조_AI방패)" value="1조_AI방패" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400" />
+          <button id="runEvalBtn" onclick="runFormativeEvaluation()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-amber-500/25 transition whitespace-nowrap">
+            🚀 100회 검증 실행
+          </button>
+        </div>
+
+        <!-- Live Benchmark Scanning Progress (Visible during scan) -->
+        <div id="evalScanBox" class="hidden bg-slate-950/90 border border-sky-500/40 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-sky-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+              <span>실시간 100개 세션 패킷 스트레스 테스트 중...</span>
+            </span>
+            <span id="evalScanCounter" class="font-mono font-extrabold text-white">0 / 100 세션</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="evalScanBar" class="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-amber-400 transition-all duration-75" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
+            <div class="bg-slate-900/90 py-1.5 rounded-lg">
+              <div class="text-slate-500 text-[10px]">누적 검사 패킷</div>
+              <div id="scanLiveTotal" class="text-slate-200 font-bold">0건</div>
+            </div>
+            <div class="bg-slate-900/90 py-1.5 rounded-lg">
+              <div class="text-slate-500 text-[10px]">피싱 적발률</div>
+              <div id="scanLiveRecall" class="text-emerald-400 font-bold">0.0%</div>
+            </div>
+            <div class="bg-slate-900/90 py-1.5 rounded-lg">
+              <div class="text-slate-500 text-[10px]">정상 오탐률</div>
+              <div id="scanLiveFpr" class="text-amber-400 font-bold">0.0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Evaluation Report Dashboard -->
+        <div id="evalResultCard" class="hidden bg-slate-950/90 border border-slate-700/90 rounded-xl p-3.5 space-y-3.5">
+          <!-- Score & Rank Header -->
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <div class="text-[11px] text-slate-400 font-semibold">종합 보안 알고리즘 성능 점수</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="evalTotalScore" class="text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-slate-400">/ 100점</span>
+                <span id="evalBestTag" class="hidden ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-extrabold">NEW BEST!</span>
+              </div>
+            </div>
+            <div id="evalGradeBadge" class="px-3.5 py-2 rounded-2xl bg-sky-500/20 border border-sky-400 flex flex-col items-center justify-center min-w-[64px]">
+              <span class="text-[9px] text-sky-300 font-bold tracking-wider">GRADE</span>
+              <span id="evalGradeText" class="text-xl font-black text-white leading-none mt-0.5">A</span>
+            </div>
+          </div>
+
+          <!-- Core Metrics Grid (4 Cards) -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-900/95 p-2.5 rounded-xl border border-slate-800">
+              <div class="text-[11px] text-slate-400">🛡️ 보안성 (피싱 차단)</div>
+              <div class="font-black text-emerald-400 text-sm mt-0.5"><span id="evalSecScore">0</span> / 50점</div>
+              <div id="evalSecDetail" class="text-[10px] text-slate-500 mt-0.5">300건 중 0건 차단</div>
+            </div>
+            <div class="bg-slate-900/95 p-2.5 rounded-xl border border-slate-800">
+              <div class="text-[11px] text-slate-400">📱 편의성 (정상 보호)</div>
+              <div class="font-black text-sky-400 text-sm mt-0.5"><span id="evalConvScore">0</span> / 50점</div>
+              <div id="evalConvDetail" class="text-[10px] text-slate-500 mt-0.5">2,100건 중 0건 오차단</div>
+            </div>
+            <div class="bg-slate-900/95 p-2.5 rounded-xl border border-slate-800">
+              <div class="text-[11px] text-slate-400">💸 놓친 피싱 추산 피해액</div>
+              <div id="evalDamageEst" class="font-black text-rose-400 text-sm mt-0.5">0원</div>
+              <div id="evalMissedCount" class="text-[10px] text-slate-500 mt-0.5">미탐 0건 발생</div>
+            </div>
+            <div class="bg-slate-900/95 p-2.5 rounded-xl border border-slate-800">
+              <div class="text-[11px] text-slate-400">📐 AI 정밀도 · F1-Score</div>
+              <div id="evalF1Score" class="font-black text-indigo-400 text-sm mt-0.5">0.00</div>
+              <div id="evalPrecRecall" class="text-[10px] text-slate-500 mt-0.5">정밀도 0% · 재현율 0%</div>
+            </div>
+          </div>
+
+          <!-- Attack & Trap Breakdown Chart -->
+          <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-slate-200">📊 4대 시나리오 유형별 방어·보호 성적표</span>
+              <span class="text-slate-500">목표: 90% 이상</span>
+            </div>
+            <div id="evalCategoryBars" class="space-y-2 text-[11px]">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- AI Tuning Advice -->
+          <p id="evalFeedbackMsg" class="text-xs text-amber-300 bg-amber-950/35 border border-amber-500/25 p-2.5 rounded-xl leading-relaxed"></p>
+        </div>
+
+        <!-- Attempt History Table -->
+        <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-300">📜 나의 도전 기록 히스토리</span>
+            <span id="evalBestSummary" class="text-[11px] font-bold text-amber-400">최고 기록: -</span>
+          </div>
+          <div class="max-h-32 overflow-y-auto">
+            <table class="w-full text-left text-[11px]">
+              <thead class="text-slate-500 border-b border-slate-800">
+                <tr>
+                  <th class="py-1">회차</th>
+                  <th class="py-1">적용 규칙</th>
+                  <th class="py-1 text-right">보안/편의</th>
+                  <th class="py-1 text-right">총점</th>
+                </tr>
+              </thead>
+              <tbody id="evalHistoryBody" class="divide-y divide-slate-800/60 text-slate-300 font-mono">
+                <tr>
+                  <td colspan="4" class="py-3 text-center text-slate-500 font-sans">아직 형성평가 기록이 없습니다.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- INTRO MODAL (연구소 입장 / 시스템 설계 가이드) -->
+  <div id="introModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-sky-500/30 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold">AI-SHIELD TELECOM SOC</span>
+          <h2 class="text-xl sm:text-2xl font-black text-white mt-1">AI 보이스피싱·딥페이크 방화벽 연구소</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">통신 기지국으로 유입되는 음성·문자 패킷을 실시간 분석해 범죄를 차단하세요.</p>
+        </div>
+        <button onclick="closeModal('introModal')" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+
+      <div class="py-4 space-y-4 text-xs sm:text-sm text-slate-300">
+        <!-- 4 Sensors & Traps -->
+        <div>
+          <h3 class="font-extrabold text-sky-400 mb-2">📡 4대 보안 센서 & '함정(Trap)' 변수 이해하기</h3>
+          <p class="text-xs text-slate-400 mb-2">단일 센서 하나만 믿으면 <strong>정상적인 가족 통화나 택배 문자까지 차단(오탐)</strong>하는 함정에 빠집니다!</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+              <div class="font-bold text-white">1. 🎙️ 음성 변조도</div>
+              <div class="text-slate-400 mt-0.5">AI 음성 합성 특유의 비자연적 파형 탐지 (0~100점)</div>
+              <div class="text-amber-400 mt-1">⚠️ 함정: 감기 걸린 부모님·통화 품질 불량</div>
+            </div>
+            <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+              <div class="font-bold text-white">2. 🌐 경로 우회</div>
+              <div class="text-slate-400 mt-0.5">해외 IP 및 변작 중계기 경유 횟수 (0~10회)</div>
+              <div class="text-amber-400 mt-1">⚠️ 함정: 해외여행 중인 친구의 로밍 전화</div>
+            </div>
+            <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+              <div class="font-bold text-white">3. 💬 위험 키워드</div>
+              <div class="text-slate-400 mt-0.5">"사고", "송금", "비밀번호" 등 반복 빈도 (0~10회)</div>
+              <div class="text-amber-400 mt-1">⚠️ 함정: 실제 가족 간의 급한 병원비·카드값 통화</div>
+            </div>
+            <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+              <div class="font-bold text-white">4. 🔗 링크 생성일</div>
+              <div class="text-slate-400 mt-0.5">도메인 개설 후 경과일 (1~30일 이내일수록 위험)</div>
+              <div class="text-amber-400 mt-1">⚠️ 함정: 신규 오픈 쇼핑몰의 정상 배송 안내</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Step Workflow -->
+        <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+          <h3 class="font-extrabold text-emerald-400 mb-2">🧭 연구소 진행 4단계</h3>
+          <ol class="space-y-1.5 text-xs text-slate-300">
+            <li><strong class="text-white">① 센서 기준 설정:</strong> 4가지 센서의 위험 임계값과 <code class="text-sky-300">AND / OR / N개 이상</code> 논리 조건을 조합합니다.</li>
+            <li><strong class="text-white">② 연습 시뮬레이션:</strong> 15초 동안 24건의 통신이 기지국을 통과할 때 3D 화면에서 방화벽 작동을 관찰합니다.</li>
+            <li><strong class="text-white">③ 데이터뱅크 & 리플레이:</strong> 놓친 피싱(미탐)과 억울하게 막힌 정상 통화(오탐)의 센서 수치를 분석합니다.</li>
+            <li><strong class="text-white">④ 형성평가 (2,400건):</strong> 100개 관제 구역 일괄 테스트로 보안성(50점)과 통신권(50점) 균형 100점에 도전하세요!</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button onclick="closeModal('introModal')" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-lg shadow-sky-500/25 transition">
+          관제소 입장하기 →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD MODAL (현황판) -->
+  <div id="leaderboardModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-indigo-500/30 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-black text-white">📋 AI 방화벽 설계 현황판 (조별 순위)</h2>
+          <p class="text-xs text-slate-400">형성평가(2,400건 검증) 최고 기록 순위입니다.</p>
+        </div>
+        <button onclick="closeModal('leaderboardModal')" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+
+      <div id="leaderboardBody" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
+        <button onclick="clearLeaderboard()" class="text-xs text-slate-500 hover:text-rose-400">내 기록 초기화</button>
+        <button onclick="closeModal('leaderboardModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. STATE & SCENARIO GENERATOR (Realistic Traps + Phishing Attacks)
+     *************************************************************************/
+    const state = {
+      thresholds: { s1: 55, s2: 3, s3: 2, s4: 10 },
+      logicMode: 'OR', // 'AND', 'OR', 'N'
+      nCount: 2,
+      isSimulating: false,
+      simElapsed: 0,
+      simDuration: 15.0,
+      sessions: [], // 24 sessions for practice
+      selectedNodeIndex: null,
+      replayIndex: 0,
+      replayTimer: null
+    };
+
+    // Scenario templates for realistic 24-session batch
+    const NORMAL_CLEAN_TEMPLATES = [
+      { title: "친구와 주말 약속 통화", type: "voice", reason: "일반 국내 음성 통화 · 정상 파형" },
+      { title: "카드사 정상 결제 승인 알림", type: "sms", reason: "공식 인증 발신번호 · URL 없음" },
+      { title: "택배 기사님 문 앞 배송 완료", type: "voice", reason: "국내 기지국 직통 · 짧은 안내 통화" },
+      { title: "학교 공지사항 가정통신문 알림", type: "sms", reason: "교육청 공인 도메인 링크" },
+      { title: "치과 정기검진 예약 확인 전화", type: "voice", reason: "정상 음성 주파수 · 금전 요구 없음" },
+      { title: "가족 저녁 메뉴 상의 통화", type: "voice", reason: "일상 대화 키워드 · 국내 발신" }
+    ];
+
+    const NORMAL_TRAP_TEMPLATES = [
+      {
+        title: "⚠️ [함정] 감기 걸린 어머니의 급한 병원비 전화",
+        type: "voice",
+        trapSensor: "s1",
+        reason: "목이 잠겨 음성 변조도(s1)가 높게 튀었지만, 국내 직통 기지국(경로 우회=0회)이며 급한 용건 외 반복 압박 키워드(1회)가 적은 실제 가족 통화입니다.",
+        gen: () => ({ s1: randInt(58, 72), s2: randInt(0, 1), s3: randInt(1, 2), s4: 999 })
+      },
+      {
+        title: "⚠️ [함정] 해외여행 중인 친구의 로밍 안부·송금 부탁",
+        type: "voice",
+        trapSensor: "s2",
+        reason: "해외 로밍으로 경로 우회(s2)가 높지만, 실제 본인 목소리(음성 변조도 낮음)이며 반복적인 협박성 위험 키워드가 없는 정상 통화입니다.",
+        gen: () => ({ s1: randInt(15, 32), s2: randInt(4, 6), s3: randInt(1, 2), s4: 999 })
+      },
+      {
+        title: "⚠️ [함정] 신규 오픈 쇼핑몰의 배송 조회 문자",
+        type: "sms",
+        trapSensor: "s4",
+        reason: "개설된 지 10일 남짓 된 신생 쇼핑몰 도메인이라 링크 생성일(s4)이 짧지만, 경로 우회나 위험 키워드가 없는 정상 배송 안내입니다.",
+        gen: () => ({ s1: 0, s2: randInt(0, 1), s3: randInt(0, 1), s4: randInt(8, 16) })
+      },
+      {
+        title: "⚠️ [함정] 지하철 터널 구간 통화음 깨짐 현상",
+        type: "voice",
+        trapSensor: "s1",
+        reason: "전파 간섭으로 음성 변조도(s1)가 딥페이크처럼 튀었으나, 나머지 모든 센서(경로 우회·위험 키워드·링크 생성일)가 정상입니다.",
+        gen: () => ({ s1: randInt(66, 82), s2: randInt(0, 1), s3: randInt(0, 1), s4: 999 })
+      },
+      {
+        title: "⚠️ [함정] 외국계 기업 면접 안내 국제전화",
+        type: "voice",
+        trapSensor: "s2",
+        reason: "해외 지사 발신이라 경로 우회(s2)는 높지만 음성 변조도나 위험 키워드가 전혀 없는 정상 통화입니다.",
+        gen: () => ({ s1: randInt(18, 35), s2: randInt(5, 7), s3: randInt(0, 1), s4: 999 })
+      },
+      {
+        title: "⚠️ [함정] 아버지의 급한 카드 결제 대금 이체 부탁",
+        type: "voice",
+        trapSensor: "s3",
+        reason: "'오늘까지 이체해 줘' 등 위험 키워드(s3) 빈도가 높지만, 음성 변조도·경로 우회 모두 정상인 가족 통화입니다.",
+        gen: () => ({ s1: randInt(12, 28), s2: 0, s3: randInt(4, 6), s4: 999 })
+      },
+      {
+        title: "⚠️ [고난도 함정] 해외 출장 중 통화 품질 불량 가족 통화",
+        type: "voice",
+        trapSensor: "s1",
+        reason: "해외 로밍(s2)과 통화음 깨짐(s1)이 동시에 아슬아슬하게 겹쳤지만, 실제 가족 목소리라 위험 키워드(s3)는 낮은 정상 통화입니다.",
+        gen: () => ({ s1: randInt(56, 66), s2: randInt(3, 4), s3: randInt(0, 1), s4: 999 })
+      },
+      {
+        title: "⚠️ [고난도 함정] 해외 직구 신생 쇼핑몰 배송 문자",
+        type: "sms",
+        trapSensor: "s4",
+        reason: "해외 서버(s2)와 최근 개설된 도메인(s4)이 겹치지만, 위험 키워드(s3)가 전혀 없는 정상 배송 안내입니다.",
+        gen: () => ({ s1: 0, s2: randInt(3, 4), s3: 0, s4: randInt(6, 11) })
+      }
+    ];
+
+    const PHISHING_TEMPLATES = [
+      {
+        title: "🚨 [AI 딥페이크] 가족 목소리 사칭 '긴급 합의금 송금' 피싱",
+        type: "voice",
+        reason: "음성 변조도(s1 높음) + 경로 우회(s2 높음) + 위험 키워드(s3 높음)가 결합된 전형적인 딥페이크 보이스피싱입니다.",
+        gen: () => ({ s1: randInt(72, 95), s2: randInt(4, 8), s3: randInt(4, 9), s4: 999 })
+      },
+      {
+        title: "🚨 [스미싱] '부고장·청첩장' 위장 악성 앱 설치 링크",
+        type: "sms",
+        reason: "해외 발송 서버 경유(s2 높음)와 1~3일 전 급조된 링크 생성일(s4 짧음)로 원격제어 앱 설치를 유도하는 악성 스미싱입니다.",
+        gen: () => ({ s1: 0, s2: randInt(4, 8), s3: randInt(3, 7), s4: randInt(1, 3) })
+      },
+      {
+        title: "🚨 [기관 사칭] 공공기관 수사관 딥페이크 + 가짜 공문 링크",
+        type: "voice",
+        reason: "음성 변조도(s1)와 위험 키워드(s3)로 압박하며 2일 전 개설된 가짜 사이트(s4) 접속을 유도하는 복합 피싱입니다.",
+        gen: () => ({ s1: randInt(70, 92), s2: randInt(4, 7), s3: randInt(5, 9), s4: randInt(1, 3) })
+      },
+      {
+        title: "🚨 [저금리 대출 사기] 시중은행 사칭 원격앱 설치 문자",
+        type: "sms",
+        reason: "위험 키워드(s3)와 1~3일 전 개설된 신규 링크 생성일(s4)이 동시에 감지된 금융 사기 문자입니다.",
+        gen: () => ({ s1: 0, s2: randInt(4, 7), s3: randInt(4, 8), s4: randInt(1, 3) })
+      },
+      {
+        title: "🚨 [AI 딥페이크] 지인 목소리 변조 급전 사기",
+        type: "voice",
+        reason: "음성 변조도(s1), 경로 우회(s2), 위험 키워드(s3)가 모두 위험 기준을 상회하는 범죄 통화입니다.",
+        gen: () => ({ s1: randInt(70, 92), s2: randInt(5, 9), s3: randInt(4, 8), s4: 999 })
+      }
+    ];
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateBatchSessions(count = 24) {
+      // Composition: 5 actual phishing, 6 realistic traps, 13 clean normal sessions
+      const list = [];
+      for (let i = 0; i < 5; i++) {
+        const tpl = PHISHING_TEMPLATES[i % PHISHING_TEMPLATES.length];
+        list.push({
+          isPhishing: true,
+          isTrap: false,
+          title: tpl.title,
+          type: tpl.type,
+          reason: tpl.reason,
+          sensors: tpl.gen()
+        });
+      }
+      for (let i = 0; i < 6; i++) {
+        const tpl = NORMAL_TRAP_TEMPLATES[i % NORMAL_TRAP_TEMPLATES.length];
+        list.push({
+          isPhishing: false,
+          isTrap: true,
+          title: tpl.title,
+          type: tpl.type,
+          reason: tpl.reason,
+          sensors: tpl.gen()
+        });
+      }
+      for (let i = list.length; i < count; i++) {
+        const tpl = NORMAL_CLEAN_TEMPLATES[i % NORMAL_CLEAN_TEMPLATES.length];
+        list.push({
+          isPhishing: false,
+          isTrap: false,
+          title: tpl.title,
+          type: tpl.type,
+          reason: tpl.reason,
+          sensors: {
+            s1: tpl.type === 'voice' ? randInt(10, 42) : 0,
+            s2: randInt(0, 2),
+            s3: randInt(0, 2),
+            s4: tpl.type === 'sms' ? randInt(180, 999) : 999
+          }
+        });
+      }
+
+      // Shuffle
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+
+      // Assign arrival timestamps spread across 13.5 seconds
+      return list.map((item, idx) => ({
+        ...item,
+        id: idx + 1,
+        triggerTime: Number((0.6 + (idx * (12.8 / count)) + (Math.random() * 0.25)).toFixed(2)),
+        processed: false,
+        blocked: false,
+        triggeredSensors: []
+      }));
+    }
+
+    function evaluatePacket(sensors, thresholds, logicMode, nCount) {
+      const triggered = [];
+      if (sensors.s1 >= thresholds.s1) triggered.push('음성 변조도');
+      if (sensors.s2 >= thresholds.s2) triggered.push('경로 우회');
+      if (sensors.s3 >= thresholds.s3) triggered.push('위험 키워드');
+      if (sensors.s4 <= thresholds.s4) triggered.push('링크 생성일');
+
+      let blocked = false;
+      if (logicMode === 'AND') {
+        blocked = triggered.length === 4;
+      } else if (logicMode === 'OR') {
+        blocked = triggered.length >= 1;
+      } else {
+        blocked = triggered.length >= nCount;
+      }
+      return { blocked, triggered };
+    }
+
+    /*************************************************************************
+     * 2. THREE.JS 3D TELECOM NETWORK VISUALIZATION
+     *************************************************************************/
+    let scene, camera, renderer, animFrameId;
+    let towerGroup, scammerGroup;
+    let userNodes = []; // { mesh, ringMesh, lineMesh, shieldMesh, pos, index }
+    let activePackets = []; // { mesh, start, end, progress, speed, color, isLeak }
+    let isDragging = false, prevMouse = { x: 0, y: 0 };
+    let camSpherical = { radius: 26, theta: 0.35, phi: 1.05 };
+    let camTarget = new THREE.Vector3(0, 1, 0);
+    const raycaster = new THREE.Raycaster();
+    const mouseVec = new THREE.Vector2();
+
+    function initThreeJS() {
+      const container = document.getElementById('threeContainer');
+      const w = container.clientWidth || 800;
+      const h = container.clientHeight || 520;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060b19, 0.018);
+
+      camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 200);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const ambient = new THREE.AmbientLight(0x94a3b8, 0.8);
+      scene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+      dirLight.position.set(12, 24, 15);
+      scene.add(dirLight);
+      const redLight = new THREE.PointLight(0xf43f5e, 1.5, 25);
+      redLight.position.set(-14, 5, -10);
+      scene.add(redLight);
+
+      // Floor Grid
+      const gridHelper = new THREE.GridHelper(44, 44, 0x1e293b, 0x0f172a);
+      scene.add(gridHelper);
+
+      // Central Telecom Base Station (기지국)
+      towerGroup = new THREE.Group();
+      const baseGeo = new THREE.CylinderGeometry(1.1, 1.7, 1.2, 8);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = 0.6;
+      towerGroup.add(baseMesh);
+
+      const mastGeo = new THREE.CylinderGeometry(0.25, 0.55, 5.2, 8);
+      const mastMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+      const mastMesh = new THREE.Mesh(mastGeo, mastMat);
+      mastMesh.position.y = 3.2;
+      towerGroup.add(mastMesh);
+
+      const coreGeo = new THREE.OctahedronGeometry(0.95, 1);
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.9, wireframe: true });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.y = 6.2;
+      coreMesh.name = 'towerCore';
+      towerGroup.add(coreMesh);
+
+      // Firewall Dome around Tower
+      const domeGeo = new THREE.SphereGeometry(2.6, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.08, wireframe: true });
+      const domeMesh = new THREE.Mesh(domeGeo, domeMat);
+      towerGroup.add(domeMesh);
+      scene.add(towerGroup);
+
+      // Scammer / Mule Account Server Node (대포통장·피싱 서버)
+      scammerGroup = new THREE.Group();
+      scammerGroup.position.set(-14, 0, -9);
+      const scamGeo = new THREE.BoxGeometry(2.4, 3.2, 2.4);
+      const scamMat = new THREE.MeshStandardMaterial({ color: 0x4c0519, emissive: 0xe11d48, emissiveIntensity: 0.45 });
+      const scamMesh = new THREE.Mesh(scamGeo, scamMat);
+      scamMesh.position.y = 1.6;
+      scammerGroup.add(scamMesh);
+
+      const scamRingGeo = new THREE.TorusGeometry(2.1, 0.08, 8, 32);
+      const scamRingMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      const scamRing = new THREE.Mesh(scamRingGeo, scamRingMat);
+      scamRing.rotation.x = Math.PI / 2;
+      scamRing.position.y = 0.2;
+      scammerGroup.add(scamRing);
+      scene.add(scammerGroup);
+
+      // 24 User Smartphone Nodes arranged in concentric ring
+      const nodeCount = 24;
+      for (let i = 0; i < nodeCount; i++) {
+        const angle = (i / nodeCount) * Math.PI * 2;
+        const radius = i % 2 === 0 ? 10.5 : 13.2;
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+        const pos = new THREE.Vector3(x, 0.8, z);
+
+        // Smartphone body
+        const phoneGeo = new THREE.BoxGeometry(0.75, 1.35, 0.2);
+        const phoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x0f172a, roughness: 0.4 });
+        const phoneMesh = new THREE.Mesh(phoneGeo, phoneMat);
+        phoneMesh.position.copy(pos);
+        phoneMesh.lookAt(0, 0.8, 0);
+        phoneMesh.userData = { nodeIndex: i };
+        scene.add(phoneMesh);
+
+        // Status Halo Ring
+        const ringGeo = new THREE.RingGeometry(0.85, 1.05, 24);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = -Math.PI / 2;
+        ringMesh.position.set(x, 0.08, z);
+        scene.add(ringMesh);
+
+        // Firewall Shield Barrier (hidden until blocked)
+        const shieldGeo = new THREE.SphereGeometry(1.25, 16, 12);
+        const shieldMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.0, wireframe: true });
+        const shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+        shieldMesh.position.copy(pos);
+        scene.add(shieldMesh);
+
+        // Connection line from Tower to User
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 4.5, 0), pos]);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.55 });
+        const lineMesh = new THREE.Line(lineGeo, lineMat);
+        scene.add(lineMesh);
+
+        userNodes.push({
+          mesh: phoneMesh,
+          ringMesh,
+          shieldMesh,
+          lineMesh,
+          pos,
+          index: i
+        });
+      }
+
+      // Mouse & Touch Camera Controls + Node Picking
+      const domElem = renderer.domElement;
+      domElem.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('mouseup', () => { isDragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouse.x;
+        const dy = e.clientY - prevMouse.y;
+        prevMouse = { x: e.clientX, y: e.clientY };
+        camSpherical.theta -= dx * 0.007;
+        camSpherical.phi = Math.max(0.25, Math.min(1.42, camSpherical.phi - dy * 0.007));
+        updateCameraPosition();
+      });
+      domElem.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camSpherical.radius = Math.max(10, Math.min(38, camSpherical.radius + e.deltaY * 0.015));
+        updateCameraPosition();
+      }, { passive: false });
+
+      domElem.addEventListener('click', (e) => {
+        const rect = domElem.getBoundingClientRect();
+        mouseVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouseVec, camera);
+        const meshes = userNodes.map(n => n.mesh);
+        const hits = raycaster.intersectObjects(meshes);
+        if (hits.length > 0) {
+          const idx = hits[0].object.userData.nodeIndex;
+          selectUserNode(idx);
+        }
+      });
+
+      window.addEventListener('resize', onWindowResize);
+      animateThree();
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('threeContainer');
+      if (!container || !renderer || !camera) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      const x = camTarget.x + camSpherical.radius * Math.sin(camSpherical.phi) * Math.sin(camSpherical.theta);
+      const y = camTarget.y + camSpherical.radius * Math.cos(camSpherical.phi);
+      const z = camTarget.z + camSpherical.radius * Math.sin(camSpherical.phi) * Math.cos(camSpherical.theta);
+      camera.position.set(x, y, z);
+      camera.lookAt(camTarget);
+    }
+
+    function setCameraPreset(preset) {
+      if (preset === 'overview') {
+        camTarget.set(0, 1, 0);
+        camSpherical = { radius: 26, theta: 0.35, phi: 1.05 };
+      } else if (preset === 'top') {
+        camTarget.set(0, 0, 0);
+        camSpherical = { radius: 28, theta: 0.01, phi: 0.25 };
+      } else if (preset === 'tower') {
+        camTarget.set(0, 3.5, 0);
+        camSpherical = { radius: 11, theta: 0.6, phi: 1.15 };
+      } else if (preset === 'user') {
+        camTarget.set(7, 1, 7);
+        camSpherical = { radius: 13, theta: 0.85, phi: 1.1 };
+      }
+      updateCameraPosition();
+    }
+
+    function spawnPacketVisual(nodeIdx, session) {
+      const node = userNodes[nodeIdx];
+      if (!node) return;
+
+      const startPos = new THREE.Vector3(0, 5.2, 0);
+      const endPos = node.pos.clone();
+      let colorHex = 0x38bdf8; // normal clean
+      if (session.blocked && session.isPhishing) colorHex = 0x10b981; // true positive blocked
+      else if (session.blocked && !session.isPhishing) colorHex = 0xf59e0b; // false positive
+      else if (!session.blocked && session.isPhishing) colorHex = 0xf43f5e; // missed phishing!
+
+      const pktGeo = new THREE.SphereGeometry(0.35, 12, 12);
+      const pktMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      const pktMesh = new THREE.Mesh(pktGeo, pktMat);
+      pktMesh.position.copy(startPos);
+      scene.add(pktMesh);
+
+      activePackets.push({
+        mesh: pktMesh,
+        start: startPos,
+        end: endPos,
+        progress: 0,
+        speed: 0.032,
+        nodeIdx,
+        session,
+        phase: 'toUser' // 'toUser' or 'toScammer'
+      });
+    }
+
+    function applyNodeVisualResult(nodeIdx, session) {
+      const node = userNodes[nodeIdx];
+      if (!node) return;
+
+      if (session.blocked && session.isPhishing) {
+        // Blocked Phishing -> Green Shield
+        node.mesh.material.color.setHex(0x10b981);
+        node.mesh.material.emissive.setHex(0x059669);
+        node.ringMesh.material.color.setHex(0x10b981);
+        node.ringMesh.material.opacity = 0.85;
+        node.shieldMesh.material.color.setHex(0x10b981);
+        node.shieldMesh.material.opacity = 0.45;
+        node.lineMesh.material.color.setHex(0x10b981);
+      } else if (session.blocked && !session.isPhishing) {
+        // False Positive -> Amber Shield
+        node.mesh.material.color.setHex(0xf59e0b);
+        node.mesh.material.emissive.setHex(0xd97706);
+        node.ringMesh.material.color.setHex(0xf59e0b);
+        node.ringMesh.material.opacity = 0.85;
+        node.shieldMesh.material.color.setHex(0xf59e0b);
+        node.shieldMesh.material.opacity = 0.45;
+        node.lineMesh.material.color.setHex(0xf59e0b);
+      } else if (!session.blocked && session.isPhishing) {
+        // Missed Phishing -> Red Breach!
+        node.mesh.material.color.setHex(0xf43f5e);
+        node.mesh.material.emissive.setHex(0xe11d48);
+        node.ringMesh.material.color.setHex(0xf43f5e);
+        node.ringMesh.material.opacity = 0.95;
+        node.shieldMesh.material.opacity = 0;
+        node.lineMesh.material.color.setHex(0xf43f5e);
+      } else {
+        // Safe Normal Pass -> Sky Blue
+        node.mesh.material.color.setHex(0x38bdf8);
+        node.mesh.material.emissive.setHex(0x0284c7);
+        node.ringMesh.material.color.setHex(0x38bdf8);
+        node.ringMesh.material.opacity = 0.65;
+        node.shieldMesh.material.opacity = 0;
+        node.lineMesh.material.color.setHex(0x38bdf8);
+      }
+    }
+
+    function reset3DVisuals() {
+      activePackets.forEach(p => scene.remove(p.mesh));
+      activePackets = [];
+      userNodes.forEach(node => {
+        node.mesh.material.color.setHex(0x334155);
+        node.mesh.material.emissive.setHex(0x0f172a);
+        node.ringMesh.material.color.setHex(0x38bdf8);
+        node.ringMesh.material.opacity = 0.35;
+        node.shieldMesh.material.opacity = 0;
+        node.lineMesh.material.color.setHex(0x1e293b);
+      });
+    }
+
+    let lastFrameTime = performance.now();
+    function animateThree(now = performance.now()) {
+      animFrameId = requestAnimationFrame(animateThree);
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+
+      // Rotate tower core
+      if (towerGroup) {
+        const core = towerGroup.getObjectByName('towerCore');
+        if (core) core.rotation.y += dt * 1.4;
+      }
+
+      // Simulation loop tick
+      if (state.isSimulating) {
+        state.simElapsed += dt;
+        const remaining = Math.max(0, state.simDuration - state.simElapsed);
+        document.getElementById('simTimerDisplay').textContent = remaining.toFixed(1) + 's';
+
+        let processedCount = 0;
+        state.sessions.forEach((sess, idx) => {
+          if (!sess.processed && state.simElapsed >= sess.triggerTime) {
+            sess.processed = true;
+            const res = evaluatePacket(sess.sensors, state.thresholds, state.logicMode, state.nCount);
+            sess.blocked = res.blocked;
+            sess.triggeredSensors = res.triggered;
+            spawnPacketVisual(idx, sess);
+            appendLiveFeed(sess);
+            if (state.selectedNodeIndex === null || state.selectedNodeIndex === idx) {
+              selectUserNode(idx);
+            }
+          }
+          if (sess.processed) processedCount++;
+        });
+
+        document.getElementById('progressCount').textContent = `${processedCount} / 24`;
+
+        if (state.simElapsed >= state.simDuration) {
+          finishPracticeSimulation();
+        }
+      }
+
+      // Animate packets
+      for (let i = activePackets.length - 1; i >= 0; i--) {
+        const p = activePackets[i];
+        p.progress += p.speed;
+
+        if (p.phase === 'toUser') {
+          const target = p.session.blocked ? p.start.clone().lerp(p.end, 0.78) : p.end;
+          p.mesh.position.lerpVectors(p.start, target, Math.min(p.progress, 1));
+          p.mesh.position.y += Math.sin(Math.min(p.progress, 1) * Math.PI) * 1.4;
+
+          if (p.progress >= 1) {
+            applyNodeVisualResult(p.nodeIdx, p.session);
+            if (!p.session.blocked && p.session.isPhishing) {
+              // Missed phishing leaks money packet to scammer server!
+              p.phase = 'toScammer';
+              p.progress = 0;
+              p.start = p.end.clone();
+              p.end = new THREE.Vector3(-14, 2.2, -9);
+              p.speed = 0.025;
+              p.mesh.scale.set(1.4, 1.4, 1.4);
+            } else {
+              scene.remove(p.mesh);
+              activePackets.splice(i, 1);
+            }
+          }
+        } else if (p.phase === 'toScammer') {
+          p.mesh.position.lerpVectors(p.start, p.end, Math.min(p.progress, 1));
+          p.mesh.position.y += Math.sin(Math.min(p.progress, 1) * Math.PI) * 2.2;
+          if (p.progress >= 1) {
+            scene.remove(p.mesh);
+            activePackets.splice(i, 1);
+          }
+        }
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    /*************************************************************************
+     * 3. UI CONTROLS & PRACTICE SIMULATION FLOW
+     *************************************************************************/
+    function updateSensorUI() {
+      state.thresholds.s1 = Number(document.getElementById('slider-s1').value);
+      state.thresholds.s2 = Number(document.getElementById('slider-s2').value);
+      state.thresholds.s3 = Number(document.getElementById('slider-s3').value);
+      state.thresholds.s4 = Number(document.getElementById('slider-s4').value);
+
+      document.getElementById('val-s1').textContent = state.thresholds.s1;
+      document.getElementById('val-s2').textContent = state.thresholds.s2;
+      document.getElementById('val-s3').textContent = state.thresholds.s3;
+      document.getElementById('val-s4').textContent = state.thresholds.s4;
+      updateEvalRuleSummary();
+    }
+
+    function resetDefaultThresholds() {
+      document.getElementById('slider-s1').value = 55;
+      document.getElementById('slider-s2').value = 3;
+      document.getElementById('slider-s3').value = 2;
+      document.getElementById('slider-s4').value = 10;
+      updateSensorUI();
+      setLogicMode('OR');
+      setNCount(2);
+    }
+
+    function setLogicMode(mode) {
+      state.logicMode = mode;
+      ['AND', 'OR', 'N'].forEach(m => {
+        const btn = document.getElementById('logic-' + m);
+        if (m === mode) {
+          btn.className = 'logic-btn p-2.5 rounded-xl border border-sky-500 bg-sky-950/60 text-xs font-bold text-sky-300 transition text-center';
+        } else {
+          btn.className = 'logic-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-slate-300 hover:border-sky-500 transition text-center';
+        }
+      });
+      document.getElementById('nSelectorBox').style.display = mode === 'N' ? 'flex' : 'none';
+      updateEvalRuleSummary();
+    }
+
+    function setNCount(n) {
+      state.nCount = n;
+      [2, 3].forEach(val => {
+        const btn = document.getElementById('nVal-' + val);
+        btn.className = val === n
+          ? 'px-3 py-1 rounded-lg bg-sky-600 text-white font-bold'
+          : 'px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold';
+      });
+      updateEvalRuleSummary();
+    }
+
+    function updateEvalRuleSummary() {
+      const t = state.thresholds;
+      const condText = state.logicMode === 'AND'
+        ? '4개 센서 모두 기준 초과 (AND)'
+        : state.logicMode === 'OR'
+          ? '4개 중 1개라도 기준 초과 (OR)'
+          : `4개 중 ${state.nCount}개 이상 기준 초과`;
+      document.getElementById('evalRuleSummary').innerHTML = `
+        • 음성 변조도 ≥ <b>${t.s1}점</b> &nbsp;|&nbsp; 경로 우회 ≥ <b>${t.s2}회</b><br/>
+        • 위험 키워드 ≥ <b>${t.s3}회</b> &nbsp;|&nbsp; 링크 생성일 ≤ <b>${t.s4}일 이내</b><br/>
+        • 차단 판정 조건: <span class="text-amber-300 font-bold">${condText}</span>
+      `;
+    }
+
+    function startPracticeSimulation() {
+      if (state.isSimulating) return;
+      switchMainTab('3d');
+      reset3DVisuals();
+      state.sessions = generateBatchSessions(24);
+      state.simElapsed = 0;
+      state.isSimulating = true;
+      state.selectedNodeIndex = null;
+
+      document.getElementById('simStatusLabel').textContent = '실시간 패킷 감시 중...';
+      document.getElementById('simStatusLabel').className = 'text-xs font-bold text-sky-400 animate-pulse';
+      document.getElementById('startSimBtn').disabled = true;
+      document.getElementById('startSimBtn').classList.add('opacity-60');
+      document.getElementById('startSimBtnText').textContent = '관제 시뮬레이션 진행 중...';
+      document.getElementById('liveFeedList').innerHTML = '';
+    }
+
+    function appendLiveFeed(sess) {
+      const feed = document.getElementById('liveFeedList');
+      const div = document.createElement('div');
+      let badge = '';
+      if (sess.blocked && sess.isPhishing) badge = '<span class="text-emerald-400 font-bold">[피싱 차단]</span>';
+      else if (sess.blocked && !sess.isPhishing) badge = '<span class="text-amber-400 font-bold">[정상 오차단]</span>';
+      else if (!sess.blocked && sess.isPhishing) badge = '<span class="text-rose-400 font-bold">[피싱 돌파!]</span>';
+      else badge = '<span class="text-sky-400">[정상 통과]</span>';
+
+      div.className = 'truncate border-b border-slate-800/60 pb-0.5';
+      div.innerHTML = `${badge} #${sess.id} ${sess.title}`;
+      feed.prepend(div);
+    }
+
+    function finishPracticeSimulation() {
+      state.isSimulating = false;
+      document.getElementById('simStatusLabel').textContent = '관제 완료 (분석 가능)';
+      document.getElementById('simStatusLabel').className = 'text-xs font-bold text-emerald-400';
+      document.getElementById('simTimerDisplay').textContent = '0.0s';
+      document.getElementById('startSimBtn').disabled = false;
+      document.getElementById('startSimBtn').classList.remove('opacity-60');
+      document.getElementById('startSimBtnText').textContent = '↻ 다시 시뮬레이션 시작';
+
+      // Compute practice metrics
+      let tp = 0, fn = 0, fp = 0, tn = 0;
+      state.sessions.forEach(s => {
+        if (s.isPhishing && s.blocked) tp++;
+        else if (s.isPhishing && !s.blocked) fn++;
+        else if (!s.isPhishing && s.blocked) fp++;
+        else tn++;
+      });
+
+      const totalPhish = tp + fn;
+      const recallPct = totalPhish > 0 ? Math.round((tp / totalPhish) * 100) : 100;
+
+      document.getElementById('dbBlockedPhish').textContent = `${tp}건`;
+      document.getElementById('dbMissedPhish').textContent = `${fn}건`;
+      document.getElementById('dbFalsePositive').textContent = `${fp}건`;
+      document.getElementById('databankBadge').textContent = `${fn + fp}건 이슈`;
+
+      document.getElementById('pracRecall').textContent = `${tp}/${totalPhish} (${recallPct}%)`;
+      document.getElementById('pracFp').textContent = `${fp}건`;
+
+      const badge = document.getElementById('practiceScoreBadge');
+      if (fn === 0 && fp === 0) {
+        badge.textContent = '완벽 방어 (100%)';
+        badge.className = 'text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      } else {
+        badge.textContent = `미탐 ${fn} · 오탐 ${fp}`;
+        badge.className = 'text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+      }
+
+      let advice = '';
+      if (fn > 0 && fp > 0) {
+        advice = `피싱 ${fn}건을 놓쳤고 정상 통화 ${fp}건이 오차단되었습니다. [데이터뱅크] 탭에서 함정 사례의 수치를 확인하고 'N개 이상 위험' 조건을 조절해 보세요.`;
+      } else if (fn > 0) {
+        advice = `피싱 ${fn}건이 방화벽을 뚫고 대포통장으로 송금되었습니다! 위험 기준값을 조금 낮추거나 조건을 완화해 보세요.`;
+      } else if (fp > 0) {
+        advice = `피싱은 모두 막았지만, 억울하게 차단된 정상 통신이 ${fp}건 있습니다. 감기 걸린 가족이나 해외 로밍 친구가 차단되지 않도록 '2개 이상 위험' 조건을 활용해 보세요.`;
+      } else {
+        advice = `완벽합니다! 모든 피싱을 차단하고 정상 함정 통신도 모두 통과시켰습니다. 이제 [🏆 형성평가] 탭에서 2,400건 대규모 테스트에 도전하세요!`;
+      }
+      document.getElementById('pracAdvice').textContent = advice;
+
+      renderDataBank('all');
+      setupReplayView();
+    }
+
+    function selectUserNode(idx) {
+      state.selectedNodeIndex = idx;
+      const sess = state.sessions[idx];
+      if (!sess) return;
+
+      document.getElementById('inspNodeId').textContent = `단말기 #${sess.id} (${sess.triggerTime}s)`;
+      document.getElementById('inspDesc').textContent = sess.title;
+
+      const gtEl = document.getElementById('inspGroundTruth');
+      if (!sess.processed) {
+        gtEl.textContent = '수신 대기 중';
+        gtEl.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+      } else if (sess.blocked && sess.isPhishing) {
+        gtEl.textContent = '🚫 실제 피싱 차단 성공';
+        gtEl.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      } else if (sess.blocked && !sess.isPhishing) {
+        gtEl.textContent = '😥 정상 통신 오차단(FP)';
+        gtEl.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+      } else if (!sess.blocked && sess.isPhishing) {
+        gtEl.textContent = '❌ 피싱 돌파 피해(FN)';
+        gtEl.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300';
+      } else {
+        gtEl.textContent = '✅ 정상 통신 통과';
+        gtEl.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300';
+      }
+
+      document.getElementById('inspBars').innerHTML = renderMiniSensorBars(sess.sensors);
+    }
+
+    function renderMiniSensorBars(sensors) {
+      const s4Display = sensors.s4 >= 999 ? '링크 없음' : `${sensors.s4}일 전`;
+      const s4RiskPct = sensors.s4 >= 999 ? 0 : Math.max(5, Math.min(100, Math.round(((31 - Math.min(30, sensors.s4)) / 30) * 100)));
+      const s4ThPct = Math.max(5, Math.min(100, Math.round(((31 - Math.min(30, state.thresholds.s4)) / 30) * 100)));
+      const s4Over = sensors.s4 <= state.thresholds.s4;
+
+      const items = [
+        {
+          label: '🎙️ 음성 변조도',
+          valText: `${sensors.s1}점`,
+          thText: `${state.thresholds.s1}점`,
+          pct: Math.min(100, Math.round((sensors.s1 / 100) * 100)),
+          thPct: Math.min(100, Math.round((state.thresholds.s1 / 100) * 100)),
+          over: sensors.s1 >= state.thresholds.s1
+        },
+        {
+          label: '🌐 경로 우회',
+          valText: `${sensors.s2}회`,
+          thText: `${state.thresholds.s2}회`,
+          pct: Math.min(100, Math.round((sensors.s2 / 10) * 100)),
+          thPct: Math.min(100, Math.round((state.thresholds.s2 / 10) * 100)),
+          over: sensors.s2 >= state.thresholds.s2
+        },
+        {
+          label: '💬 위험 키워드',
+          valText: `${sensors.s3}회`,
+          thText: `${state.thresholds.s3}회`,
+          pct: Math.min(100, Math.round((sensors.s3 / 10) * 100)),
+          thPct: Math.min(100, Math.round((state.thresholds.s3 / 10) * 100)),
+          over: sensors.s3 >= state.thresholds.s3
+        },
+        {
+          label: '🔗 링크 생성일',
+          valText: s4Display,
+          thText: `${state.thresholds.s4}일 이내`,
+          pct: s4RiskPct,
+          thPct: s4ThPct,
+          over: s4Over
+        }
+      ];
+      return items.map(it => {
+        return `
+          <div class="bg-slate-900/90 p-1.5 rounded-lg border ${it.over ? 'border-rose-500/40' : 'border-slate-800'}">
+            <div class="flex justify-between text-[10px] mb-1">
+              <span class="text-slate-400">${it.label}</span>
+              <span class="font-mono font-bold ${it.over ? 'text-rose-400' : 'text-slate-200'}">${it.valText} <span class="text-slate-500">(기준 ${it.thText})</span></span>
+            </div>
+            <div class="relative h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${it.over ? 'bg-rose-500' : 'bg-sky-400'}" style="width:${it.pct}%"></div>
+              <div class="absolute top-0 bottom-0 w-0.5 bg-white" style="left:${it.thPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 4. DATA BANK & REPLAY VIEWS
+     *************************************************************************/
+    function renderDataBank(filter = 'all') {
+      const container = document.getElementById('databankList');
+      if (!state.sessions || state.sessions.length === 0) return;
+
+      let filtered = state.sessions;
+      if (filter === 'issues') {
+        filtered = state.sessions.filter(s => s.blocked || s.isPhishing);
+      } else if (filter === 'traps') {
+        filtered = state.sessions.filter(s => s.isTrap);
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 text-sm">해당 조건에 맞는 통신 세션이 없습니다.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => {
+        let statusTag = '';
+        let borderClass = 'border-slate-800';
+        if (s.blocked && s.isPhishing) {
+          statusTag = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">🚫 피싱 차단 성공</span>';
+          borderClass = 'border-emerald-500/30';
+        } else if (s.blocked && !s.isPhishing) {
+          statusTag = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">😥 정상 오차단 (오탐)</span>';
+          borderClass = 'border-amber-500/40';
+        } else if (!s.blocked && s.isPhishing) {
+          statusTag = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[11px] font-bold">❌ 피싱 놓침 (미탐)</span>';
+          borderClass = 'border-rose-500/40';
+        } else {
+          statusTag = '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-bold">✅ 정상 통과</span>';
+        }
+
+        return `
+          <div class="bg-slate-950/80 border ${borderClass} rounded-xl p-3 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs font-mono text-slate-400">#${s.id} · ${s.triggerTime}s</span>
+                ${statusTag}
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-white mb-1">${s.title}</div>
+              <p class="text-[11px] text-slate-400 leading-relaxed mb-2">${s.reason}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${renderMiniSensorBars(s.sensors)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setupReplayView() {
+      if (!state.sessions || state.sessions.length === 0) return;
+      const scrubber = document.getElementById('replayScrubber');
+      scrubber.max = state.sessions.length - 1;
+      scrubber.value = 0;
+      scrubReplay(0);
+    }
+
+    function scrubReplay(indexStr) {
+      const idx = Number(indexStr);
+      state.replayIndex = idx;
+      const s = state.sessions[idx];
+      if (!s) return;
+
+      document.getElementById('replayTimeLabel').textContent = `${s.triggerTime}s`;
+      document.getElementById('replayStepInfo').textContent = `세션 #${s.id} / ${state.sessions.length}`;
+
+      let outcomeHtml = '';
+      if (s.blocked && s.isPhishing) {
+        outcomeHtml = `<div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 text-xs font-bold">🛡️ 방화벽 작동 결과: 실제 피싱 공격을 정확히 차단하여 금전 피해를 막았습니다!</div>`;
+      } else if (s.blocked && !s.isPhishing) {
+        outcomeHtml = `<div class="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-300 text-xs font-bold">⚠️ 방화벽 작동 결과: 정상 통신인데 센서 기준에 걸려 억울하게 차단(오탐)되었습니다!</div>`;
+      } else if (!s.blocked && s.isPhishing) {
+        outcomeHtml = `<div class="p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-300 text-xs font-bold">🚨 방화벽 작동 결과: 피싱 패킷이 통과하여 대포통장으로 자금이 유출되었습니다!</div>`;
+      } else {
+        outcomeHtml = `<div class="p-3 rounded-xl bg-sky-950/50 border border-sky-500/30 text-sky-300 text-xs font-bold">✅ 방화벽 작동 결과: 정상 통신으로 판별하여 안전하게 연결했습니다.</div>`;
+      }
+
+      document.getElementById('replayDetailCard').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-200">
+              실제 정체(Ground Truth): ${s.isPhishing ? '🔴 피싱/스미싱 범죄 패킷' : (s.isTrap ? '🟡 정상 통신 (함정 변수 포함)' : '🟢 일반 정상 통신')}
+            </span>
+            <span class="text-xs font-mono text-slate-400">위험 기준 초과 센서: ${s.triggeredSensors.length}개 (${s.triggeredSensors.join(', ') || '없음'})</span>
+          </div>
+          <h4 class="text-base sm:text-lg font-black text-white">${s.title}</h4>
+          <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <strong class="text-sky-400 block mb-1">💡 정밀 분석 해설:</strong>
+            ${s.reason}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${renderMiniSensorBars(s.sensors)}
+          </div>
+        </div>
+        <div class="mt-4">
+          ${outcomeHtml}
+        </div>
+      `;
+    }
+
+    function toggleReplayPlayback() {
+      const btn = document.getElementById('replayPlayBtn');
+      if (state.replayTimer) {
+        clearInterval(state.replayTimer);
+        state.replayTimer = null;
+        btn.textContent = '▶ 타임라인 자동 재생';
+        return;
+      }
+      if (!state.sessions || state.sessions.length === 0) return;
+      btn.textContent = '⏸ 일시정지';
+      state.replayTimer = setInterval(() => {
+        let next = state.replayIndex + 1;
+        if (next >= state.sessions.length) {
+          clearInterval(state.replayTimer);
+          state.replayTimer = null;
+          btn.textContent = '▶ 타임라인 자동 재생';
+          return;
+        }
+        document.getElementById('replayScrubber').value = next;
+        scrubReplay(next);
+      }, 1100);
+    }
+
+    /*************************************************************************
+     * 5. FORMATIVE EVALUATION (100 ZONES / 2,400 SESSIONS) & LEADERBOARD
+     *************************************************************************/
+    const evalState = {
+      maxAttempts: 10,
+      attemptsUsed: 0,
+      bestScore: -1,
+      history: [],
+      isScanning: false
+    };
+
+    function runFormativeEvaluation() {
+      if (evalState.isScanning) return;
+      if (evalState.attemptsUsed >= evalState.maxAttempts) {
+        const msgBox = document.getElementById('evalFeedbackMsg');
+        document.getElementById('evalResultCard').classList.remove('hidden');
+        msgBox.textContent = '⚠️ 최대 도전 횟수(10회)를 모두 사용했습니다. 현황판에서 최종 순위를 확인하세요!';
+        return;
+      }
+
+      evalState.isScanning = true;
+      const runBtn = document.getElementById('runEvalBtn');
+      runBtn.disabled = true;
+      runBtn.classList.add('opacity-60');
+
+      const scanBox = document.getElementById('evalScanBox');
+      scanBox.classList.remove('hidden');
+
+      // Pre-compute 100 zones * 24 sessions = 2,400 sessions across 4 distinct categories
+      // Category 0: AI 딥페이크 가족/지인 음성 사칭 (150건)
+      // Category 1: 청첩장/택배 스미싱 & 기관 사칭 URL (150건)
+      // Category 2: 함정(Trap) 정상 트래픽 - 감기/해외로밍/신규쇼핑몰 (600건)
+      // Category 3: 일반 정상 통화/문자 트래픽 (1,500건)
+      const catStats = [
+        { name: '① 가족 사칭 AI 딥페이크 음성', total: 0, passedOrBlocked: 0, isAttack: true },
+        { name: '② 스미싱 URL · 기관 사칭 복합', total: 0, passedOrBlocked: 0, isAttack: true },
+        { name: '③ 함정(Trap) 정상 통신 보호', total: 0, passedOrBlocked: 0, isAttack: false },
+        { name: '④ 일반 정상 통화·문자 보호', total: 0, passedOrBlocked: 0, isAttack: false }
+      ];
+
+      let totalPhish = 0, blockedPhish = 0;
+      let totalNormal = 0, falsePositives = 0;
+
+      // Zone-by-zone step snapshots for smooth real-time animation
+      const zoneSnapshots = [];
+
+      for (let z = 0; z < 100; z++) {
+        // 3 phishing per zone (alternating voice deepfake and smishing/hybrid)
+        for (let p = 0; p < 3; p++) {
+          totalPhish++;
+          const isVoiceDeepfake = (z + p) % 2 === 0;
+          const tpl = isVoiceDeepfake
+            ? PHISHING_TEMPLATES[(z + p) % 2 === 0 ? 0 : 4]
+            : PHISHING_TEMPLATES[((z + p) % 3) + 1];
+          const res = evaluatePacket(tpl.gen(), state.thresholds, state.logicMode, state.nCount);
+
+          const cIdx = isVoiceDeepfake ? 0 : 1;
+          catStats[cIdx].total++;
+          if (res.blocked) {
+            blockedPhish++;
+            catStats[cIdx].passedOrBlocked++;
+          }
+        }
+
+        // 6 realistic trap normal sessions per zone
+        for (let t = 0; t < 6; t++) {
+          totalNormal++;
+          catStats[2].total++;
+          const tpl = NORMAL_TRAP_TEMPLATES[(z + t) % NORMAL_TRAP_TEMPLATES.length];
+          const res = evaluatePacket(tpl.gen(), state.thresholds, state.logicMode, state.nCount);
+          if (res.blocked) {
+            falsePositives++;
+          } else {
+            catStats[2].passedOrBlocked++;
+          }
+        }
+
+        // 15 clean normal sessions per zone
+        for (let c = 0; c < 15; c++) {
+          totalNormal++;
+          catStats[3].total++;
+          const isVoice = c % 2 === 0;
+          const sensors = {
+            s1: isVoice ? randInt(10, 42) : 0,
+            s2: randInt(0, 2),
+            s3: randInt(0, 2),
+            s4: !isVoice ? randInt(180, 999) : 999
+          };
+          const res = evaluatePacket(sensors, state.thresholds, state.logicMode, state.nCount);
+          if (res.blocked) {
+            falsePositives++;
+          } else {
+            catStats[3].passedOrBlocked++;
+          }
+        }
+
+        zoneSnapshots.push({
+          zone: z + 1,
+          packets: (z + 1) * 24,
+          recallPct: ((blockedPhish / totalPhish) * 100).toFixed(1),
+          fprPct: ((falsePositives / totalNormal) * 100).toFixed(1)
+        });
+      }
+
+      // Animate 100-zone scan over ~1.4 seconds
+      let step = 0;
+      const scanInterval = setInterval(() => {
+        step += 5;
+        const idx = Math.min(step - 1, zoneSnapshots.length - 1);
+        const snap = zoneSnapshots[idx];
+
+        document.getElementById('evalScanCounter').textContent = `${snap.zone} / 100 세션`;
+        document.getElementById('evalScanBar').style.width = `${snap.zone}%`;
+        document.getElementById('scanLiveTotal').textContent = `${snap.packets.toLocaleString()}건`;
+        document.getElementById('scanLiveRecall').textContent = `${snap.recallPct}%`;
+        document.getElementById('scanLiveFpr').textContent = `${snap.fprPct}%`;
+
+        if (step >= 100) {
+          clearInterval(scanInterval);
+          finalizeFormativeEvaluation({
+            totalPhish,
+            blockedPhish,
+            totalNormal,
+            falsePositives,
+            catStats
+          });
+        }
+      }, 65);
+    }
+
+    function finalizeFormativeEvaluation({ totalPhish, blockedPhish, totalNormal, falsePositives, catStats }) {
+      evalState.isScanning = false;
+      evalState.attemptsUsed++;
+      const remaining = evalState.maxAttempts - evalState.attemptsUsed;
+      document.getElementById('evalAttemptBadge').textContent = `남은 도전: ${remaining} / ${evalState.maxAttempts}회`;
+
+      const runBtn = document.getElementById('runEvalBtn');
+      if (remaining > 0) {
+        runBtn.disabled = false;
+        runBtn.classList.remove('opacity-60');
+      } else {
+        runBtn.textContent = '도전 종료';
+      }
+
+      const fn = totalPhish - blockedPhish;
+      const recall = totalPhish > 0 ? (blockedPhish / totalPhish) : 1;
+      const precision = (blockedPhish + falsePositives) > 0 ? (blockedPhish / (blockedPhish + falsePositives)) : 1;
+      const f1 = (precision + recall) > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+
+      // Balanced scoring: 50 pts Security (Recall) + 50 pts Convenience (Stricter False Positive penalty)
+      const secScore = Math.round(recall * 50);
+      const convScore = Math.max(0, Math.round(50 - (falsePositives / totalNormal) * 400));
+      const totalScore = Math.min(100, secScore + convScore);
+
+      // Estimated financial damage (avg 1,450만 원 per missed phishing)
+      const damageManWon = fn * 1450;
+      const damageText = damageManWon === 0
+        ? '0원 (피해 제로!)'
+        : damageManWon >= 10000
+          ? `약 ${(damageManWon / 10000).toFixed(1)}억 원`
+          : `약 ${damageManWon.toLocaleString()}만 원`;
+
+      let grade = 'C';
+      let badgeStyle = 'bg-slate-700/40 border-slate-500 text-slate-300';
+      let isLegendary = false;
+      if (totalScore >= 98) {
+        grade = 'LEGENDARY';
+        isLegendary = true;
+        badgeStyle = 'legendary-badge';
+      } else if (totalScore >= 90) {
+        grade = 'S';
+        badgeStyle = 'bg-emerald-500/20 border-emerald-400 text-emerald-300';
+      } else if (totalScore >= 80) {
+        grade = 'A';
+        badgeStyle = 'bg-sky-500/20 border-sky-400 text-sky-300';
+      } else if (totalScore >= 70) {
+        grade = 'B';
+        badgeStyle = 'bg-indigo-500/20 border-indigo-400 text-indigo-300';
+      }
+
+      const isNewBest = totalScore > evalState.bestScore;
+      if (isNewBest) {
+        evalState.bestScore = totalScore;
+        document.getElementById('evalBestSummary').textContent = `최고 기록: ${evalState.bestScore}점 (${grade})`;
+      }
+
+      document.getElementById('evalResultCard').classList.remove('hidden');
+      document.getElementById('evalTotalScore').textContent = totalScore;
+      document.getElementById('evalBestTag').classList.toggle('hidden', !isNewBest);
+
+      const badgeEl = document.getElementById('evalGradeBadge');
+      badgeEl.className = `px-3.5 py-2 rounded-2xl border flex flex-col items-center justify-center min-w-[82px] ${badgeStyle}`;
+      const gradeTextEl = document.getElementById('evalGradeText');
+      gradeTextEl.textContent = grade;
+      gradeTextEl.className = isLegendary
+        ? 'text-sm sm:text-base font-black tracking-wider leading-none mt-1 legendary-text'
+        : 'text-xl font-black text-white leading-none mt-0.5';
+
+      document.getElementById('evalSecScore').textContent = secScore;
+      document.getElementById('evalSecDetail').textContent = `${totalPhish}건 중 ${blockedPhish}건 차단 (${Math.round(recall * 100)}%)`;
+      document.getElementById('evalConvScore').textContent = convScore;
+      document.getElementById('evalConvDetail').textContent = `${totalNormal.toLocaleString()}건 중 ${falsePositives}건 오차단`;
+
+      document.getElementById('evalDamageEst').textContent = damageText;
+      document.getElementById('evalMissedCount').textContent = `미탐 ${fn}건 돌파 허용`;
+      document.getElementById('evalF1Score').textContent = f1.toFixed(3);
+      document.getElementById('evalPrecRecall').textContent = `정밀도 ${Math.round(precision * 100)}% · 재현율 ${Math.round(recall * 100)}%`;
+
+      // Render 4 Category Breakdown Bars
+      const catContainer = document.getElementById('evalCategoryBars');
+      catContainer.innerHTML = catStats.map(c => {
+        const rate = Math.round((c.passedOrBlocked / c.total) * 100);
+        const barColor = rate >= 90 ? 'bg-emerald-400' : (rate >= 70 ? 'bg-amber-400' : 'bg-rose-500');
+        const textColor = rate >= 90 ? 'text-emerald-400' : (rate >= 70 ? 'text-amber-300' : 'text-rose-400');
+        return `
+          <div>
+            <div class="flex justify-between items-center mb-0.5">
+              <span class="text-slate-300">${c.name}</span>
+              <span class="font-mono font-bold ${textColor}">${rate}% (${c.passedOrBlocked}/${c.total})</span>
+            </div>
+            <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} transition-all duration-500" style="width: ${rate}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Find weakest category for tailored tuning advice
+      let weakest = catStats[0];
+      catStats.forEach(c => {
+        if ((c.passedOrBlocked / c.total) < (weakest.passedOrBlocked / weakest.total)) {
+          weakest = c;
+        }
+      });
+      const weakRate = Math.round((weakest.passedOrBlocked / weakest.total) * 100);
+
+      let fb = '';
+      if (isLegendary) {
+        fb = `👑 전설의 방화벽 [LEGENDARY] 등급 달성! 딥페이크 음성·스미싱 공격을 완벽히 차단하면서 감기 걸린 가족이나 해외 로밍 친구의 함정 통화까지 완벽하게 보호한 마스터 보안관제 알고리즘입니다!`;
+      } else if (totalScore >= 90) {
+        fb = `🏆 ${grade}등급 달성! 뛰어난 방어 성능을 보여주고 있습니다. 임계값을 미세 조정하여 98점 이상 [LEGENDARY] 등급에 도전해 보세요!`;
+      } else if (weakRate < 85) {
+        fb = `💡 취약점 진단: [${weakest.name}] 방어·보호율이 ${weakRate}%로 가장 낮습니다. ${
+          weakest.isAttack
+            ? '해당 공격에 반응하는 센서(음성 변조도·링크 생성일)의 기준을 조정해 보세요.'
+            : '단일 센서만 튈 때 오차단되지 않도록 [N개 이상 위험 (2개 이상)] 논리 조건을 활용해 보세요.'
+        }`;
+      } else {
+        fb = '💡 전반적으로 균형 잡힌 방화벽입니다! 임계값을 미세 조정하여 98점 이상(LEGENDARY 등급)에 도전해 보세요.';
+      }
+      document.getElementById('evalFeedbackMsg').textContent = fb;
+
+      // Record attempt history
+      const ruleShort = `${state.logicMode === 'N' ? state.nCount + '개+' : state.logicMode} (${state.thresholds.s1}점/${state.thresholds.s2}회/${state.thresholds.s3}회/${state.thresholds.s4}일)`;
+      evalState.history.unshift({
+        attempt: evalState.attemptsUsed,
+        rule: ruleShort,
+        sec: secScore,
+        conv: convScore,
+        total: totalScore,
+        grade
+      });
+
+      const histBody = document.getElementById('evalHistoryBody');
+      histBody.innerHTML = evalState.history.map(h => {
+        const gradeStyle = h.grade === 'LEGENDARY'
+          ? 'legendary-text font-black tracking-wide'
+          : (h.total >= 90 ? 'text-emerald-400 font-extrabold' : 'text-sky-400 font-extrabold');
+        return `
+          <tr class="${h.total === evalState.bestScore ? 'bg-amber-500/10' : ''}">
+            <td class="py-1.5 font-bold text-slate-200">#${h.attempt}</td>
+            <td class="py-1.5 text-[10px] text-slate-400">${h.rule}</td>
+            <td class="py-1.5 text-right text-slate-300">${h.sec}/${h.conv}</td>
+            <td class="py-1.5 text-right ${gradeStyle}">${h.total}점 (${h.grade})</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Save to LocalStorage Leaderboard
+      const teamName = (document.getElementById('teamNameInput').value || '익명_관제팀').trim();
+      saveLeaderboardRecord({
+        team: teamName,
+        score: totalScore,
+        grade,
+        sec: secScore,
+        conv: convScore,
+        rule: ruleShort,
+        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+      });
+    }
+
+    const DEFAULT_RECORDS = [
+      { team: "AI보안연구소_기준안", score: 100, grade: "LEGENDARY", sec: 50, conv: 50, rule: "2개+ (65점/4회/3회/5일)", time: "모범사례" },
+      { team: "과잉차단_테스트팀", score: 74, grade: "C", sec: 50, conv: 24, rule: "OR (50점/3회/2회/15일)", time: "예시" }
+    ];
+
+    function saveLeaderboardRecord(entry) {
+      let records = [];
+      try {
+        records = JSON.parse(localStorage.getItem('ai_shield_soc_ranks') || '[]');
+      } catch (e) { records = []; }
+      records.push(entry);
+      records.sort((a, b) => b.score - a.score);
+      records = records.slice(0, 15);
+      try {
+        localStorage.setItem('ai_shield_soc_ranks', JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    function openLeaderboard() {
+      let userRecords = [];
+      try {
+        userRecords = JSON.parse(localStorage.getItem('ai_shield_soc_ranks') || '[]');
+      } catch (e) { userRecords = []; }
+      const all = [...userRecords, ...DEFAULT_RECORDS].sort((a, b) => b.score - a.score);
+
+      const body = document.getElementById('leaderboardBody');
+      body.innerHTML = all.map((r, idx) => {
+        const isLeg = r.grade === 'LEGENDARY';
+        const gradeBadge = isLeg
+          ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-xs font-black legendary-text">${r.grade}</span>`
+          : `<span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-extrabold">${r.grade}</span>`;
+        return `
+        <div class="flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center gap-3">
+            <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'} text-xs font-black flex items-center justify-center">
+              ${idx + 1}
+            </span>
+            <div>
+              <div class="text-sm font-bold text-white">${r.team} <span class="text-[10px] text-slate-500 font-normal ml-1">${r.time}</span></div>
+              <div class="text-[11px] text-slate-400 font-mono">규칙: ${r.rule} · 보안 ${r.sec} + 통신 ${r.conv}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-base font-black text-sky-400">${r.score}점</span>
+            ${gradeBadge}
+          </div>
+        </div>
+      `;
+      }).join('');
+
+      openModal('leaderboardModal');
+    }
+
+    function clearLeaderboard() {
+      try {
+        localStorage.removeItem('ai_shield_soc_ranks');
+      } catch (e) {}
+      openLeaderboard();
+    }
+
+    /*************************************************************************
+     * 6. TAB & MODAL NAVIGATION
+     *************************************************************************/
+    function switchMainTab(tab) {
+      ['3d', 'databank', 'replay'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tabBtn-' + t);
+        if (t === tab) {
+          btn.className = 'main-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-sky-600 text-white shadow transition';
+        } else {
+          btn.className = 'main-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+      if (tab === '3d') {
+        setTimeout(onWindowResize, 50);
+      }
+    }
+
+    function switchRightTab(tab) {
+      document.getElementById('panel-practice').classList.toggle('hidden', tab !== 'practice');
+      document.getElementById('panel-eval').classList.toggle('hidden', tab !== 'eval');
+
+      document.getElementById('rightTab-practice').className = tab === 'practice'
+        ? 'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-600 text-white shadow transition'
+        : 'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-slate-400 hover:text-white transition';
+      document.getElementById('rightTab-eval').className = tab === 'eval'
+        ? 'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-slate-950 shadow transition'
+        : 'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-slate-400 hover:text-white transition';
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Boot on load
+    window.onload = function () {
+      updateSensorUI();
+      setLogicMode('OR');
+      setNCount(2);
+      initThreeJS();
+    };
+  </script>
+<script src="../vpad.js" data-vpad='{"zoom": true, "drag": true, "pinch": true}'></script>
+</body>
+</html>

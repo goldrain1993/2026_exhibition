@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 졸음운전 방지 시스템 (DMS Pro)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- MediaPipe FaceMesh (Optional Real Webcam Detection) -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        cockpit: {
+                            bg: '#090d16',
+                            card: '#111827',
+                            border: '#1f2937',
+                            cyan: '#06b6d4',
+                            amber: '#f59e0b',
+                            crimson: '#ef4444',
+                            emerald: '#10b981'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 0.8s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'danger-flash': 'dangerFlash 0.7s infinite alternate',
+                    },
+                    keyframes: {
+                        dangerFlash: {
+                            '0%': { boxShadow: 'inset 0 0 20px rgba(239, 68, 68, 0.2)', borderColor: 'rgba(239, 68, 68, 0.4)' },
+                            '100%': { boxShadow: 'inset 0 0 80px rgba(239, 68, 68, 0.85)', borderColor: 'rgba(239, 68, 68, 1)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #06b6d4;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+            border: 2px solid #ffffff;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1f2937;
+            border-radius: 999px;
+        }
+        .slider-amber::-webkit-slider-thumb { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.8); }
+        .slider-crimson::-webkit-slider-thumb { background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.8); }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* HUD Grid Background */
+        .hud-grid {
+            background-image: 
+                linear-gradient(to right, rgba(6, 182, 212, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans select-none relative">
+
+    <!-- Fullscreen Danger Overlay Border -->
+    <div id="dangerOverlay" class="fixed inset-0 pointer-events-none z-50 border-8 border-transparent transition-all duration-200 hidden"></div>
+
+    <!-- Top Navigation / HUD Header -->
+    <header class="bg-cockpit-card/90 backdrop-blur-md border-b border-cockpit-border sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & System Status -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                    <i class="fa-solid fa-eye text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg md:text-xl font-bold tracking-tight text-white">AI DMS <span class="text-cyan-400">GUARDIAN</span></h1>
+                        <span id="systemStatusBadge" class="px-2 py-0.5 text-xs font-mono font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                            ● NORMAL
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-400">실시간 안면 비전(EAR/MAR) 기반 졸음운전 감지 및 제어 시스템</p>
+                </div>
+            </div>
+
+            <!-- Controls: Mode Switcher, Audio Toggle, Session Control -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- Mode Switch -->
+                <div class="bg-gray-900 p-1 rounded-xl border border-gray-800 flex items-center">
+                    <button id="btnSimMode" onclick="setMode('SIM')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white shadow">
+                        <i class="fa-solid fa-sliders mr-1"></i>시뮬레이션 모드
+                    </button>
+                    <button id="btnCamMode" onclick="setMode('CAM')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white">
+                        <i class="fa-solid fa-video mr-1"></i>실제 웹캠 AI
+                    </button>
+                </div>
+
+                <!-- Audio & TTS Toggle -->
+                <button id="btnAudioToggle" onclick="toggleAudio()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-semibold text-cyan-400 flex items-center gap-1.5 transition" title="경고음 및 음성 안내 켜기/끄기">
+                    <i id="audioIcon" class="fa-solid fa-volume-high"></i>
+                    <span id="audioLabel" class="hidden sm:inline">사운드 ON</span>
+                </button>
+
+                <!-- Start/Pause Monitoring -->
+                <button id="btnToggleRun" onclick="toggleMonitoring()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-900/30 transition">
+                    <i id="runIcon" class="fa-solid fa-pause"></i>
+                    <span id="runLabel">감지 작동중</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Emergency Alert Banner (Hidden by default) -->
+    <div id="emergencyBanner" class="hidden bg-red-600/95 text-white px-4 py-3 shadow-lg border-b border-red-400 animate-pulse">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl text-yellow-300"></i>
+                <div>
+                    <p class="font-bold text-sm md:text-base" id="bannerTitle">⚠️ 위험! 심각한 졸음 상태가 감지되었습니다!</p>
+                    <p class="text-xs text-red-100" id="bannerDesc">즉시 비상등을 켜고 전방 1.8km 앞 졸음쉼터 또는 휴게소에서 휴식을 취하세요.</p>
+                </div>
+            </div>
+            <button onclick="acknowledgeAlert()" class="px-4 py-1.5 bg-white text-red-700 font-bold text-xs rounded-lg hover:bg-gray-100 transition shadow">
+                확인 (경고 해제)
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Grid -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 space-y-5">
+
+        <!-- Top KPI Summary Cards (Auto-recorded Stats) -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <!-- Driving Time -->
+            <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between relative overflow-hidden">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>총 주행(감지) 시간</span>
+                    <i class="fa-regular fa-clock text-cyan-400"></i>
+                </div>
+                <div id="statTime" class="text-xl md:text-2xl font-mono font-bold text-white mt-2">00:00:00</div>
+                <div class="text-[11px] text-gray-500 mt-1">실시간 세션 누적</div>
+            </div>
+
+            <!-- Current Drowsiness Risk Score -->
+            <div id="cardRisk" class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between transition-colors">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>현재 졸음 위험도</span>
+                    <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+                </div>
+                <div class="flex items-baseline gap-1 mt-2">
+                    <span id="statRiskScore" class="text-2xl md:text-3xl font-mono font-extrabold text-emerald-400">12</span>
+                    <span class="text-sm font-bold text-gray-400">%</span>
+                </div>
+                <div class="w-full bg-gray-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                    <div id="statRiskBar" class="bg-emerald-400 h-full transition-all duration-150" style="width: 12%"></div>
+                </div>
+            </div>
+
+            <!-- Warning (Stage 1) Count -->
+            <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>주의 감지 (1단계)</span>
+                    <i class="fa-solid fa-circle-exclamation text-amber-400"></i>
+                </div>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                    <span id="statWarnCount" class="text-2xl md:text-3xl font-mono font-bold text-amber-400">0</span>
+                    <span class="text-xs text-gray-400">회</span>
+                </div>
+                <div class="text-[11px] text-gray-500 mt-1">임계값 초과 징후</div>
+            </div>
+
+            <!-- Danger (Stage 2) Alarm Count -->
+            <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>위험 경고 (2단계)</span>
+                    <i class="fa-solid fa-bell text-red-500"></i>
+                </div>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                    <span id="statDangerCount" class="text-2xl md:text-3xl font-mono font-bold text-red-500">0</span>
+                    <span class="text-xs text-gray-400">회</span>
+                </div>
+                <div class="text-[11px] text-gray-500 mt-1">사이렌 및 음성 경고</div>
+            </div>
+
+            <!-- Eye Blink Count -->
+            <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>눈 깜빡임 횟수</span>
+                    <i class="fa-solid fa-eye-low-vision text-cyan-400"></i>
+                </div>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                    <span id="statBlinkCount" class="text-2xl md:text-3xl font-mono font-bold text-cyan-300">0</span>
+                    <span class="text-xs text-gray-400">회</span>
+                </div>
+                <div class="text-[11px] text-gray-500 mt-1">정상 깜빡임 카운트</div>
+            </div>
+
+            <!-- Yawn / Head Nod Count -->
+            <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between">
+                <div class="text-xs text-gray-400 flex items-center justify-between">
+                    <span>하품 / 고개떨굼</span>
+                    <i class="fa-solid fa-face-tired text-purple-400"></i>
+                </div>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                    <span id="statYawnHeadCount" class="text-2xl md:text-3xl font-mono font-bold text-purple-400">0</span>
+                    <span class="text-xs text-gray-400">회</span>
+                </div>
+                <div class="text-[11px] text-gray-500 mt-1">피로 누적 보조 지표</div>
+            </div>
+        </section>
+
+        <!-- Middle Interactive Section: Left (Vision Viewport + Sim Controls) / Right (AI Threshold Customizer) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Left 7 Cols: Vision HUD & Interactive Simulation Sliders -->
+            <div class="lg:col-span-7 flex flex-col gap-5">
+                
+                <!-- AI Vision HUD Viewport -->
+                <div class="bg-cockpit-card border border-cockpit-border rounded-2xl p-4 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+                            <h2 class="font-bold text-sm md:text-base text-white" id="viewportTitle">AI 비전 시뮬레이터 HUD (가상 안면 트래킹)</h2>
+                        </div>
+                        <span id="fpsCounter" class="font-mono text-xs text-cyan-400 bg-cyan-950/60 px-2.5 py-1 rounded-lg border border-cyan-800/50">30 FPS</span>
+                    </div>
+
+                    <!-- Canvas / Video Container -->
+                    <div class="relative w-full aspect-video bg-gray-950 rounded-xl overflow-hidden border border-gray-800 hud-grid flex items-center justify-center">
+                        <!-- Webcam Video (Hidden in Sim Mode) -->
+                        <video id="webcamVideo" class="hidden absolute inset-0 w-full h-full object-cover transform -scale-x-100" autoplay playsinline muted></video>
+                        
+                        <!-- HUD Overlay & Face Mesh Canvas -->
+                        <canvas id="hudCanvas" class="w-full h-full block"></canvas>
+
+                        <!-- Top-Left Telemetry Overlay -->
+                        <div class="absolute top-3 left-3 bg-gray-950/80 backdrop-blur-sm border border-gray-800 rounded-lg p-2.5 font-mono text-xs space-y-1 pointer-events-none">
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-gray-400">눈 개방도(EAR):</span>
+                                <span id="hudEarVal" class="font-bold text-emerald-400">85%</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-gray-400">고개 각도(Pitch):</span>
+                                <span id="hudHeadVal" class="font-bold text-cyan-400">0°</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-gray-400">하품 지수(MAR):</span>
+                                <span id="hudYawnVal" class="font-bold text-cyan-400">10%</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-4 border-t border-gray-800 pt-1 mt-1">
+                                <span class="text-gray-400">눈 감김 지속:</span>
+                                <span id="hudClosedTimer" class="font-bold text-amber-400">0.0s</span>
+                            </div>
+                        </div>
+
+                        <!-- Bottom-Right Quick Scenario Buttons (In Sim Mode) -->
+                        <div id="simQuickPresets" class="absolute bottom-3 right-3 flex flex-wrap gap-1.5">
+                            <button onclick="applyPreset('awake')" class="px-2.5 py-1 bg-emerald-950/90 hover:bg-emerald-800 text-emerald-300 border border-emerald-700/70 rounded-lg text-xs font-semibold transition">
+                                👁️ 정상 주행
+                            </button>
+                            <button onclick="applyPreset('blink')" class="px-2.5 py-1 bg-cyan-950/90 hover:bg-cyan-800 text-cyan-300 border border-cyan-700/70 rounded-lg text-xs font-semibold transition">
+                                😉 깜빡임 테스트
+                            </button>
+                            <button onclick="applyPreset('drowsy')" class="px-2.5 py-1 bg-amber-950/90 hover:bg-amber-800 text-amber-300 border border-amber-700/70 rounded-lg text-xs font-semibold transition">
+                                😪 졸음 징후
+                            </button>
+                            <button onclick="applyPreset('sleep')" class="px-2.5 py-1 bg-red-950/90 hover:bg-red-800 text-red-300 border border-red-700/70 rounded-lg text-xs font-semibold transition">
+                                🚨 완전 졸음(위험)
+                            </button>
+                        </div>
+
+                        <!-- Camera Error / Fallback Toast inside Viewport -->
+                        <div id="camStatusMessage" class="hidden absolute inset-0 bg-gray-950/90 flex flex-col items-center justify-center p-6 text-center">
+                            <i class="fa-solid fa-video-slash text-3xl text-amber-400 mb-2"></i>
+                            <p id="camStatusText" class="text-sm font-bold text-white mb-1">웹캠을 초기화하는 중입니다...</p>
+                            <p class="text-xs text-gray-400 mb-4 max-w-md">카메라 권한이 거부되었거나 장치가 없는 환경에서는 언제든 시뮬레이션 모드로 전환하여 테스트할 수 있습니다.</p>
+                            <button onclick="setMode('SIM')" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold">
+                                시뮬레이션 모드로 돌아가기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Simulation Sliders Panel -->
+                <div id="simControlPanel" class="bg-cockpit-card border border-cockpit-border rounded-2xl p-4 space-y-4">
+                    <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+                        <div>
+                            <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                <i class="fa-solid fa-gamepad text-cyan-400"></i>
+                                운전자 상태 실시간 시뮬레이션 조작기
+                            </h3>
+                            <p class="text-xs text-gray-400">슬라이더를 움직여 운전자의 눈 감김, 고개 숙임, 하품 상태를 직접 연출해보세요.</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-800">
+                            <input type="checkbox" id="chkAutoBlink" checked class="accent-cyan-500 rounded">
+                            <span>자연 깜빡임 자동</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Eye Openness Slider -->
+                        <div class="bg-gray-900/70 p-3 rounded-xl border border-gray-800/80">
+                            <div class="flex justify-between text-xs mb-2">
+                                <span class="text-gray-300 font-semibold">눈 개방도 (EAR)</span>
+                                <span id="simEarLabel" class="font-mono font-bold text-cyan-400">85%</span>
+                            </div>
+                            <input type="range" id="sliderSimEar" min="0" max="100" value="85" class="w-full" oninput="onSimInput()">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>0% (완전 감김)</span>
+                                <span>100% (크게 뜸)</span>
+                            </div>
+                        </div>
+
+                        <!-- Head Nod Angle Slider -->
+                        <div class="bg-gray-900/70 p-3 rounded-xl border border-gray-800/80">
+                            <div class="flex justify-between text-xs mb-2">
+                                <span class="text-gray-300 font-semibold">고개 숙임 (끄덕임)</span>
+                                <span id="simHeadLabel" class="font-mono font-bold text-amber-400">0°</span>
+                            </div>
+                            <input type="range" id="sliderSimHead" min="0" max="45" value="0" class="w-full slider-amber" oninput="onSimInput()">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>0° (정면 주시)</span>
+                                <span>45° (고개 떨굼)</span>
+                            </div>
+                        </div>
+
+                        <!-- Yawn Intensity Slider -->
+                        <div class="bg-gray-900/70 p-3 rounded-xl border border-gray-800/80">
+                            <div class="flex justify-between text-xs mb-2">
+                                <span class="text-gray-300 font-semibold">하품 정도 (입 벌림)</span>
+                                <span id="simYawnLabel" class="font-mono font-bold text-purple-400">10%</span>
+                            </div>
+                            <input type="range" id="sliderSimYawn" min="0" max="100" value="10" class="w-full" oninput="onSimInput()">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>0% (다묾)</span>
+                                <span>100% (크게 하품)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right 5 Cols: AI Sensitivity & Threshold Percentage Customizer -->
+            <div class="lg:col-span-5 bg-cockpit-card border border-cockpit-border rounded-2xl p-4 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between border-b border-gray-800 pb-3 mb-4">
+                        <div>
+                            <h2 class="font-bold text-base text-white flex items-center gap-2">
+                                <i class="fa-solid fa-sliders text-amber-400"></i>
+                                AI 판단 기준(퍼센트) 튜닝 패널
+                            </h2>
+                            <p class="text-xs text-gray-400 mt-0.5">민감도 퍼센트를 직접 조정하며 최적의 경고 알고리즘을 테스트하세요.</p>
+                        </div>
+                        <button onclick="resetThresholds()" class="text-xs text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-2.5 py-1.5 rounded-lg transition" title="기본값 복원">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>초기화
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- 1. Eye Closure Threshold (%) -->
+                        <div class="bg-gray-900/80 p-3.5 rounded-xl border border-gray-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                                    눈 감김 판정 임계값 (EAR 기준)
+                                </label>
+                                <span id="cfgEarThreshVal" class="font-mono text-sm font-extrabold text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded">35%</span>
+                            </div>
+                            <input type="range" id="cfgEarThresh" min="15" max="80" value="35" class="w-full" oninput="updateConfig()">
+                            <p class="text-[11px] text-gray-400 mt-1.5">
+                                눈 개방도가 <strong class="text-cyan-300" id="descEarThresh">35%</strong> 이하로 내려가면 '눈을 감은 상태'로 인식합니다. (높을수록 민감)
+                            </p>
+                        </div>
+
+                        <!-- 2. Danger Duration Threshold (Seconds) -->
+                        <div class="bg-gray-900/80 p-3.5 rounded-xl border border-gray-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                                    2단계 위험 경고 발동 지연 시간
+                                </label>
+                                <span id="cfgDurationVal" class="font-mono text-sm font-extrabold text-red-400 bg-red-950 px-2 py-0.5 rounded">1.5초</span>
+                            </div>
+                            <input type="range" id="cfgDuration" min="0.5" max="5.0" step="0.1" value="1.5" class="w-full slider-crimson" oninput="updateConfig()">
+                            <p class="text-[11px] text-gray-400 mt-1.5">
+                                눈 감김이 <strong class="text-red-300" id="descDuration">1.5초</strong> 이상 지속되면 즉시 긴급 알람을 울립니다.
+                            </p>
+                        </div>
+
+                        <!-- 3. Head Nod Sensitivity (%) -->
+                        <div class="bg-gray-900/80 p-3.5 rounded-xl border border-gray-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    고개 떨굼 감지 민감도 (%)
+                                </label>
+                                <span id="cfgHeadSensVal" class="font-mono text-sm font-extrabold text-amber-400 bg-amber-950 px-2 py-0.5 rounded">60%</span>
+                            </div>
+                            <input type="range" id="cfgHeadSens" min="10" max="100" value="60" class="w-full slider-amber" oninput="updateConfig()">
+                            <p class="text-[11px] text-gray-400 mt-1.5">
+                                민감도 <strong class="text-amber-300" id="descHeadSens">60%</strong> 적용 시 고개가 <strong class="text-white" id="descHeadAngle">22°</strong> 이상 숙여지면 경고합니다.
+                            </p>
+                        </div>
+
+                        <!-- 4. Yawn Sensitivity (%) -->
+                        <div class="bg-gray-900/80 p-3.5 rounded-xl border border-gray-800">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                                    하품(피로) 감지 민감도 (%)
+                                </label>
+                                <span id="cfgYawnSensVal" class="font-mono text-sm font-extrabold text-purple-400 bg-purple-950 px-2 py-0.5 rounded">50%</span>
+                            </div>
+                            <input type="range" id="cfgYawnSens" min="10" max="100" value="50" class="w-full" oninput="updateConfig()">
+                            <p class="text-[11px] text-gray-400 mt-1.5">
+                                입 벌림 지수가 <strong class="text-purple-300" id="descYawnThresh">65%</strong>를 초과하면 하품 피로도로 기록합니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Visual Gauge Comparison Bar -->
+                <div class="mt-4 pt-3 border-t border-gray-800">
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="text-gray-400 font-semibold">실시간 눈 개방도 vs 설정 임계선</span>
+                        <span id="gaugeStatusText" class="font-bold text-emerald-400">안전 범위 (정상 개방)</span>
+                    </div>
+                    <div class="relative w-full h-6 bg-gray-950 rounded-lg border border-gray-800 overflow-hidden">
+                        <!-- Current EAR Bar -->
+                        <div id="liveEarGauge" class="h-full bg-gradient-to-r from-cyan-600 to-emerald-400 transition-all duration-100" style="width: 85%;"></div>
+                        <!-- Threshold Marker Line -->
+                        <div id="thresholdMarkerLine" class="absolute top-0 bottom-0 w-1 bg-red-500 shadow-[0_0_8px_#ef4444] z-10 transition-all duration-150" style="left: 35%;">
+                            <span class="absolute -top-0.5 left-1.5 text-[9px] font-mono font-bold text-red-400 bg-gray-950/90 px-1 rounded">임계선</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Section: Real-time Chart & Auto-recorded Event Log Table -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Left 6 Cols: Real-time Telemetry Timeline Graph -->
+            <div class="lg:col-span-6 bg-cockpit-card border border-cockpit-border rounded-2xl p-4 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h3 class="font-bold text-sm md:text-base text-white flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-cyan-400"></i>
+                            실시간 졸음 지수 & 눈 개방도 추이 그래프
+                        </h3>
+                        <p class="text-xs text-gray-400">최근 30초간의 생체 신호 변화와 설정된 임계값 기준선</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px]">
+                        <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span>눈 개방도</span>
+                        <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span>위험도</span>
+                        <span class="flex items-center gap-1 text-red-500"><span class="w-2.5 h-0.5 border-b border-dashed border-red-500 inline-block"></span>임계선</span>
+                    </div>
+                </div>
+                <div class="relative w-full h-56 bg-gray-950 rounded-xl border border-gray-800 p-2">
+                    <canvas id="timelineChart" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- Right 6 Cols: Auto-Recorded Event History Log & CSV Export -->
+            <div class="lg:col-span-6 bg-cockpit-card border border-cockpit-border rounded-2xl p-4 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="font-bold text-sm md:text-base text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-amber-400"></i>
+                            자동 감지 및 경고 이벤트 기록부
+                        </h3>
+                        <p class="text-xs text-gray-400">모든 경고와 상태 변화가 시각 및 당시 수치와 함께 자동 저장됩니다.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportLogsCSV()" class="px-3 py-1.5 bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-csv"></i> CSV 저장
+                        </button>
+                        <button onclick="clearAllRecords()" class="px-3 py-1.5 bg-gray-800 hover:bg-red-950/60 text-gray-300 hover:text-red-300 border border-gray-700 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-trash-can"></i> 기록 초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Log Table -->
+                <div class="flex-1 overflow-y-auto max-h-56 rounded-xl border border-gray-800 bg-gray-950">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-gray-900 text-gray-400 sticky top-0 border-b border-gray-800">
+                            <tr>
+                                <th class="py-2.5 px-3 font-semibold">발생 시각</th>
+                                <th class="py-2.5 px-3 font-semibold">이벤트 유형</th>
+                                <th class="py-2.5 px-3 font-semibold">감지 수치</th>
+                                <th class="py-2.5 px-3 font-semibold">설정 임계값</th>
+                            </tr>
+                        </thead>
+                        <tbody id="eventLogBody" class="divide-y divide-gray-800/60 font-mono">
+                            <!-- Logs injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * AI DROWSINESS PREVENTION SYSTEM (DMS) - CORE ENGINE
+         * ============================================================================
+         */
+
+        // --- 1. Application State ---
+        const state = {
+            mode: 'SIM',               // 'SIM' (Simulation) | 'CAM' (Real Webcam AI)
+            isRunning: true,           // Active monitoring toggle
+            audioEnabled: true,        // Web Audio & TTS toggle
+            
+            // Real-time Biometric Values (0 - 100 scale or degrees)
+            ear: 85,                   // Eye Aspect Ratio % (100 = wide open, 0 = closed)
+            headPitch: 0,              // Head nod angle in degrees (0 - 45)
+            mar: 10,                   // Mouth Aspect Ratio / Yawn % (0 - 100)
+            riskScore: 10,             // Calculated overall drowsiness risk % (0 - 100)
+
+            // User-Adjustable AI Thresholds (%)
+            config: {
+                earThreshold: 35,      // Eye closed if EAR <= 35%
+                dangerDuration: 1.5,   // Seconds of eye closure before Stage 2 Danger
+                headSensitivity: 60,   // % sensitivity -> converts to angle threshold
+                yawnSensitivity: 50    // % sensitivity -> converts to MAR threshold
+            },
+
+            // Timers & Counters (Auto-recorded)
+            stats: {
+                elapsedSeconds: 0,
+                blinkCount: 0,
+                warningCount: 0,       // Stage 1 Caution events
+                dangerCount: 0,        // Stage 2 Critical Alarms
+                yawnHeadCount: 0       // Fatigue indicators
+            },
+
+            // Internal Detection Tracking
+            status: 'NORMAL',          // 'NORMAL' | 'WARNING' | 'DANGER'
+            eyeClosedDuration: 0,      // Continuous seconds eyes have been below threshold
+            wasEyeClosed: false,       // For blink counting
+            yawnCooldown: 0,           // Prevent duplicate yawn counts
+            headCooldown: 0,           // Prevent duplicate head nod counts
+            warningCooldown: 0,        // Prevent spamming Stage 1 logs
+            lastAlarmTime: 0,          // Throttle audio siren/TTS
+            
+            // Simulation Auto-Blink helper
+            simBaseEar: 85,
+            autoBlinkTimer: 0,
+            isBlinkingSim: false,
+
+            // History for Timeline Chart (last 60 samples @ 0.5s = 30s)
+            history: {
+                ear: Array(60).fill(85),
+                risk: Array(60).fill(10)
+            },
+
+            // Event Logs Array
+            logs: []
+        };
+
+        // --- 2. Audio & Speech Synthesis Engine (Web Audio API + SpeechSynthesis) ---
+        let audioCtx = null;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playBeep(type) {
+            if (!state.audioEnabled) return;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'WARNING') {
+                    // Stage 1: Soft double chime
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(660, now);
+                    osc.frequency.setValueAtTime(880, now + 0.12);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'DANGER') {
+                    // Stage 2: Urgent high-pitched alarm pulse
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(980, now);
+                    osc.frequency.linearRampToValueAtTime(1320, now + 0.15);
+                    osc.frequency.linearRampToValueAtTime(980, now + 0.3);
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                }
+            } catch (e) {
+                console.warn('Audio playback skipped:', e);
+            }
+        }
+
+        function speakWarning(text) {
+            if (!state.audioEnabled || !('speechSynthesis' in window)) return;
+            try {
+                if (window.speechSynthesis.speaking) return;
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ko-KR';
+                utterance.rate = 1.1;
+                utterance.pitch = 1.05;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                console.warn('TTS skipped:', e);
+            }
+        }
+
+        function toggleAudio() {
+            state.audioEnabled = !state.audioEnabled;
+            initAudioContext();
+            const icon = document.getElementById('audioIcon');
+            const label = document.getElementById('audioLabel');
+            const btn = document.getElementById('btnAudioToggle');
+
+            if (state.audioEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                label.textContent = '사운드 ON';
+                btn.classList.replace('text-gray-500', 'text-cyan-400');
+                showToast('경고음 및 음성 안내(TTS)가 활성화되었습니다.', 'info');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark';
+                label.textContent = '음소거';
+                btn.classList.replace('text-cyan-400', 'text-gray-500');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                showToast('시스템 사운드가 음소거되었습니다.', 'info');
+            }
+        }
+
+        // --- 3. Toast Notification System (No alert() used) ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-gray-900 border-cyan-500/60 text-cyan-200',
+                warn: 'bg-amber-950 border-amber-500 text-amber-200',
+                danger: 'bg-red-950 border-red-500 text-red-200',
+                success: 'bg-emerald-950 border-emerald-500 text-emerald-200'
+            };
+            toast.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // --- 4. Threshold & Sensitivity Configuration Logic ---
+        function getHeadAngleThreshold() {
+            // Sensitivity 10% -> 40 deg (less sensitive), Sensitivity 100% -> 10 deg (very sensitive)
+            return Math.round(42 - (state.config.headSensitivity / 100) * 32);
+        }
+
+        function getYawnThreshold() {
+            // Sensitivity 10% -> 85% MAR, Sensitivity 100% -> 40% MAR
+            return Math.round(90 - (state.config.yawnSensitivity / 100) * 50);
+        }
+
+        function updateConfig() {
+            state.config.earThreshold = parseInt(document.getElementById('cfgEarThresh').value, 10);
+            state.config.dangerDuration = parseFloat(document.getElementById('cfgDuration').value);
+            state.config.headSensitivity = parseInt(document.getElementById('cfgHeadSens').value, 10);
+            state.config.yawnSensitivity = parseInt(document.getElementById('cfgYawnSens').value, 10);
+
+            // Update UI Labels
+            document.getElementById('cfgEarThreshVal').textContent = `${state.config.earThreshold}%`;
+            document.getElementById('descEarThresh').textContent = `${state.config.earThreshold}%`;
+
+            document.getElementById('cfgDurationVal').textContent = `${state.config.dangerDuration.toFixed(1)}초`;
+            document.getElementById('descDuration').textContent = `${state.config.dangerDuration.toFixed(1)}초`;
+
+            const headAngleThresh = getHeadAngleThreshold();
+            document.getElementById('cfgHeadSensVal').textContent = `${state.config.headSensitivity}%`;
+            document.getElementById('descHeadSens').textContent = `${state.config.headSensitivity}%`;
+            document.getElementById('descHeadAngle').textContent = `${headAngleThresh}°`;
+
+            const yawnThresh = getYawnThreshold();
+            document.getElementById('cfgYawnSensVal').textContent = `${state.config.yawnSensitivity}%`;
+            document.getElementById('descYawnThresh').textContent = `${yawnThresh}%`;
+
+            // Update Threshold Marker Line on Live Gauge
+            document.getElementById('thresholdMarkerLine').style.left = `${state.config.earThreshold}%`;
+        }
+
+        function resetThresholds() {
+            document.getElementById('cfgEarThresh').value = 35;
+            document.getElementById('cfgDuration').value = 1.5;
+            document.getElementById('cfgHeadSens').value = 60;
+            document.getElementById('cfgYawnSens').value = 50;
+            updateConfig();
+            showToast('AI 판정 임계값이 표준 기본값으로 복원되었습니다.', 'info');
+        }
+
+        // --- 5. Simulation Mode Inputs & Presets ---
+        function onSimInput() {
+            state.simBaseEar = parseInt(document.getElementById('sliderSimEar').value, 10);
+            state.ear = state.simBaseEar;
+            state.headPitch = parseInt(document.getElementById('sliderSimHead').value, 10);
+            state.mar = parseInt(document.getElementById('sliderSimYawn').value, 10);
+
+            document.getElementById('simEarLabel').textContent = `${state.simBaseEar}%`;
+            document.getElementById('simHeadLabel').textContent = `${state.headPitch}°`;
+            document.getElementById('simYawnLabel').textContent = `${state.mar}%`;
+        }
+
+        function applyPreset(preset) {
+            initAudioContext();
+            if (preset === 'awake') {
+                document.getElementById('sliderSimEar').value = 85;
+                document.getElementById('sliderSimHead').value = 0;
+                document.getElementById('sliderSimYawn').value = 10;
+                onSimInput();
+                showToast('정상 주행 상태 시뮬레이션 적용', 'success');
+            } else if (preset === 'blink') {
+                // Trigger a rapid natural blink
+                state.isBlinkingSim = true;
+                setTimeout(() => { state.isBlinkingSim = false; }, 220);
+            } else if (preset === 'drowsy') {
+                const targetEar = Math.max(10, state.config.earThreshold - 5);
+                document.getElementById('sliderSimEar').value = targetEar;
+                document.getElementById('sliderSimHead').value = getHeadAngleThreshold() + 3;
+                document.getElementById('sliderSimYawn').value = getYawnThreshold() + 10;
+                onSimInput();
+                showToast('졸음 징후(눈 반감김 + 하품/고개 숙임) 시뮬레이션', 'warn');
+            } else if (preset === 'sleep') {
+                document.getElementById('sliderSimEar').value = 8;
+                document.getElementById('sliderSimHead').value = 32;
+                document.getElementById('sliderSimYawn').value = 20;
+                onSimInput();
+                showToast('심각한 졸음 상태 시뮬레이션 시작', 'danger');
+            }
+        }
+
+        // --- 6. Webcam & MediaPipe FaceMesh Integration ---
+        let videoStream = null;
+        let faceMesh = null;
+        let isCamProcessing = false;
+
+        async function setMode(newMode) {
+            if (state.mode === newMode) return;
+            state.mode = newMode;
+
+            const btnSim = document.getElementById('btnSimMode');
+            const btnCam = document.getElementById('btnCamMode');
+            const simPanel = document.getElementById('simControlPanel');
+            const simPresets = document.getElementById('simQuickPresets');
+            const videoEl = document.getElementById('webcamVideo');
+            const camMsg = document.getElementById('camStatusMessage');
+
+            if (newMode === 'SIM') {
+                stopWebcam();
+                btnSim.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white shadow';
+                btnCam.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white';
+                simPanel.classList.remove('opacity-40', 'pointer-events-none');
+                simPresets.classList.remove('hidden');
+                videoEl.classList.add('hidden');
+                camMsg.classList.add('hidden');
+                document.getElementById('viewportTitle').textContent = 'AI 비전 시뮬레이터 HUD (가상 안면 트래킹)';
+                onSimInput();
+                showToast('시뮬레이션 슬라이더 모드로 전환되었습니다.', 'info');
+            } else {
+                btnCam.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white shadow';
+                btnSim.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white';
+                simPanel.classList.add('opacity-40', 'pointer-events-none');
+                simPresets.classList.add('hidden');
+                document.getElementById('viewportTitle').textContent = '실시간 웹캠 AI 안면 랜드마크 분석 HUD';
+                await startWebcam();
+            }
+        }
+
+        async function startWebcam() {
+            const videoEl = document.getElementById('webcamVideo');
+            const camMsg = document.getElementById('camStatusMessage');
+            const camText = document.getElementById('camStatusText');
+
+            camMsg.classList.remove('hidden');
+            camText.textContent = '웹캠 및 AI 안면 인식 모델을 불러오는 중...';
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('브라우저가 웹캠 접근을 지원하지 않습니다.');
+                }
+
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                    audio: false
+                });
+
+                videoEl.srcObject = videoStream;
+                await videoEl.play();
+                videoEl.classList.remove('hidden');
+                camMsg.classList.add('hidden');
+
+                initMediaPipeFaceMesh(videoEl);
+                showToast('실시간 웹캠 AI 감지가 시작되었습니다.', 'success');
+            } catch (err) {
+                console.error('Webcam error:', err);
+                camText.textContent = '웹캠 접근 불가: ' + (err.message || '카메라 권한이 거부되었거나 장치가 없습니다.');
+                showToast('웹캠을 열 수 없어 안내 메시지를 표시합니다.', 'warn');
+            }
+        }
+
+        function stopWebcam() {
+            isCamProcessing = false;
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+        }
+
+        let latestLandmarks = null;
+
+        function initMediaPipeFaceMesh(videoEl) {
+            if (typeof FaceMesh === 'undefined') {
+                showToast('AI 모델 CDN 로드 지연: 기본 영상 모드로 동작합니다.', 'warn');
+                return;
+            }
+
+            if (!faceMesh) {
+                faceMesh = new FaceMesh({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+                });
+                faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+                faceMesh.onResults(onFaceMeshResults);
+            }
+
+            isCamProcessing = true;
+            async function processVideoFrame() {
+                if (!isCamProcessing || state.mode !== 'CAM') return;
+                if (videoEl.readyState >= 2) {
+                    try {
+                        await faceMesh.send({ image: videoEl });
+                    } catch (e) {
+                        // Ignore transient frame errors
+                    }
+                }
+                requestAnimationFrame(processVideoFrame);
+            }
+            processVideoFrame();
+        }
+
+        function dist2D(p1, p2) {
+            return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        }
+
+        function onFaceMeshResults(results) {
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const lm = results.multiFaceLandmarks[0];
+                latestLandmarks = lm;
+
+                // Left Eye EAR (33, 160, 158, 133, 153, 144)
+                const leftEAR = (dist2D(lm[160], lm[144]) + dist2D(lm[158], lm[153])) / (2.0 * dist2D(lm[33], lm[133]));
+                // Right Eye EAR (362, 385, 387, 263, 373, 380)
+                const rightEAR = (dist2D(lm[385], lm[380]) + dist2D(lm[387], lm[373])) / (2.0 * dist2D(lm[362], lm[263]));
+                const avgEAR = (leftEAR + rightEAR) / 2.0;
+
+                // Normalize EAR (~0.14 closed -> 0%, ~0.34 open -> 100%)
+                const earPercent = Math.max(0, Math.min(100, Math.round(((avgEAR - 0.14) / 0.20) * 100)));
+                state.ear = earPercent;
+
+                // Mouth Aspect Ratio (MAR) for Yawn (13 upper lip, 14 lower lip, 78 left corner, 308 right corner)
+                const marRaw = dist2D(lm[13], lm[14]) / dist2D(lm[78], lm[308]);
+                const marPercent = Math.max(0, Math.min(100, Math.round(((marRaw - 0.05) / 0.65) * 100)));
+                state.mar = marPercent;
+
+                // Head Pitch Estimation (Nose tip 1 vs Eye midpoint & Chin 152)
+                const eyeMidY = (lm[33].y + lm[263].y) / 2;
+                const faceHeight = dist2D(lm[10], lm[152]);
+                const noseRatio = (lm[1].y - eyeMidY) / (faceHeight || 1);
+                // Normal noseRatio ~0.32; >0.42 means looking down
+                const pitchDeg = Math.max(0, Math.min(45, Math.round((noseRatio - 0.31) * 220)));
+                state.headPitch = pitchDeg;
+            } else {
+                latestLandmarks = null;
+            }
+        }
+
+        // --- 7. Core AI Detection & Auto-Recording Engine (Runs at 10Hz / 100ms) ---
+        function toggleMonitoring() {
+            state.isRunning = !state.isRunning;
+            const btn = document.getElementById('btnToggleRun');
+            const icon = document.getElementById('runIcon');
+            const label = document.getElementById('runLabel');
+
+            if (state.isRunning) {
+                icon.className = 'fa-solid fa-pause';
+                label.textContent = '감지 작동중';
+                btn.className = 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-900/30 transition';
+                showToast('AI 졸음 감지 모니터링이 재개되었습니다.', 'success');
+            } else {
+                icon.className = 'fa-solid fa-play';
+                label.textContent = '일시 정지됨';
+                btn.className = 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition';
+                setAlertVisuals('NORMAL');
+                showToast('모니터링이 일시 정지되었습니다.', 'warn');
+            }
+        }
+
+        function acknowledgeAlert() {
+            state.eyeClosedDuration = 0;
+            if (state.mode === 'SIM') {
+                applyPreset('awake');
+            }
+            setAlertVisuals('NORMAL');
+            addEventLog('NORMAL', '사용자 경고 확인 및 정상 복귀', `${state.ear}%`, `${state.config.earThreshold}%`);
+        }
+
+        function runDetectionTick(dt) {
+            if (!state.isRunning) return;
+
+            // Update Elapsed Time
+            state.stats.elapsedSeconds += dt;
+
+            // Cooldowns
+            if (state.yawnCooldown > 0) state.yawnCooldown -= dt;
+            if (state.headCooldown > 0) state.headCooldown -= dt;
+            if (state.warningCooldown > 0) state.warningCooldown -= dt;
+
+            // Simulation Natural Auto-Blink logic
+            if (state.mode === 'SIM') {
+                const autoBlink = document.getElementById('chkAutoBlink').checked;
+                if (autoBlink && state.simBaseEar > state.config.earThreshold) {
+                    state.autoBlinkTimer += dt;
+                    if (state.autoBlinkTimer > 3.8) {
+                        state.isBlinkingSim = true;
+                        if (state.autoBlinkTimer > 4.0) {
+                            state.isBlinkingSim = false;
+                            state.autoBlinkTimer = 0;
+                        }
+                    }
+                }
+                state.ear = state.isBlinkingSim ? 8 : state.simBaseEar;
+            }
+
+            // 1. Check Eye Closure & Blink Detection
+            const isEyeClosed = state.ear <= state.config.earThreshold;
+
+            if (isEyeClosed) {
+                state.eyeClosedDuration += dt;
+                state.wasEyeClosed = true;
+            } else {
+                // If eyes just opened after a brief closure (< 0.6s), count as normal blink!
+                if (state.wasEyeClosed && state.eyeClosedDuration > 0.05 && state.eyeClosedDuration < 0.6) {
+                    state.stats.blinkCount++;
+                }
+                state.wasEyeClosed = false;
+                state.eyeClosedDuration = Math.max(0, state.eyeClosedDuration - dt * 2.5);
+            }
+
+            // 2. Check Head Nod & Yawn Fatigue Events
+            const headThresh = getHeadAngleThreshold();
+            const yawnThresh = getYawnThreshold();
+
+            const isHeadNodding = state.headPitch >= headThresh;
+            const isYawning = state.mar >= yawnThresh;
+
+            if (isYawning && state.yawnCooldown <= 0) {
+                state.stats.yawnHeadCount++;
+                state.yawnCooldown = 5.0;
+                addEventLog('FATIGUE', '하품(피로 징후) 감지', `입 벌림 ${state.mar}%`, `기준 ${yawnThresh}%`);
+            }
+
+            if (isHeadNodding && state.headCooldown <= 0) {
+                state.stats.yawnHeadCount++;
+                state.headCooldown = 4.0;
+                addEventLog('FATIGUE', '고개 떨굼(졸음 징후) 감지', `각도 ${state.headPitch}°`, `기준 ${headThresh}°`);
+            }
+
+            // 3. Calculate Overall Drowsiness Risk Score (0 - 100%)
+            const earDeficit = Math.max(0, (state.config.earThreshold + 15 - state.ear) / (state.config.earThreshold + 15)) * 55;
+            const durationFactor = Math.min(45, (state.eyeClosedDuration / state.config.dangerDuration) * 45);
+            const headFactor = isHeadNodding ? 25 : (state.headPitch / headThresh) * 10;
+            const yawnFactor = isYawning ? 15 : 0;
+
+            state.riskScore = Math.min(100, Math.max(5, Math.round(earDeficit + durationFactor + headFactor + yawnFactor)));
+
+            // 4. Determine System Alert State (NORMAL / WARNING / DANGER)
+            let nextStatus = 'NORMAL';
+
+            if (state.eyeClosedDuration >= state.config.dangerDuration || (isEyeClosed && isHeadNodding && state.eyeClosedDuration >= state.config.dangerDuration * 0.7)) {
+                nextStatus = 'DANGER';
+            } else if (isEyeClosed || isHeadNodding || state.riskScore >= 60) {
+                nextStatus = 'WARNING';
+            }
+
+            // State Transition & Auto-Logging
+            if (nextStatus === 'DANGER') {
+                if (state.status !== 'DANGER') {
+                    state.stats.dangerCount++;
+                    addEventLog('DANGER', '🚨 2단계 위험! 졸음운전 경보 발동', `눈 ${state.ear}% (${state.eyeClosedDuration.toFixed(1)}s)`, `임계 ${state.config.earThreshold}% / ${state.config.dangerDuration}s`);
+                }
+                // Repeat siren & TTS every 2.2 seconds while in DANGER
+                const now = Date.now();
+                if (now - state.lastAlarmTime > 2200) {
+                    playBeep('DANGER');
+                    speakWarning('위험합니다. 졸음이 감지되었습니다. 잠시 휴식하세요.');
+                    state.lastAlarmTime = now;
+                }
+            } else if (nextStatus === 'WARNING') {
+                if (state.status === 'NORMAL' && state.warningCooldown <= 0) {
+                    state.stats.warningCount++;
+                    state.warningCooldown = 3.5;
+                    playBeep('WARNING');
+                    addEventLog('WARNING', '⚠️ 1단계 주의: 졸음 징후 포착', `눈 ${state.ear}% / 고개 ${state.headPitch}°`, `임계 ${state.config.earThreshold}%`);
+                }
+            } else if (nextStatus === 'NORMAL' && state.status === 'DANGER') {
+                addEventLog('NORMAL', '✅ 운전자 각성 확인 (정상 복귀)', `눈 개방도 ${state.ear}%`, `임계 ${state.config.earThreshold}%`);
+            }
+
+            state.status = nextStatus;
+            updateDashboardUI();
+        }
+
+        // --- 8. UI Updates & Visual Feedback ---
+        function setAlertVisuals(status) {
+            const overlay = document.getElementById('dangerOverlay');
+            const banner = document.getElementById('emergencyBanner');
+            const badge = document.getElementById('systemStatusBadge');
+            const cardRisk = document.getElementById('cardRisk');
+
+            if (status === 'DANGER') {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('animate-danger-flash');
+                banner.classList.remove('hidden');
+                badge.className = 'px-2.5 py-0.5 text-xs font-mono font-bold rounded-full bg-red-600 text-white animate-pulse';
+                badge.textContent = '🚨 DANGER (위험)';
+                cardRisk.className = 'bg-red-950/60 border border-red-500 rounded-2xl p-3.5 flex flex-col justify-between transition-colors';
+            } else if (status === 'WARNING') {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('animate-danger-flash');
+                banner.classList.add('hidden');
+                badge.className = 'px-2.5 py-0.5 text-xs font-mono font-bold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/50';
+                badge.textContent = '⚠️ WARNING (주의)';
+                cardRisk.className = 'bg-amber-950/30 border border-amber-500/60 rounded-2xl p-3.5 flex flex-col justify-between transition-colors';
+            } else {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('animate-danger-flash');
+                banner.classList.add('hidden');
+                badge.className = 'px-2.5 py-0.5 text-xs font-mono font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+                badge.textContent = '● NORMAL (정상)';
+                cardRisk.className = 'bg-cockpit-card border border-cockpit-border rounded-2xl p-3.5 flex flex-col justify-between transition-colors';
+            }
+        }
+
+        function formatTime(totalSec) {
+            const hrs = Math.floor(totalSec / 3600).toString().padStart(2, '0');
+            const mins = Math.floor((totalSec % 3600) / 60).toString().padStart(2, '0');
+            const secs = Math.floor(totalSec % 60).toString().padStart(2, '0');
+            return `${hrs}:${mins}:${secs}`;
+        }
+
+        function updateDashboardUI() {
+            setAlertVisuals(state.status);
+
+            // Top KPI Stats
+            document.getElementById('statTime').textContent = formatTime(state.stats.elapsedSeconds);
+            document.getElementById('statWarnCount').textContent = state.stats.warningCount;
+            document.getElementById('statDangerCount').textContent = state.stats.dangerCount;
+            document.getElementById('statBlinkCount').textContent = state.stats.blinkCount;
+            document.getElementById('statYawnHeadCount').textContent = state.stats.yawnHeadCount;
+
+            // Risk Score & Bar
+            const riskEl = document.getElementById('statRiskScore');
+            const riskBar = document.getElementById('statRiskBar');
+            riskEl.textContent = state.riskScore;
+            riskBar.style.width = `${state.riskScore}%`;
+
+            if (state.riskScore >= 75) {
+                riskEl.className = 'text-2xl md:text-3xl font-mono font-extrabold text-red-500';
+                riskBar.className = 'bg-red-500 h-full transition-all duration-150';
+            } else if (state.riskScore >= 45) {
+                riskEl.className = 'text-2xl md:text-3xl font-mono font-extrabold text-amber-400';
+                riskBar.className = 'bg-amber-400 h-full transition-all duration-150';
+            } else {
+                riskEl.className = 'text-2xl md:text-3xl font-mono font-extrabold text-emerald-400';
+                riskBar.className = 'bg-emerald-400 h-full transition-all duration-150';
+            }
+
+            // HUD Telemetry Text
+            const hudEar = document.getElementById('hudEarVal');
+            hudEar.textContent = `${state.ear}%`;
+            hudEar.className = state.ear <= state.config.earThreshold ? 'font-bold text-red-400' : 'font-bold text-emerald-400';
+
+            document.getElementById('hudHeadVal').textContent = `${state.headPitch}°`;
+            document.getElementById('hudYawnVal').textContent = `${state.mar}%`;
+            document.getElementById('hudClosedTimer').textContent = `${state.eyeClosedDuration.toFixed(1)}s`;
+
+            // Live Gauge in Config Panel
+            const gaugeBar = document.getElementById('liveEarGauge');
+            const gaugeStatus = document.getElementById('gaugeStatusText');
+            gaugeBar.style.width = `${state.ear}%`;
+
+            if (state.ear <= state.config.earThreshold) {
+                gaugeBar.className = 'h-full bg-gradient-to-r from-red-600 to-amber-500 transition-all duration-100';
+                gaugeStatus.textContent = `임계선 이하 감지! (${state.ear}% ≤ ${state.config.earThreshold}%)`;
+                gaugeStatus.className = 'font-bold text-red-400';
+            } else {
+                gaugeBar.className = 'h-full bg-gradient-to-r from-cyan-600 to-emerald-400 transition-all duration-100';
+                gaugeStatus.textContent = `안전 범위 (${state.ear}% > ${state.config.earThreshold}%)`;
+                gaugeStatus.className = 'font-bold text-emerald-400';
+            }
+        }
+
+        // --- 9. Event Log Management & CSV Export ---
+        function addEventLog(level, title, valueStr, threshStr) {
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+
+            const logItem = { time: timeStr, level, title, value: valueStr, threshold: threshStr };
+            state.logs.unshift(logItem);
+            if (state.logs.length > 100) state.logs.pop();
+
+            renderEventLogs();
+        }
+
+        function renderEventLogs() {
+            const tbody = document.getElementById('eventLogBody');
+            if (state.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-gray-500 font-sans">아직 기록된 감지 이벤트가 없습니다.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = state.logs.map(log => {
+                let badgeClass = 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60';
+                if (log.level === 'DANGER') badgeClass = 'text-red-400 bg-red-950/80 border-red-700';
+                else if (log.level === 'WARNING') badgeClass = 'text-amber-300 bg-amber-950/70 border-amber-700/70';
+                else if (log.level === 'FATIGUE') badgeClass = 'text-purple-300 bg-purple-950/70 border-purple-700/70';
+
+                return `
+                    <tr class="hover:bg-gray-900/70 transition-colors">
+                        <td class="py-2 px-3 text-gray-400 whitespace-nowrap">${log.time}</td>
+                        <td class="py-2 px-3 font-sans font-medium">
+                            <span class="px-2 py-0.5 rounded border text-[11px] ${badgeClass}">${log.title}</span>
+                        </td>
+                        <td class="py-2 px-3 text-gray-200 whitespace-nowrap">${log.value}</td>
+                        <td class="py-2 px-3 text-gray-400 whitespace-nowrap">${log.threshold}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function clearAllRecords() {
+            state.stats = { elapsedSeconds: 0, blinkCount: 0, warningCount: 0, dangerCount: 0, yawnHeadCount: 0 };
+            state.logs = [];
+            state.eyeClosedDuration = 0;
+            renderEventLogs();
+            updateDashboardUI();
+            showToast('모든 통계 카운터와 이벤트 로그가 초기화되었습니다.', 'info');
+        }
+
+        function exportLogsCSV() {
+            if (state.logs.length === 0) {
+                showToast('저장할 이벤트 기록이 없습니다.', 'warn');
+                return;
+            }
+            const headers = ['발생시각', '등급', '이벤트유형', '감지수치', '설정임계값'];
+            const rows = state.logs.map(l => [l.time, l.level, `"${l.title}"`, `"${l.value}"`, `"${l.threshold}"`].join(','));
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `DMS_졸음운전감지기록_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV 로그 파일이 다운로드되었습니다.', 'success');
+        }
+
+        // --- 10. Custom HTML5 Canvas Renderers (HUD Face Mesh & Timeline Graph) ---
+        function renderHudCanvas() {
+            const canvas = document.getElementById('hudCanvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Primary HUD Color based on status
+            const themeColor = state.status === 'DANGER' ? '#ef4444' : (state.status === 'WARNING' ? '#f59e0b' : '#06b6d4');
+
+            // Draw Corner Reticles
+            ctx.strokeStyle = themeColor;
+            ctx.lineWidth = 2;
+            const pad = 16;
+            const len = 22;
+            // Top-Left
+            ctx.beginPath(); ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad); ctx.stroke();
+            // Top-Right
+            ctx.beginPath(); ctx.moveTo(w - pad - len, pad); ctx.lineTo(w - pad, pad); ctx.lineTo(w - pad, pad + len); ctx.stroke();
+            // Bottom-Left
+            ctx.beginPath(); ctx.moveTo(pad, h - pad - len); ctx.lineTo(pad, h - pad); ctx.lineTo(pad + len, h - pad); ctx.stroke();
+            // Bottom-Right
+            ctx.beginPath(); ctx.moveTo(w - pad - len, h - pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w - pad, h - pad - len); ctx.stroke();
+
+            if (state.mode === 'CAM') {
+                // Draw Real Webcam Landmarks if detected
+                if (latestLandmarks) {
+                    ctx.fillStyle = themeColor;
+                    // Draw subset of key face contour, eyes, and mouth points
+                    const keyIndices = [10, 152, 234, 454, 33, 133, 160, 144, 362, 263, 385, 380, 13, 14, 78, 308, 1];
+                    keyIndices.forEach(idx => {
+                        const pt = latestLandmarks[idx];
+                        // Mirror X coordinate to match mirrored video
+                        const x = (1 - pt.x) * w;
+                        const y = pt.y * h;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+
+                    // Draw Eye Bounding Boxes
+                    drawEyeReticle(ctx, (1 - latestLandmarks[159].x) * w, latestLandmarks[159].y * h, 44, 24, themeColor);
+                    drawEyeReticle(ctx, (1 - latestLandmarks[386].x) * w, latestLandmarks[386].y * h, 44, 24, themeColor);
+                } else {
+                    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                    ctx.font = '13px "Noto Sans KR", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('카메라 정면을 바라봐 주세요 (얼굴 탐색 중...)', w / 2, h - 25);
+                }
+            } else {
+                // Draw Interactive Virtual AI Face Wireframe in Simulation Mode
+                const cx = w * 0.54;
+                const cy = h * 0.50 + (state.headPitch * 1.1); // Head drops down with pitch
+                const faceW = Math.min(w, h) * 0.34;
+                const faceH = Math.min(w, h) * 0.44;
+
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                // Face Oval Mesh
+                ctx.strokeStyle = themeColor;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, faceW * 0.65, faceH * 0.78, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Vertical & Horizontal Axis Crosshairs
+                ctx.strokeStyle = 'rgba(6, 182, 212, 0.25)';
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(0, -faceH * 0.85); ctx.lineTo(0, faceH * 0.85);
+                ctx.moveTo(-faceW * 0.75, -faceH * 0.12); ctx.lineTo(faceW * 0.75, -faceH * 0.12);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Eyes (Height dynamically scales with state.ear!)
+                const eyeOffsetX = faceW * 0.28;
+                const eyeOffsetY = -faceH * 0.14;
+                const eyeWidth = faceW * 0.22;
+                const eyeOpenHeight = Math.max(2, (state.ear / 100) * (faceH * 0.13));
+
+                [-eyeOffsetX, eyeOffsetX].forEach(ex => {
+                    // Eye Target Box
+                    drawEyeReticle(ctx, ex, eyeOffsetY, eyeWidth * 1.35, faceH * 0.22, themeColor);
+
+                    // Eye Eyelid Shape
+                    ctx.strokeStyle = state.ear <= state.config.earThreshold ? '#ef4444' : '#10b981';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.ellipse(ex, eyeOffsetY, eyeWidth * 0.5, eyeOpenHeight * 0.5, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Pupil when open
+                    if (state.ear > 20) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(ex, eyeOffsetY, Math.min(4, eyeOpenHeight * 0.35), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+
+                // Mouth / Yawn Indicator (Scales with state.mar)
+                const mouthY = faceH * 0.34;
+                const mouthW = faceW * 0.24;
+                const mouthOpenH = Math.max(3, (state.mar / 100) * (faceH * 0.22));
+                ctx.strokeStyle = state.mar >= getYawnThreshold() ? '#c084fc' : '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(0, mouthY, mouthW * 0.5, mouthOpenH * 0.5, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        function drawEyeReticle(ctx, x, y, w, h, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+        }
+
+        function renderTimelineChart() {
+            const canvas = document.getElementById('timelineChart');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Horizontal Grid Lines (0%, 25%, 50%, 75%, 100%)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#6b7280';
+            ctx.font = '10px "JetBrains Mono", monospace';
+            [0, 25, 50, 75, 100].forEach(pct => {
+                const y = h - (pct / 100) * (h - 20) - 10;
+                ctx.beginPath();
+                ctx.moveTo(28, y);
+                ctx.lineTo(w - 8, y);
+                ctx.stroke();
+                ctx.fillText(`${pct}%`, 2, y + 3);
+            });
+
+            // Draw EAR Threshold Dashed Line
+            const threshY = h - (state.config.earThreshold / 100) * (h - 20) - 10;
+            ctx.strokeStyle = '#ef4444';
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(28, threshY);
+            ctx.lineTo(w - 8, threshY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Helper to plot series
+            function plotSeries(dataArr, color, fillAlpha) {
+                const stepX = (w - 36) / (dataArr.length - 1);
+                ctx.beginPath();
+                dataArr.forEach((val, i) => {
+                    const x = 28 + i * stepX;
+                    const y = h - (val / 100) * (h - 20) - 10;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                if (fillAlpha > 0) {
+                    ctx.lineTo(28 + (dataArr.length - 1) * stepX, h - 10);
+                    ctx.lineTo(28, h - 10);
+                    ctx.closePath();
+                    ctx.fillStyle = fillAlpha;
+                    ctx.fill();
+                }
+            }
+
+            // Plot Risk Score (Amber) & Eye Openness EAR (Emerald)
+            plotSeries(state.history.risk, '#f59e0b', 'rgba(245, 158, 11, 0.12)');
+            plotSeries(state.history.ear, '#10b981', 'rgba(16, 185, 129, 0.10)');
+        }
+
+        // --- 11. Main Loops & Initialization ---
+        window.onload = function () {
+            updateConfig();
+            onSimInput();
+            addEventLog('NORMAL', 'AI 졸음운전 방지 시스템 부팅 완료', '대기 정상', `임계값 ${state.config.earThreshold}%`);
+
+            // 100ms Detection Logic Loop
+            setInterval(() => {
+                runDetectionTick(0.1);
+            }, 100);
+
+            // 500ms Timeline History Sampler
+            setInterval(() => {
+                if (!state.isRunning) return;
+                state.history.ear.push(state.ear);
+                state.history.ear.shift();
+                state.history.risk.push(state.riskScore);
+                state.history.risk.shift();
+                renderTimelineChart();
+            }, 500);
+
+            // 60fps Visual HUD Animation Loop
+            function animateHUD() {
+                renderHudCanvas();
+                requestAnimationFrame(animateHUD);
+            }
+            animateHUD();
+            renderTimelineChart();
+        };
+
+        window.addEventListener('resize', () => {
+            renderHudCanvas();
+            renderTimelineChart();
+        });
+    </script>
+</body>
+</html>

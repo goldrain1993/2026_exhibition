@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>오늘의 잔반 제로 챌린지 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #DCE3DC;
+      --card-bg: rgba(242, 240, 233, 0.94);
+      --border-soft: #C6CCC1;
+      --sage: #4D8275;
+      --sage-dark: #386358;
+      --ochre: #C9973E;
+      --ochre-dark: #A67928;
+      --rose: #C46868;
+      --rose-dark: #A14C4C;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      color: #2B3330;
+      user-select: none;
+    }
+
+    #three-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    #three-container:active { cursor: grabbing; }
+
+    .screen-hidden { display: none !important; }
+
+    .calm-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid var(--border-soft);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(43, 51, 48, 0.14);
+    }
+
+    .calm-hud {
+      background: rgba(244, 242, 236, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid #C6CCC1;
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(43, 51, 48, 0.08);
+    }
+
+    .btn-sage {
+      background: linear-gradient(180deg, #5F9E8F 0%, #4D8275 100%);
+      color: #FAF9F5;
+      box-shadow: 0 4px 0 var(--sage-dark);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-sage:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-sage:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--sage-dark); }
+    .btn-sage:disabled { background: #B8C2BD; box-shadow: 0 3px 0 #939E99; cursor: not-allowed; opacity: 0.75; }
+
+    .btn-ochre {
+      background: linear-gradient(180deg, #D9AC54 0%, #C9973E 100%);
+      color: #FAF9F5;
+      box-shadow: 0 3px 0 var(--ochre-dark);
+      transition: transform 0.12s ease;
+    }
+    .btn-ochre:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ochre-dark); }
+
+    .btn-rose {
+      background: linear-gradient(180deg, #D47A7A 0%, #C46868 100%);
+      color: #FAF9F5;
+      box-shadow: 0 3px 0 var(--rose-dark);
+      transition: transform 0.12s ease;
+    }
+    .btn-rose:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--rose-dark); }
+
+    .choice-btn {
+      transition: all 0.15s ease;
+      border: 1.5px solid #D1D6CC;
+      background: #FAF9F5;
+      color: #3E4743;
+    }
+    .choice-btn.active-zero { background: #4D8275; color: #FFFFFF; border-color: #386358; }
+    .choice-btn.active-half { background: #D9AC54; color: #FFFFFF; border-color: #A67928; }
+    .choice-btn.active-full { background: #C46868; color: #FFFFFF; border-color: #A14C4C; }
+
+    .gauge-fill { transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease; }
+
+    .pointer-auto { pointer-events: auto; }
+    .pointer-none { pointer-events: none; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.28s ease forwards; }
+
+    @keyframes toastIn {
+      0% { transform: translate(-50%, 16px); opacity: 0; }
+      100% { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .animate-toast { animation: toastIn 0.25s ease forwards; }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    @keyframes masterGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 172, 84, 0.45), 0 12px 30px rgba(43, 51, 48, 0.18); }
+      50% { box-shadow: 0 0 0 10px rgba(217, 172, 84, 0.08), 0 16px 36px rgba(77, 130, 117, 0.28); }
+    }
+    .ending-master-card {
+      border: 3px solid #D9AC54;
+      animation: popIn 0.35s ease forwards, masterGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes creditScroll {
+      0% { transform: translateY(85%); }
+      100% { transform: translateY(-115%); }
+    }
+    .credit-roll {
+      animation: creditScroll 16s linear infinite;
+    }
+    @keyframes onAirPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .on-air-dot {
+      animation: onAirPulse 1.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D 학교 급식실 캔버스 -->
+  <div id="three-container"></div>
+
+  <!-- 엔딩 꽃가루(콘페티) 캔버스 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden pointer-none max-w-[92vw] w-max">
+    <div id="toast-content" class="px-4 py-2.5 rounded-2xl shadow-lg font-bold text-xs sm:text-sm border-2 bg-[#F4F2EC] text-[#2B3330] border-[#4D8275]">
+      <span id="toast-text">알림</span>
+    </div>
+  </div>
+
+  <!-- ==================== 1. 시작 화면 ==================== -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 pointer-none">
+    <div class="calm-card pointer-auto w-full max-w-md p-6 sm:p-8 text-center animate-pop">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCE5E0] text-[#356358] text-xs font-black mb-3">
+        <span>🍱</span><span>SDG 12 · SDG 13</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2B3330] leading-tight">
+        오늘의 <span class="text-[#356358]">잔반 제로</span> 챌린지 3D
+      </h1>
+      <p class="text-xs sm:text-sm font-medium text-[#545D59] mt-2 leading-relaxed">
+        4분 동안 학생들의 주문을 듣고, 협상하며,<br />
+        돈으로 급식당번을 고용해 우리 학교 급식실을 초록빛으로 키워보세요!
+      </p>
+
+      <div class="grid grid-cols-3 gap-2 my-5 text-[11px] font-bold">
+        <div class="bg-[#E9E4D5] rounded-xl p-2.5 text-[#6E5623]">
+          <div class="text-lg mb-0.5">⏱️</div>4분 챌린지
+        </div>
+        <div class="bg-[#DCE5E0] rounded-xl p-2.5 text-[#2F594F]">
+          <div class="text-lg mb-0.5">💰</div>지원금 100원
+        </div>
+        <div class="bg-[#EFE2DC] rounded-xl p-2.5 text-[#7A4343]">
+          <div class="text-lg mb-0.5">🗣️</div>협상 확률제
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-start" type="button" class="btn-sage w-full py-3.5 rounded-2xl text-base sm:text-lg font-black cursor-pointer">
+          시작하기 🚀
+        </button>
+        <button id="btn-open-guide" type="button" class="w-full py-2.5 rounded-2xl bg-[#E3E0D6] hover:bg-[#D8D4C8] text-sm font-bold text-[#444A47] cursor-pointer transition">
+          게임 방법 보기 📖
+        </button>
+        <button id="btn-open-dev-start" type="button" class="w-full py-2 rounded-2xl bg-[#EFECE3] hover:bg-[#E4E0D4] text-xs font-bold text-[#6E5623] cursor-pointer transition">
+          🛠️ 개발자 모드
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 방법 모달 -->
+  <div id="guide-modal" class="fixed inset-0 z-40 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div class="calm-card w-full max-w-md p-6 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-[#2B3330]">📖 게임 방법</h3>
+        <button id="btn-close-guide" type="button" class="px-2.5 py-1 rounded-lg bg-[#DED9CC] text-xs font-bold cursor-pointer">닫기</button>
+      </div>
+      <div class="space-y-2 text-xs sm:text-sm text-[#444A47] leading-relaxed">
+        <p>1. <b>학생 주문서</b>를 읽고 각 메뉴를 <b>0% / 50% / 100%</b>로 맞춰주세요.</p>
+        <p>2. 잔반이 있는 학생에겐 <b>협상(확률제)</b>을 제안해 잔반을 줄일 수 있어요.</p>
+        <p>3. <b>돈(원)</b>으로 급식당번을 고용하면 자동으로 돈이 쌓여요!</p>
+        <p>4. <b>포인트(EP)</b>를 채우면 급식실이 진화하고 그랜드 엔딩이 열려요.</p>
+        <p>5. 1분마다 <b>SDGs 퀴즈</b>가 등장해요! (총 4분)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 게임 화면 ==================== -->
+  <div id="game-screen" class="fixed inset-0 z-20 screen-hidden flex flex-col justify-between p-2 sm:p-3 pointer-none">
+    <!-- 상단 HUD -->
+    <div class="w-full md:max-w-3xl lg:max-w-4xl mx-auto space-y-1.5 pointer-auto">
+      <div class="calm-hud px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-bold">
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <span class="px-2 py-1 rounded-lg bg-[#EFE2DC] text-[#7A4343] font-black">⏱️ <span id="hud-timer">04:00</span></span>
+          <span class="px-2 py-1 rounded-lg bg-[#DCE5E0] text-[#2F594F] font-black">🌱 <span id="hud-ep">0</span> EP</span>
+          <span class="px-2 py-1 rounded-lg bg-[#E9E4D5] text-[#6E5623] font-black">💰 <span id="hud-money">100</span>원 <span id="hud-auto-rate" class="text-[10px] text-[#2F7A63]">(+0원/초)</span></span>
+          <span id="hud-day" class="px-2 py-1 rounded-lg bg-[#FAF9F5] border border-[#D1D6CC] text-[#2B3330]">📅 Day 1 급식</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-toggle-sim" type="button" class="px-2.5 py-1 rounded-lg bg-[#DCE5E0] text-[#2F594F] hover:bg-[#CBD9D2] cursor-pointer">🔍 시뮬 화면 보기</button>
+          <button id="btn-reset-cam" type="button" class="px-2 py-1 rounded-lg bg-[#E9E4D5] text-[#6E5623] hover:bg-[#DDD5BE] cursor-pointer">🔄 시점</button>
+          <button id="btn-open-dev" type="button" class="px-2 py-1 rounded-lg bg-[#EFECE3] text-[#6E5623] hover:bg-[#E4E0D4] cursor-pointer">🛠️ 개발자</button>
+          <button id="btn-finish-early" type="button" class="btn-rose px-2.5 py-1 rounded-lg cursor-pointer">종료</button>
+        </div>
+      </div>
+
+      <div class="calm-hud px-3 py-1.5 grid grid-cols-2 gap-3 text-[10px] sm:text-xs font-bold">
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span id="hud-level" class="text-[#2F594F] font-black">Lv.1 새싹</span>
+            <span class="text-[#5E6662]">성장 게이지</span>
+          </div>
+          <div class="w-full h-2 bg-[#D8DFDB] rounded-full overflow-hidden">
+            <div id="hud-ep-bar" class="gauge-fill h-full bg-[#4D8275]" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span><span id="earth-mood-emoji">😊</span> 지구 온도</span>
+            <span id="hud-temp" class="text-[#A14C4C] font-black">36.5°C</span>
+          </div>
+          <div class="w-full h-2 bg-[#E5DDD9] rounded-full overflow-hidden">
+            <div id="hud-temp-bar" class="gauge-fill h-full bg-[#5F9E8F]" style="width: 10%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 조작 패널 -->
+    <div id="bottom-panel" class="w-full md:max-w-3xl lg:max-w-4xl mx-auto space-y-1.5 pointer-auto">
+
+      <!-- 학생 주문서 카드 -->
+      <div id="customer-order-card" class="calm-card px-3 py-2.5 sm:px-4 sm:py-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <div id="customer-avatar" class="text-2xl sm:text-3xl bg-[#E9E4D5] w-10 h-10 rounded-xl flex items-center justify-center shrink-0">🧒</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="customer-name" class="text-xs sm:text-sm font-black text-[#2B3330]">민지 (1학년)</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#DCE5E0] text-[#2F594F] text-[9px] font-bold">주문서</span>
+              </div>
+              <p id="customer-quote" class="text-xs sm:text-sm font-medium text-[#444A47] mt-0.5 leading-snug">
+                "오늘 배가 고파서 다 먹을래요!"
+              </p>
+            </div>
+          </div>
+          <button id="btn-next-student-top" type="button" disabled
+                  class="btn-sage shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer">
+            다음 학생 ⏭
+          </button>
+        </div>
+
+        <!-- 잔반 0%가 아닌 학생과 협상하는 선택지 영역 -->
+        <div id="negotiation-box" class="hidden mt-2 pt-2 border-t border-[#DDD5C0] flex flex-wrap gap-1.5">
+          <button id="btn-neg-reduce" type="button"
+                  class="btn-ochre px-2.5 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold cursor-pointer">
+            🗣️ 남길 메뉴 반만 받기 (<span id="neg-chance-reduce">50%</span>)
+          </button>
+          <button id="btn-neg-sticker" type="button"
+                  class="btn-sage px-2.5 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold cursor-pointer">
+            🌟 에코 스티커 제안 (<span id="neg-chance-sticker">50%</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- 오늘의 5가지 메뉴 선택 카드 -->
+      <div class="calm-card px-3 py-2 sm:px-4 sm:py-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-black text-[#2B3330]">🍱 오늘의 배식 트레이 (5가지 선택)</span>
+          <button id="btn-submit-meal" type="button" disabled
+                  class="btn-sage px-3 py-1 rounded-xl text-[11px] font-black cursor-pointer">
+            다음 학생 받기 ⏭
+          </button>
+        </div>
+        <div id="meal-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2"></div>
+      </div>
+
+      <!-- 급식당번 고용 (자동 돈 수익) -->
+      <div class="calm-card px-3 py-2 sm:px-4 sm:py-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="text-xs font-black text-[#2B3330] flex items-center gap-1.5">
+            <span>🧑‍🍳</span> 급식당번 고용
+            <span class="text-[10px] font-bold text-[#2F7A63]">(자동 +<span id="helper-total-rate">0</span>원/초)</span>
+          </div>
+          <span class="text-[10px] font-bold text-[#8C6D23]">💰 돈으로 고용 · 기초 지원금 100원!</span>
+        </div>
+        <div id="helper-grid" class="grid grid-cols-3 gap-1.5 sm:gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 1분마다 SDGs 퀴즈 모달 ==================== -->
+  <div id="quiz-modal" class="fixed inset-0 z-40 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div class="calm-card w-full max-w-md p-6 animate-pop">
+      <div class="flex items-center justify-between mb-2">
+        <span class="px-2.5 py-1 rounded-full bg-[#E9E4D5] text-[#6E5623] text-xs font-black">🧠 SDGs 깜짝 퀴즈</span>
+        <span class="text-xs font-bold text-[#5E6662]">타이머 일시정지</span>
+      </div>
+      <h3 id="quiz-question" class="text-base sm:text-lg font-black text-[#2B3330] my-3 leading-snug">질문</h3>
+      <div id="quiz-options" class="space-y-2"></div>
+      <p id="quiz-feedback" class="hidden mt-3 p-3 rounded-xl text-xs sm:text-sm font-bold"></p>
+      <button id="btn-quiz-continue" type="button" class="hidden btn-sage w-full mt-3 py-3 rounded-2xl font-black text-sm cursor-pointer">
+        계속하기 ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 엔딩 화면 ==================== -->
+  <div id="ending-screen" class="fixed inset-0 z-30 screen-hidden flex items-center justify-center p-4 pointer-none">
+    <div id="ending-card" class="calm-card pointer-auto w-full max-w-md p-6 sm:p-8 text-center animate-pop bg-[#F2F0E9]/90">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2B3330] text-[#FAF9F5] text-[10px] sm:text-xs font-black mb-2">
+        <span class="w-2 h-2 rounded-full bg-[#E05E5E] on-air-dot"></span>
+        <span>ON AIR · 학교 방송부 특별 안내</span>
+      </div>
+      <div id="end-badge" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-black mb-3 bg-[#DCE5E0] text-[#2F594F]">
+        <span id="end-badge-emoji">🌟</span>
+        <span id="end-badge-text">잔반 제로 마스터</span>
+      </div>
+      <div id="end-trophy" class="text-5xl sm:text-6xl mb-2 hidden">🏆</div>
+      <h2 id="end-title" class="text-2xl sm:text-3xl font-black text-[#2B3330] mb-1">수고했어요!</h2>
+      <p id="end-broadcast" class="text-[11px] sm:text-xs font-bold text-[#356358] bg-[#DCE5E0]/80 rounded-xl px-3 py-2 mb-3">
+        📢 "아아, 방송부에서 안내 말씀드립니다. 오늘의 급식 챌린지가 모두 종료되었습니다!"
+      </p>
+      <p id="end-desc" class="text-xs sm:text-sm text-[#545D59] mb-4 leading-relaxed">결과 설명</p>
+
+      <!-- 교육용 교훈 박스 -->
+      <div class="bg-[#E7F0EC] border border-[#5F9E8F]/50 rounded-2xl p-3 mb-4 text-xs sm:text-sm text-[#285247] font-bold">
+        🌱 <span class="font-black">작은 실천부터 시작하는 당신</span>이<br />
+        지구의 내일을 가장 크게 바꿉니다.
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-[#EFE2DC] rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-[#7A4343]">최종 온도</div>
+          <div id="end-temp" class="text-base font-black text-[#A14C4C]">36.5°C</div>
+        </div>
+        <div class="bg-[#DCE5E0] rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-[#2F594F]">누적 포인트</div>
+          <div id="end-ep" class="text-base font-black text-[#356358]">0 EP</div>
+        </div>
+        <div class="bg-[#E9E4D5] rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-[#6E5623]">퀴즈 정답</div>
+          <div id="end-quiz" class="text-base font-black text-[#8C6D23]">0 / 3</div>
+        </div>
+      </div>
+
+      <div class="bg-[#FAF9F5] border border-[#DDD5C0] rounded-2xl p-3 mb-4 text-xs text-[#545D59] space-y-1">
+        <div>아낀 탄소량: <b id="end-saved" class="text-[#2F594F]">0g</b> CO₂</div>
+        <div>📱 스마트폰 <b id="end-phone" class="text-[#356358]">0시간</b> 충전 · 🥤 종이컵 <b id="end-cups" class="text-[#356358]">0개</b> 절약</div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-end-sim-view" type="button" class="w-full py-2 rounded-xl bg-[#DCE5E0] text-[#2F594F] text-xs font-black cursor-pointer hover:bg-[#CBD9D2]">
+          🔍 3D 급식실 시뮬 화면 둘러보기
+        </button>
+        <button id="btn-share" type="button" class="btn-ochre flex-1 py-3 rounded-2xl text-sm font-black cursor-pointer">
+          결과 복사 📋
+        </button>
+        <button id="btn-open-credits" type="button" class="px-3.5 py-3 rounded-2xl bg-[#2B3330] text-[#FAF9F5] text-sm font-black cursor-pointer hover:bg-[#3E4743]">
+          크레딧 🎬
+        </button>
+        <button id="btn-restart" type="button" class="btn-sage flex-1 py-3 rounded-2xl text-sm font-black cursor-pointer">
+          다시 도전 🔄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 엔딩 중 시뮬 화면 보기 상태일 때 표시되는 복귀 버튼 -->
+  <button id="btn-back-to-ending" type="button"
+          class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 calm-hud px-5 py-2.5 text-sm font-black text-[#2F594F] hover:bg-[#E7E4DA] cursor-pointer shadow-lg">
+    📊 결과 카드로 돌아가기
+  </button>
+
+  <!-- 엔딩 시네마틱 컷신 오버레이 (구도 3번 전환 + 학생들 의견) -->
+  <div id="ending-cutscene" class="hidden fixed inset-0 z-40 pointer-auto cursor-pointer">
+    <button id="btn-skip-cutscene" type="button"
+            class="pointer-auto fixed top-3 right-3 sm:top-4 sm:right-4 px-3 py-1.5 rounded-xl bg-[#2B3330]/80 hover:bg-[#2B3330] text-[#FAF9F5] text-xs font-bold backdrop-blur-sm shadow-md cursor-pointer">
+      건너뛰기 ⏭
+    </button>
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92vw] max-w-lg calm-card px-4 py-3.5 sm:px-5 sm:py-4 text-center animate-pop">
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DCE5E0] text-[#2F594F] text-[10px] font-black mb-1.5">
+        <span id="cutscene-scene-num">장면 1 / 3</span>
+        <span>·</span>
+        <span id="cutscene-speaker">민지 (1학년)</span>
+      </div>
+      <p id="cutscene-quote" class="text-xs sm:text-sm font-bold text-[#2B3330] leading-relaxed">
+        "먹을 만큼만 받으니까 남기지 않고 맛있게 다 먹었어요!"
+      </p>
+      <p class="text-[10px] text-[#5F9E8F] font-bold mt-2 animate-pulse pointer-none">화면을 클릭하면 다음으로 넘어갑니다 ▶</p>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 엔딩 크레딧 모달 ==================== -->
+  <div id="credits-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md h-[420px] rounded-3xl bg-[#1F2623] border-2 border-[#4D8275] shadow-2xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 bg-[#171D1A] border-b border-[#35403B] flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs font-black text-[#FAF9F5]">
+          <span class="w-2 h-2 rounded-full bg-[#E05E5E] on-air-dot"></span>
+          <span>학교 방송부 · 엔딩 크레딧</span>
+        </div>
+        <button id="btn-close-credits" type="button" class="px-2.5 py-1 rounded-lg bg-[#35403B] text-[#FAF9F5] text-xs font-bold cursor-pointer">
+          닫기
+        </button>
+      </div>
+      <div class="relative flex-1 overflow-hidden px-6 text-center text-[#F2F0E9]">
+        <div class="credit-roll space-y-6 py-4">
+          <div>
+            <div class="text-xs font-bold text-[#8CC5B5] tracking-widest mb-1">BROADCASTING CLUB</div>
+            <div class="text-xl font-black">오늘의 잔반 제로 챌린지 3D</div>
+          </div>
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold text-[#D9AC54] mb-1">기획 · 제작</div>
+            <div class="text-sm sm:text-base font-black">아이디어 · <span class="text-[#FFE7A3]">권지우</span></div>
+            <div class="text-sm sm:text-base font-black">시뮬레이션 담당 · <span class="text-[#FFE7A3]">장나경, 박설아</span></div>
+            <div class="text-sm sm:text-base font-black">작성자 · <span class="text-[#FFE7A3]">김지윤</span></div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-[#8CC5B5] mb-1">함께하는 목표</div>
+            <div class="text-sm font-bold">SDG 12 책임감 있는 소비와 생산</div>
+            <div class="text-sm font-bold">SDG 13 기후변화 대응</div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-[#D9AC54] mb-1">방송부 한마디</div>
+            <div class="text-sm leading-relaxed text-[#DDE3DF]">
+              "아아, 이상 방송부였습니다.<br />
+              내일도 먹을 만큼만 담고,<br />
+              우리 함께 지구를 지켜요!"
+            </div>
+          </div>
+          <div class="pt-2 text-base font-black text-[#FFE7A3]">작은 실천부터 시작하는 당신</div>
+          <div class="pt-2 text-sm font-black text-[#8CC5B5]">플레이해 주셔서 감사합니다 💚</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. 개발자 모드 모달 (비밀번호 0000) ==================== -->
+  <div id="dev-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="calm-card w-full max-w-sm p-5 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-black text-[#2B3330]">🛠️ 개발자 모드</h3>
+        <button id="btn-close-dev" type="button" class="px-2.5 py-1 rounded-lg bg-[#DED9CC] text-xs font-bold cursor-pointer">닫기</button>
+      </div>
+
+      <!-- 비밀번호 잠금 화면 -->
+      <div id="dev-lock-view" class="space-y-3 text-center">
+        <p class="text-xs font-bold text-[#545D59]">4자리 비밀번호를 입력해 주세요.</p>
+        <input id="dev-pw-input" type="password" maxlength="4" inputmode="numeric" placeholder="••••"
+               class="w-full text-center tracking-[0.5em] text-xl font-black py-2.5 px-4 rounded-xl border-2 border-[#C6CCC1] bg-[#FAF9F5] focus:outline-none focus:border-[#4D8275]" />
+        <p id="dev-pw-error" class="text-[11px] font-bold text-[#C46868] hidden">비밀번호가 틀렸어요!</p>
+        <button id="btn-dev-unlock" type="button" class="btn-sage w-full py-2.5 rounded-xl text-sm font-black cursor-pointer">
+          잠금 해제 🔓
+        </button>
+      </div>
+
+      <!-- 개발자 제어 패널 -->
+      <div id="dev-panel-view" class="hidden space-y-2.5">
+        <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+          <button id="dev-add-ep" type="button" class="py-2 rounded-xl bg-[#DCE5E0] text-[#2F594F] hover:bg-[#CBD9D2] cursor-pointer">+500 EP</button>
+          <button id="dev-add-money" type="button" class="py-2 rounded-xl bg-[#E9E4D5] text-[#6E5623] hover:bg-[#DDD5BE] cursor-pointer">+1000원</button>
+          <button id="dev-add-time" type="button" class="py-2 rounded-xl bg-[#E2E8F0] text-[#334155] hover:bg-[#CBD5E1] cursor-pointer">+60초</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+          <button id="dev-toggle-sim" type="button" class="py-2 rounded-xl bg-[#DCE5E0] text-[#2F594F] hover:bg-[#CBD9D2] cursor-pointer">🔍 시뮬 화면 토글</button>
+          <button id="dev-open-quiz" type="button" class="py-2 rounded-xl bg-[#E9E4D5] text-[#6E5623] hover:bg-[#DDD5BE] cursor-pointer">🧠 퀴즈 즉시 열기</button>
+        </div>
+        <div class="pt-1 border-t border-[#DDD5C0] space-y-1.5 text-xs font-black">
+          <button id="dev-end-normal" type="button" class="w-full py-2 rounded-xl bg-[#EFE2DC] text-[#7A4343] hover:bg-[#E5D2C9] cursor-pointer">📊 일반 엔딩 바로 보기</button>
+          <button id="dev-end-master" type="button" class="w-full py-2 rounded-xl bg-[#F7E8C4] text-[#7A5614] border border-[#D9AC54] hover:bg-[#EFE0B5] cursor-pointer">👑 그랜드 마스터 엔딩 보기</button>
+          <button id="dev-open-credits" type="button" class="w-full py-2 rounded-xl bg-[#2B3330] text-[#FAF9F5] hover:bg-[#3E4743] cursor-pointer">🎬 엔딩 크레딧 바로 보기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================
+    // 1. 게임 데이터
+    // =====================================================================
+    const TOTAL_TIME_SEC = 240; // 4분
+    const BASE_TEMP = 36.5;
+    const MAX_TEMP = 40.0;
+    const QUIZ_TRIGGERS = [180, 120, 60]; // 03:00, 02:00, 01:00
+
+    const LEVEL_THRESHOLDS = [
+      { level: 1, name: 'Lv.1 새싹', min: 0 },
+      { level: 2, name: 'Lv.2 초록 화분', min: 300 },
+      { level: 3, name: 'Lv.3 에코 급식실', min: 800 },
+      { level: 4, name: 'Lv.4 그린 유토피아', min: 1800 }
+    ];
+
+    const HELPER_DEFS = [
+      { id: 'mealHelper', name: '배식 도우미', emoji: '🧑‍🍳', baseCost: 80, rate: 3, apronColor: 0x5F9E8F },
+      { id: 'cleanupTeam', name: '잔반 정리반', emoji: '🧹', baseCost: 200, rate: 8, apronColor: 0xD9AC54 },
+      { id: 'ecoLead', name: '에코 홍보부장', emoji: '📣', baseCost: 450, rate: 20, apronColor: 0x7BAEDB }
+    ];
+
+    const MEAL_ROUNDS = [
+      [
+        { name: '쌀밥', emoji: '🍚', carbon: 180, temp: 0.3, isMeat: false },
+        { name: '미역국', emoji: '🥣', carbon: 150, temp: 0.25, isMeat: false },
+        { name: '소불고기', emoji: '🥩', carbon: 750, temp: 1.1, isMeat: true },
+        { name: '시금치나물', emoji: '🥬', carbon: 90, temp: 0.15, isMeat: false },
+        { name: '배추김치', emoji: '🌶️', carbon: 110, temp: 0.15, isMeat: false }
+      ],
+      [
+        { name: '잡곡밥', emoji: '🍚', carbon: 160, temp: 0.25, isMeat: false },
+        { name: '된장국', emoji: '🍲', carbon: 140, temp: 0.2, isMeat: false },
+        { name: '제육볶음', emoji: '🍖', carbon: 680, temp: 0.95, isMeat: true },
+        { name: '콩나물무침', emoji: '🥗', carbon: 85, temp: 0.15, isMeat: false },
+        { name: '깍두기', emoji: '🥢', carbon: 100, temp: 0.15, isMeat: false }
+      ],
+      [
+        { name: '현미밥', emoji: '🍚', carbon: 150, temp: 0.2, isMeat: false },
+        { name: '계란국', emoji: '🥣', carbon: 170, temp: 0.25, isMeat: false },
+        { name: '닭갈비', emoji: '🍗', carbon: 620, temp: 0.85, isMeat: true },
+        { name: '오이무침', emoji: '🥒', carbon: 80, temp: 0.15, isMeat: false },
+        { name: '배추김치', emoji: '🌶️', carbon: 110, temp: 0.15, isMeat: false }
+      ]
+    ];
+
+    const CUSTOMER_ORDERS = [
+      {
+        name: '민지 (1학년)', avatar: '👧',
+        quote: '오늘 체육 시간이라 배고파요! 5가지 메뉴 전부 다 먹기(0%) 할래요!',
+        target: [0, 0, 0, 0, 0]
+      },
+      {
+        name: '서준 (1학년)', avatar: '👦',
+        quote: '배가 살짝 불러서 밥이랑 국은 반(50%)만, 나머지는 다 먹을래요!',
+        target: [0.5, 0.5, 0, 0, 0]
+      },
+      {
+        name: '하은 (2학년)', avatar: '🧒',
+        quote: '채소가 아직 조금 어려워요… 4번째 반찬은 다 남기고(100%), 나머지는 다 먹을래요.',
+        target: [0, 0, 0, 1, 0]
+      },
+      {
+        name: '도윤 (2학년)', avatar: '🧑',
+        quote: '고기는 반(50%)만 받고, 김치는 다 남길래요(100%). 나머지는 0%!',
+        target: [0, 0, 0.5, 0, 1]
+      },
+      {
+        name: '지우 (3학년)', avatar: '👩‍🎓',
+        quote: '오늘 컨디션이 안 좋아서 밥·국·고기는 반(50%), 나물과 김치는 다 먹을게요!',
+        target: [0.5, 0.5, 0.5, 0, 0]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: '음식물 쓰레기가 썩을 때 나오는 대표적인 온실가스는 무엇일까요?',
+        options: ['산소', '메탄 가스', '질소', '수증기'],
+        answer: 1,
+        desc: '메탄 가스는 이산화탄소보다 지구 온난화 효과가 훨씬 커요!'
+      },
+      {
+        q: '다음 중 남겼을 때 탄소 배출량이 가장 큰 급식 메뉴는?',
+        options: ['시금치나물', '배추김치', '소불고기', '쌀밥'],
+        answer: 2,
+        desc: '소고기 같은 육류는 생산 과정에서 많은 물과 사료, 메탄이 발생해요.'
+      },
+      {
+        q: '유엔 지속가능발전목표(SDGs) 중 "책임감 있는 소비와 생산"은 몇 번일까요?',
+        options: ['SDG 3', 'SDG 7', 'SDG 12', 'SDG 15'],
+        answer: 2,
+        desc: 'SDG 12는 음식물 쓰레기를 줄이는 책임감 있는 소비와 생산이에요!'
+      },
+      {
+        q: '급식 잔반을 줄이기 위한 가장 좋은 실천 방법은?',
+        options: ['일단 많이 받기', '먹을 만큼만 받기', '국물만 다 마시기', '고기만 골라 먹기'],
+        answer: 1,
+        desc: '처음부터 먹을 만큼만 적당히 배식받는 것이 가장 효과적이에요!'
+      }
+    ];
+
+    // =====================================================================
+    // 2. 게임 상태 변수
+    // =====================================================================
+    let gameState = 'start';
+    let timeLeft = TOTAL_TIME_SEC;
+    let timerInterval = null;
+    let money = 100;
+    let ep = 0;
+    let totalEpEarned = 0;
+    let helpers = { mealHelper: 0, cleanupTeam: 0, ecoLead: 0 };
+    let currentLevel = 1;
+    let temp = BASE_TEMP;
+    let totalEmittedCarbon = 0;
+    let totalSavedCarbon = 0;
+    let day = 1;
+    let currentMenu = [];
+    let currentOrder = null;
+    let selections = {};
+    let quizzesDone = new Set();
+    let quizCorrectCount = 0;
+    let latestShareText = '';
+    let toastTimer = null;
+    let cutsceneStep = 0;
+    let isCutsceneActive = false;
+    let isCinematic = false;
+    let cineCamPos = new THREE.Vector3();
+    let cineLookAt = new THREE.Vector3();
+    let cineZoomDir = new THREE.Vector3();
+
+    const ENDING_SCENES = [
+      {
+        pos: [2.5, 4.2, -4.5], look: [4.8, 4.6, -7.6],
+        speaker: '📢 학교 방송실 안내',
+        quote: '"딩동댕동~ 아아, 방송부에서 오늘의 잔반 제로 챌린지 결과를 안내합니다!"'
+      },
+      {
+        pos: [-4.8, 2.2, 1.5], look: [-4.8, 1.0, -1.6],
+        speaker: '민지 (1학년) 👧',
+        quote: '"처음엔 다 못 먹을 줄 알았는데, 먹을 만큼만 받으니까 싹 비웠어요!"'
+      },
+      {
+        pos: [1.8, 1.8, 1.0], look: [0, 1.0, -1.6],
+        speaker: '도윤 (2학년) 🧑',
+        quote: '"협상해서 반만 받았더니 부담도 없고 지구 온도도 지킨 것 같아 뿌듯해요."'
+      },
+      {
+        pos: [0, 6.0, 12.0], look: [0, 1.4, -1.0],
+        speaker: '지우 (3학년) 👩‍🎓',
+        quote: '"우리 모두의 작은 실천이 모여서 이렇게 멋진 급식실이 되었네요!"'
+      }
+    ];
+
+    function stopCutscene() {
+      isCutsceneActive = false;
+      isCinematic = false;
+      const elCut = document.getElementById('ending-cutscene');
+      if (elCut) elCut.classList.add('hidden');
+    }
+
+    function playEndingCutscene() {
+      stopCutscene();
+      isCutsceneActive = true;
+      isCinematic = true;
+      cutsceneStep = 0;
+      const elCut = document.getElementById('ending-cutscene');
+
+      elEnding.classList.add('screen-hidden');
+      elCut.classList.remove('hidden');
+
+      showCutsceneStep();
+    }
+
+    function showCutsceneStep() {
+      if (!isCutsceneActive) return;
+      if (cutsceneStep >= ENDING_SCENES.length) {
+        stopCutscene();
+        updateCameraPos();
+        elEnding.classList.remove('screen-hidden');
+        elCreditsModal.classList.remove('hidden');
+        return;
+      }
+      
+      const sc = ENDING_SCENES[cutsceneStep];
+      const elNum = document.getElementById('cutscene-scene-num');
+      const elSpk = document.getElementById('cutscene-speaker');
+      const elQuote = document.getElementById('cutscene-quote');
+
+      cineCamPos.set(sc.pos[0], sc.pos[1], sc.pos[2]);
+      cineLookAt.set(sc.look[0], sc.look[1], sc.look[2]);
+      // 대상을 향해 천천히 줌인하는 방향 벡터 계산
+      cineZoomDir.subVectors(cineLookAt, cineCamPos).normalize().multiplyScalar(0.005);
+      
+      elNum.textContent = `장면 ${cutsceneStep + 1} / ${ENDING_SCENES.length}`;
+      elSpk.textContent = sc.speaker;
+      elQuote.textContent = sc.quote;
+    }
+
+    function nextCutsceneStep() {
+      if (!isCutsceneActive) return;
+      cutsceneStep++;
+      showCutsceneStep();
+    }
+
+    // DOM 캐시
+    const elStart = document.getElementById('start-screen');
+    const elGame = document.getElementById('game-screen');
+    const elEnding = document.getElementById('ending-screen');
+    const elGuideModal = document.getElementById('guide-modal');
+    const elQuizModal = document.getElementById('quiz-modal');
+
+    // =====================================================================
+    // 3. 유틸리티 함수
+    // =====================================================================
+    function formatTime(sec) {
+      const m = Math.floor(Math.max(0, sec) / 60);
+      const s = Math.max(0, sec) % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function computeLevel(score) {
+      let current = LEVEL_THRESHOLDS[0];
+      for (const lv of LEVEL_THRESHOLDS) {
+        if (score >= lv.min) current = lv;
+      }
+      return current;
+    }
+
+    function getHelperCost(def) {
+      return Math.round(def.baseCost * Math.pow(1.35, helpers[def.id] || 0));
+    }
+
+    function getTotalAutoRate() {
+      return HELPER_DEFS.reduce((sum, def) => sum + (helpers[def.id] || 0) * def.rate, 0);
+    }
+
+    function getNegotiationChance() {
+      return Math.max(0.15, +(0.50 - (day - 1) * 0.05).toFixed(2));
+    }
+
+    function showToast(msg, type = 'good') {
+      const box = document.getElementById('toast-box');
+      const content = document.getElementById('toast-content');
+      const text = document.getElementById('toast-text');
+      if (toastTimer) clearTimeout(toastTimer);
+      text.textContent = msg;
+      content.className = 'px-4 py-2.5 rounded-2xl shadow-lg font-bold text-xs sm:text-sm border-2';
+      if (type === 'bad') content.classList.add('bg-[#F8EAE8]', 'text-[#8C3B3B]', 'border-[#C46868]');
+      else if (type === 'warn') content.classList.add('bg-[#F7F1DF]', 'text-[#735A21]', 'border-[#C9973E]');
+      else content.classList.add('bg-[#E7F0EC]', 'text-[#285247]', 'border-[#4D8275]');
+
+      box.classList.remove('hidden', 'animate-toast');
+      void box.offsetWidth;
+      box.classList.add('animate-toast');
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    // =====================================================================
+    // 4. Three.js 3D 학교 급식실
+    // =====================================================================
+    let scene, camera, renderer, roomGroup;
+    let levelGroups = { 2: null, 3: null, 4: null };
+    let helperMeshes = [];
+    let sparkParticles = [];
+    let islandBounce = 0;
+
+    let camAngleX = 0.25;
+    let camAngleY = 0.42;
+    let camDist = 17;
+    let targetCamAngleX = 0.25;
+    let targetCamAngleY = 0.42;
+    let targetCamDist = 17;
+    let isDragging = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let lastPinchDist = null;
+    let windowMat = null;
+
+    function initThree() {
+      const container = document.getElementById('three-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xD3DDD4);
+      scene.fog = new THREE.Fog(0xD3DDD4, 24, 52);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // 눈이 편안한 차분한 조명
+      const hemiLight = new THREE.HemisphereLight(0xF5F4EE, 0xA8B0A6, 0.8);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xFFF6E6, 0.65);
+      dirLight.position.set(10, 16, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      scene.add(dirLight);
+
+      roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      buildCafeteriaBase();
+      buildLevelDecorations();
+      updateCameraPos();
+
+      // 마우스/터치 자유 조작
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        camAngleX -= dx * 0.007;
+        camAngleY = Math.max(0.18, Math.min(1.35, camAngleY + dy * 0.006));
+        updateCameraPos();
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camDist = Math.max(7, Math.min(30, camDist + e.deltaY * 0.015));
+        updateCameraPos();
+      }, { passive: false });
+
+      dom.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const d = Math.hypot(dx, dy);
+          if (lastPinchDist !== null) {
+            camDist = Math.max(7, Math.min(30, camDist - (d - lastPinchDist) * 0.04));
+            updateCameraPos();
+          }
+          lastPinchDist = d;
+        }
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { lastPinchDist = null; });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function updateCameraPos() {
+      if (isCinematic) return; // 컷신 재생 중에는 시점 조작 방지
+      const y = Math.sin(camAngleY) * camDist + 1.8;
+      const r = Math.cos(camAngleY) * camDist;
+      camera.position.set(Math.sin(camAngleX) * r, y, Math.cos(camAngleX) * r);
+      camera.lookAt(0, 1.4, -1);
+    }
+
+    function makeStudentMesh(shirtColor, hairColor = 0x2B2523) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.72, 10),
+        new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 })
+      );
+      body.position.y = 0.52;
+      body.castShadow = true;
+      g.add(body);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xF3D4BD, roughness: 0.6 })
+      );
+      head.position.y = 1.06;
+      head.castShadow = true;
+      g.add(head);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.8 })
+      );
+      hair.position.y = 1.09;
+      g.add(hair);
+      return g;
+    }
+
+    function createTextBoardTexture(title, lines, bgColor, borderColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 16;
+      ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+      ctx.fillStyle = '#FAF9F5';
+      ctx.font = 'bold 42px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, canvas.width / 2, 72);
+
+      ctx.font = 'bold 30px "Noto Sans KR", sans-serif';
+      ctx.fillStyle = '#F2EFE6';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, canvas.width / 2, 140 + idx * 46);
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function buildCafeteriaBase() {
+      // 넓은 바닥
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(20, 0.4, 16),
+        new THREE.MeshStandardMaterial({ color: 0xE2DFD5, roughness: 0.85 })
+      );
+      floor.position.y = -0.2;
+      floor.receiveShadow = true;
+      roomGroup.add(floor);
+
+      // 뒷벽 (칠판 없음!)
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(20, 6, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0xEDE9DD, roughness: 0.9 })
+      );
+      backWall.position.set(0, 2.8, -8);
+      backWall.receiveShadow = true;
+      roomGroup.add(backWall);
+
+      // 왼쪽 창문 벽
+      const leftWall = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 6, 16),
+        new THREE.MeshStandardMaterial({ color: 0xE7E3D7, roughness: 0.9 })
+      );
+      leftWall.position.set(-10, 2.8, 0);
+      roomGroup.add(leftWall);
+
+      windowMat = new THREE.MeshStandardMaterial({ color: 0xBFD7CF, emissive: 0x9BB8AE, emissiveIntensity: 0.25 });
+      for (let i = 0; i < 2; i++) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 3.6), windowMat);
+        win.position.set(-9.76, 3.1, -3 + i * 5.2);
+        roomGroup.add(win);
+      }
+
+      // 왼쪽 벽 갈색 게시판: 만든 사람 표기
+      const creditsTex = createTextBoardTexture(
+        '만든 사람',
+        ['권지우 · 김지윤', '박설아 · 장나경'],
+        '#7A5438',
+        '#4E3422'
+      );
+      const creditsBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 1.8, 3.4),
+        new THREE.MeshStandardMaterial({ map: creditsTex })
+      );
+      creditsBoard.position.set(-9.72, 2.9, 5.4);
+      roomGroup.add(creditsBoard);
+
+      // 뒷벽 오늘의 식단 메뉴판
+      const menuTex = createTextBoardTexture(
+        '🍱 오늘의 급식 메뉴',
+        ['쌀밥 · 미역국 · 소불고기', '시금치나물 · 배추김치'],
+        '#4D8275',
+        '#386358'
+      );
+      const menuBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(4.8, 1.8, 0.16),
+        new THREE.MeshStandardMaterial({ map: menuTex })
+      );
+      menuBoard.position.set(-1.5, 3.9, -7.72);
+      roomGroup.add(menuBoard);
+
+      // 뒷벽 상단 학교 방송실 스피커 & ON AIR 표시등
+      const speakerGroup = new THREE.Group();
+      const spkBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.9, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x3A3F3D, roughness: 0.55 })
+      );
+      const spkGrille = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.65, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x222624, roughness: 0.8 })
+      );
+      spkGrille.position.z = 0.28;
+      const onAirLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xE05E5E })
+      );
+      onAirLed.position.set(0.5, 0.3, 0.3);
+      speakerGroup.add(spkBody, spkGrille, onAirLed);
+      speakerGroup.position.set(4.8, 4.6, -7.6);
+      speakerGroup.rotation.x = 0.2;
+      speakerGroup.rotation.y = -0.18;
+      roomGroup.add(speakerGroup);
+      const water = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 1.8, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0xD7E2E0, roughness: 0.3 })
+      );
+      water.position.set(5.4, 0.9, -7.2);
+      roomGroup.add(water);
+
+      // 잔반통 / 퇴식구
+      const bin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.0, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x648E82, roughness: 0.6 })
+      );
+      bin.position.set(7.6, 0.5, -5.8);
+      roomGroup.add(bin);
+
+      // 단체 급식 식탁 6세트 + 앉아있는 기본 학생 18명
+      const tablePositions = [
+        [-4.8, -1.6], [0, -1.6], [4.8, -1.6],
+        [-4.8, 2.8], [0, 2.8], [4.8, 2.8]
+      ];
+      const shirtPalette = [0x6D9DC5, 0xE09F7D, 0x7EB09B, 0xD8A7B1, 0x9B8EC4, 0xE3C16F];
+
+      tablePositions.forEach(([tx, tz], idx) => {
+        const table = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 0.14, 1.35),
+          new THREE.MeshStandardMaterial({ color: 0xD6C29F, roughness: 0.7 })
+        );
+        table.position.set(tx, 0.85, tz);
+        table.castShadow = true;
+        table.receiveShadow = true;
+        roomGroup.add(table);
+
+        const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0x8A8E89 }));
+        leg1.position.set(tx - 1.3, 0.42, tz);
+        roomGroup.add(leg1);
+        const leg2 = leg1.clone();
+        leg2.position.x = tx + 1.3;
+        roomGroup.add(leg2);
+
+        // 학생 3명씩 착석
+        for (let s = 0; s < 3; s++) {
+          const student = makeStudentMesh(shirtPalette[(idx * 3 + s) % shirtPalette.length]);
+          student.position.set(tx - 0.95 + s * 0.95, 0, tz + (s % 2 === 0 ? -0.95 : 0.95));
+          student.scale.set(0.88, 0.88, 0.88);
+          roomGroup.add(student);
+        }
+      });
+    }
+
+    function buildLevelDecorations() {
+      // Lv.2 화분
+      const g2 = new THREE.Group();
+      for (let i = 0; i < 4; i++) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0xB87B56 }));
+        pot.position.set(-7.5 + i * 5, 0.22, 6.2);
+        const plant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0x5C946E }));
+        plant.position.set(-7.5 + i * 5, 0.75, 6.2);
+        g2.add(pot, plant);
+      }
+      g2.visible = false;
+      roomGroup.add(g2);
+      levelGroups[2] = g2;
+
+      // Lv.3 실내 나무
+      const g3 = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0x7A573B }));
+      trunk.position.set(8.2, 1.1, 2.5);
+      const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2), new THREE.MeshStandardMaterial({ color: 0x4E8763 }));
+      leaves.position.set(8.2, 2.6, 2.5);
+      g3.add(trunk, leaves);
+      g3.visible = false;
+      roomGroup.add(g3);
+      levelGroups[3] = g3;
+
+      // Lv.4 황금 에코 지구본
+      const g4 = new THREE.Group();
+      const globe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.65, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0x5DA68E, emissive: 0x2F6E5A, emissiveIntensity: 0.35 })
+      );
+      globe.position.set(0, 4.4, -2.5);
+      g4.add(globe);
+      g4.visible = false;
+      roomGroup.add(g4);
+      levelGroups[4] = g4;
+    }
+
+    function update3DIslandLevel(lv) {
+      if (levelGroups[2]) levelGroups[2].visible = lv >= 2;
+      if (levelGroups[3]) levelGroups[3].visible = lv >= 3;
+      if (levelGroups[4]) levelGroups[4].visible = lv >= 4;
+    }
+
+    function spawnHelper3D(def, idx) {
+      const m = makeStudentMesh(def.apronColor);
+      m.position.set(-4.5 + (idx % 6) * 1.8, 0, -4.1);
+      m.userData = { baseX: m.position.x, offset: idx * 1.3 };
+      roomGroup.add(m);
+      helperMeshes.push(m);
+    }
+
+    function clearHelpers3D() {
+      helperMeshes.forEach(m => roomGroup.remove(m));
+      helperMeshes = [];
+    }
+
+    function spawn3DSpark(color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        p.position.set(0, 2.2, -3.5);
+        p.userData = {
+          vx: (Math.random() - 0.5) * 0.12,
+          vy: 0.08 + Math.random() * 0.08,
+          vz: (Math.random() - 0.5) * 0.12,
+          life: 45
+        };
+        scene.add(p);
+        sparkParticles.push(p);
+      }
+    }
+
+    let animT = 0;
+    function animateThree() {
+      requestAnimationFrame(animateThree);
+      animT += 0.025;
+
+      if (islandBounce > 0) {
+        islandBounce = Math.max(0, islandBounce - 0.015);
+        roomGroup.position.y = Math.sin(islandBounce * Math.PI) * 0.18;
+      }
+
+      helperMeshes.forEach(m => {
+        m.position.x = m.userData.baseX + Math.sin(animT + m.userData.offset) * 0.45;
+      });
+
+      if (levelGroups[4] && levelGroups[4].visible) {
+        levelGroups[4].rotation.y = animT * 0.5;
+      }
+
+      for (let i = sparkParticles.length - 1; i >= 0; i--) {
+        const p = sparkParticles[i];
+        p.position.x += p.userData.vx;
+        p.position.y += p.userData.vy;
+        p.position.z += p.userData.vz;
+        p.userData.life--;
+        if (p.userData.life <= 0) {
+          scene.remove(p);
+          sparkParticles.splice(i, 1);
+        }
+      }
+
+      if (isCinematic) {
+        cineCamPos.add(cineZoomDir); // 천천히 줌인
+        camera.position.copy(cineCamPos);
+        camera.lookAt(cineLookAt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =====================================================================
+    // 5. UI 렌더링 & 게임 로직
+    // =====================================================================
+    function renderHelperGrid() {
+      const grid = document.getElementById('helper-grid');
+      grid.innerHTML = '';
+      HELPER_DEFS.forEach(def => {
+        const count = helpers[def.id] || 0;
+        const cost = getHelperCost(def);
+        const affordable = money >= cost;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !affordable;
+        btn.className = `rounded-xl p-2 text-left border-2 transition cursor-pointer ${
+          affordable
+            ? 'bg-[#E7F0EC] border-[#5F9E8F] hover:bg-[#D7E6DF]'
+            : 'bg-[#E6E4DC] border-[#D0CCC0] opacity-70 cursor-not-allowed'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] font-black text-[#2B3330]">
+            <span>${def.emoji} ${def.name}</span>
+            <span class="px-1.5 py-0.5 rounded bg-white/80 text-[#2F594F] text-[9px]">Lv.${count}</span>
+          </div>
+          <div class="text-[10px] font-bold text-[#2F7A63] mt-0.5">+${def.rate}원/초</div>
+          <div class="text-[10px] font-black mt-0.5 ${affordable ? 'text-[#8C6D23]' : 'text-[#6E7773]'}">${cost.toLocaleString()}원</div>
+        `;
+        btn.addEventListener('click', () => {
+          if (money < cost) return;
+          money -= cost;
+          helpers[def.id] = (helpers[def.id] || 0) + 1;
+          spawnHelper3D(def, helperMeshes.length);
+          islandBounce = 0.25;
+          spawn3DSpark(def.apronColor, 10);
+          showToast(`${def.emoji} ${def.name} Lv.${helpers[def.id]} 고용! (+${def.rate}원/초)`, 'good');
+          updateHUD();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-timer').textContent = formatTime(timeLeft);
+      document.getElementById('hud-ep').textContent = totalEpEarned.toLocaleString();
+      document.getElementById('hud-money').textContent = money.toLocaleString();
+      const autoRate = getTotalAutoRate();
+      document.getElementById('hud-auto-rate').textContent = `+${autoRate}원/초`;
+      document.getElementById('helper-total-rate').textContent = autoRate.toLocaleString();
+      document.getElementById('hud-day').textContent = `📅 Day ${day} 급식`;
+
+      const lvInfo = computeLevel(totalEpEarned);
+      document.getElementById('hud-level').textContent = lvInfo.name;
+      if (lvInfo.level !== currentLevel) {
+        currentLevel = lvInfo.level;
+        update3DIslandLevel(currentLevel);
+        islandBounce = 0.35;
+        spawn3DSpark(0x5F9E8F, 14);
+        showToast(`🎉 급식실 진화! ${lvInfo.name} 달성!`, 'good');
+      }
+
+      const nextLv = LEVEL_THRESHOLDS.find(l => l.level === lvInfo.level + 1);
+      const pct = nextLv ? Math.min(100, ((totalEpEarned - lvInfo.min) / (nextLv.min - lvInfo.min)) * 100) : 100;
+      document.getElementById('hud-ep-bar').style.width = `${pct}%`;
+
+      // 포인트 최고 단계(1800 EP) 달성 시 즉시 그랜드 엔딩!
+      if (gameState === 'playing' && totalEpEarned >= LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1].min) {
+        spawn3DSpark(0xFFD166, 26);
+        showToast('🏆 포인트 가득 달성! 전설의 잔반 제로 엔딩!', 'good');
+        setTimeout(() => {
+          if (gameState === 'playing') endGame(true);
+        }, 650);
+      }
+
+      document.getElementById('hud-temp').textContent = `${temp.toFixed(1)}°C`;
+      const tPct = Math.min(100, Math.max(8, ((temp - BASE_TEMP) / (MAX_TEMP - BASE_TEMP)) * 100));
+      const tBar = document.getElementById('hud-temp-bar');
+      tBar.style.width = `${tPct}%`;
+      const mood = document.getElementById('earth-mood-emoji');
+      if (temp < 37.5) { mood.textContent = '😊'; tBar.style.backgroundColor = '#5F9E8F'; }
+      else if (temp < 38.6) { mood.textContent = '😰'; tBar.style.backgroundColor = '#D9AC54'; }
+      else { mood.textContent = '🥵'; tBar.style.backgroundColor = '#C46868'; }
+
+      renderHelperGrid();
+    }
+
+    function loadMealRound() {
+      currentMenu = MEAL_ROUNDS[(day - 1) % MEAL_ROUNDS.length];
+      currentOrder = { ...CUSTOMER_ORDERS[(day - 1) % CUSTOMER_ORDERS.length] };
+      selections = {};
+
+      document.getElementById('customer-avatar').textContent = currentOrder.avatar;
+      document.getElementById('customer-name').textContent = currentOrder.name;
+      document.getElementById('customer-quote').textContent = `"${currentOrder.quote}"`;
+
+      const chancePct = Math.round(getNegotiationChance() * 100);
+      document.getElementById('neg-chance-reduce').textContent = `${chancePct}%`;
+      document.getElementById('neg-chance-sticker').textContent = `${chancePct}%`;
+
+      const hasWaste = currentOrder.target.some(v => v > 0);
+      const negBox = document.getElementById('negotiation-box');
+      if (hasWaste) negBox.classList.remove('hidden');
+      else negBox.classList.add('hidden');
+
+      const grid = document.getElementById('meal-grid');
+      grid.innerHTML = '';
+
+      currentMenu.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-[#FAF9F5] border border-[#D1D6CC] rounded-xl p-2 flex flex-col justify-between gap-1.5';
+        card.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="text-xl">${item.emoji}</span>
+            <span class="text-[11px] sm:text-xs font-black text-[#2B3330] truncate">${item.name}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-idx="${idx}" data-val="0" class="choice-btn py-1 rounded-lg text-[10px] font-bold cursor-pointer">0%</button>
+            <button type="button" data-idx="${idx}" data-val="0.5" class="choice-btn py-1 rounded-lg text-[10px] font-bold cursor-pointer">50%</button>
+            <button type="button" data-idx="${idx}" data-val="1" class="choice-btn py-1 rounded-lg text-[10px] font-bold cursor-pointer">100%</button>
+          </div>
+        `;
+        card.querySelectorAll('.choice-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = parseFloat(btn.dataset.val);
+            selections[idx] = val;
+            card.querySelectorAll('.choice-btn').forEach(b => {
+              b.classList.remove('active-zero', 'active-half', 'active-full');
+            });
+            if (val === 0) btn.classList.add('active-zero');
+            if (val === 0.5) btn.classList.add('active-half');
+            if (val === 1) btn.classList.add('active-full');
+
+            const done = Object.keys(selections).length === 5;
+            document.getElementById('btn-submit-meal').disabled = !done;
+            document.getElementById('btn-next-student-top').disabled = !done;
+          });
+        });
+        grid.appendChild(card);
+      });
+
+      document.getElementById('btn-submit-meal').disabled = true;
+      document.getElementById('btn-next-student-top').disabled = true;
+    }
+
+    function submitMealRound() {
+      if (Object.keys(selections).length < 5) return;
+      let matchedCount = 0;
+      let roundCarbon = 0;
+      let roundSaved = 0;
+      let roundTempAdd = 0;
+
+      currentMenu.forEach((item, idx) => {
+        const picked = selections[idx];
+        if (picked === currentOrder.target[idx]) matchedCount++;
+        roundCarbon += Math.round(item.carbon * picked);
+        roundSaved += Math.round(item.carbon * (1 - picked));
+        roundTempAdd += item.temp * picked;
+      });
+
+      let roundEp = matchedCount === 5 ? 180 : matchedCount * 25 - (5 - matchedCount) * 15;
+      const orderMsg = matchedCount === 5 ? '주문 5/5 완벽 일치!' : `${matchedCount}/5 일치`;
+      const roundMoney = Math.max(20, Math.round(Math.max(0, roundEp) * 0.6));
+
+      ep = Math.max(0, ep + roundEp);
+      if (roundEp > 0) totalEpEarned += roundEp;
+      money += roundMoney;
+      totalEmittedCarbon += roundCarbon;
+      totalSavedCarbon += roundSaved;
+      temp = Math.min(MAX_TEMP, Math.max(BASE_TEMP, +(temp + roundTempAdd - (roundTempAdd === 0 ? 0.2 : 0)).toFixed(1)));
+
+      showToast(`Day ${day} 완료! ${orderMsg} (+${Math.max(0, roundEp)} EP · +${roundMoney}원)`, matchedCount >= 4 ? 'good' : 'warn');
+      day++;
+      updateHUD();
+      loadMealRound();
+    }
+
+    function openQuiz() {
+      gameState = 'quiz';
+      const q = QUIZ_BANK[(quizzesDone.size - 1) % QUIZ_BANK.length];
+      document.getElementById('quiz-question').textContent = q.q;
+      const opts = document.getElementById('quiz-options');
+      const fb = document.getElementById('quiz-feedback');
+      const btnCont = document.getElementById('btn-quiz-continue');
+      opts.innerHTML = '';
+      fb.classList.add('hidden');
+      btnCont.classList.add('hidden');
+
+      q.options.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'w-full py-2.5 px-3 rounded-xl bg-[#FAF9F5] border-2 border-[#D1D6CC] hover:border-[#4D8275] text-left text-xs sm:text-sm font-bold text-[#2B3330] cursor-pointer';
+        b.textContent = `${i + 1}. ${opt}`;
+        b.addEventListener('click', () => {
+          opts.querySelectorAll('button').forEach(x => x.disabled = true);
+          if (i === q.answer) {
+            quizCorrectCount++;
+            ep += 80;
+            totalEpEarned += 80;
+            money += 60;
+            fb.className = 'mt-3 p-3 rounded-xl text-xs sm:text-sm font-bold bg-[#DCE5E0] text-[#285247]';
+            fb.textContent = `정답이에요! (+80 EP · +60원) ${q.desc}`;
+          } else {
+            ep += 30;
+            totalEpEarned += 30;
+            money += 20;
+            fb.className = 'mt-3 p-3 rounded-xl text-xs sm:text-sm font-bold bg-[#F7F1DF] text-[#735A21]';
+            fb.textContent = `아쉬워요! 참여 보너스 (+30 EP · +20원) ${q.desc}`;
+          }
+          fb.classList.remove('hidden');
+          btnCont.classList.remove('hidden');
+          updateHUD();
+        });
+        opts.appendChild(b);
+      });
+
+      elQuizModal.classList.remove('hidden');
+    }
+
+    function endGame(isMasterClear = false) {
+      gameState = 'ended';
+      if (timerInterval) clearInterval(timerInterval);
+
+      const phoneHours = Math.round((totalSavedCarbon / 100) * 12);
+      const cups = Math.round((totalSavedCarbon / 100) * 9);
+      let badgeEmoji = '🌟', badgeText = '잔반 제로 마스터', title = '지구를 지킨 영웅!', desc = '완벽한 급식 운영으로 지구를 시원하게 지켰어요!';
+      const badgeEl = document.getElementById('end-badge');
+      const cardEl = document.getElementById('ending-card');
+      const trophyEl = document.getElementById('end-trophy');
+      cardEl.classList.remove('ending-master-card');
+      trophyEl.classList.add('hidden');
+
+      if (isMasterClear || totalEpEarned >= LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1].min) {
+        badgeEmoji = '👑'; badgeText = 'GRAND MASTER · 100% 클리어'; title = '전설의 에코 급식실 완성!';
+        desc = '포인트를 모두 채워 우리 학교 급식실이 그린 유토피아로 진화했어요! 정말 기깔나게 잘했어요!';
+        badgeEl.className = 'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-black mb-3 bg-[#F7E8C4] text-[#7A5614] border border-[#D9AC54]';
+        cardEl.classList.add('ending-master-card');
+        trophyEl.classList.remove('hidden');
+        launchConfetti();
+        spawn3DSpark(0xFFD166, 30);
+      } else if (temp >= MAX_TEMP || totalEpEarned < 250) {
+        badgeEmoji = '🔥'; badgeText = '지구 온난화 주의보'; title = '조금 더 노력해 볼까요?';
+        desc = '학생들의 주문과 협상을 활용해 잔반을 줄여보세요!';
+        badgeEl.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-black mb-3 bg-[#EFE2DC] text-[#A14C4C]';
+      } else if (totalEpEarned < 700) {
+        badgeEmoji = '😅'; badgeText = '아슬아슬 편식러'; title = '잘했지만 조금 아쉬워요!';
+        desc = '협상과 퀴즈를 잘 활용하면 금방 마스터가 될 수 있어요!';
+        badgeEl.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-black mb-3 bg-[#E9E4D5] text-[#8C6D23]';
+      } else {
+        badgeEl.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-black mb-3 bg-[#DCE5E0] text-[#2F594F]';
+        launchConfetti();
+      }
+
+      document.getElementById('end-badge-emoji').textContent = badgeEmoji;
+      document.getElementById('end-badge-text').textContent = badgeText;
+      document.getElementById('end-title').textContent = title;
+      document.getElementById('end-desc').textContent = desc;
+      document.getElementById('end-temp').textContent = `${temp.toFixed(1)}°C`;
+      document.getElementById('end-ep').textContent = `${totalEpEarned.toLocaleString()} EP`;
+      document.getElementById('end-quiz').textContent = `${quizCorrectCount} / 3`;
+      document.getElementById('end-saved').textContent = `${totalSavedCarbon.toLocaleString()}g`;
+      document.getElementById('end-phone').textContent = `${phoneHours.toLocaleString()}시간`;
+      document.getElementById('end-cups').textContent = `${cups.toLocaleString()}개`;
+
+      latestShareText = `[오늘의 잔반 제로 챌린지 3D]\n등급: ${badgeEmoji} ${badgeText}\n누적 포인트: ${totalEpEarned} EP\n아낀 탄소량: ${totalSavedCarbon}g CO₂`;
+
+      elGame.classList.add('screen-hidden');
+      elEnding.classList.remove('screen-hidden');
+
+      // 3번 구도 전환 + 학생들 의견 컷신 후 엔딩 크레딧 자동 재생
+      playEndingCutscene();
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#4D8275', '#D9AC54', '#C46868', '#7BAEDB', '#FFE7A3', '#8CC5B5'];
+      const particles = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 180,
+        w: 7 + Math.random() * 7,
+        h: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2.5 + Math.random() * 4.2,
+        angle: Math.random() * Math.PI * 2,
+        vAngle: (Math.random() - 0.5) * 0.18
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.angle += p.vAngle;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 210 && gameState === 'ended') requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // =====================================================================
+    // 6. 이벤트 리스너 연결
+    // =====================================================================
+    function startGame() {
+      if (timerInterval) clearInterval(timerInterval);
+
+      gameState = 'playing';
+      timeLeft = TOTAL_TIME_SEC;
+      money = 100;
+      ep = 0;
+      totalEpEarned = 0;
+      helpers = { mealHelper: 0, cleanupTeam: 0, ecoLead: 0 };
+      currentLevel = 1;
+      temp = BASE_TEMP;
+      totalEmittedCarbon = 0;
+      totalSavedCarbon = 0;
+      day = 1;
+      selections = {};
+      quizzesDone = new Set();
+      quizCorrectCount = 0;
+
+      clearHelpers3D();
+      update3DIslandLevel(1);
+      elStart.classList.add('screen-hidden');
+      elEnding.classList.add('screen-hidden');
+      elGame.classList.remove('screen-hidden');
+      elQuizModal.classList.add('hidden');
+      elGuideModal.classList.add('hidden');
+
+      updateHUD();
+      loadMealRound();
+      showToast('기초 지원금 100원 지급! 급식을 시작해요 🍱', 'good');
+
+      timerInterval = setInterval(() => {
+        if (gameState !== 'playing') return;
+
+        // 급식당번 자동 돈 수익 적립
+        const auto = getTotalAutoRate();
+        if (auto > 0) {
+          money += auto;
+        }
+
+        timeLeft--;
+        updateHUD();
+
+        // 1분마다 퀴즈 트리거 (03:00, 02:00, 01:00)
+        if (QUIZ_TRIGGERS.includes(timeLeft) && !quizzesDone.has(timeLeft)) {
+          quizzesDone.add(timeLeft);
+          openQuiz();
+          return;
+        }
+
+        if (timeLeft <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-finish-early').addEventListener('click', () => endGame(false));
+
+    // 게임 방법 모달 열기/닫기
+    document.getElementById('btn-open-guide').addEventListener('click', () => {
+      elGuideModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-guide').addEventListener('click', () => {
+      elGuideModal.classList.add('hidden');
+    });
+
+    // 다음 학생 받기(배식 완료) 버튼
+    document.getElementById('btn-submit-meal').addEventListener('click', submitMealRound);
+    document.getElementById('btn-next-student-top').addEventListener('click', submitMealRound);
+
+    // 퀴즈 계속하기 버튼
+    document.getElementById('btn-quiz-continue').addEventListener('click', () => {
+      elQuizModal.classList.add('hidden');
+      gameState = 'playing';
+    });
+
+    // 시뮬 화면 보기 토글 & 시점 리셋
+    const btnToggleSim = document.getElementById('btn-toggle-sim');
+    const bottomPanel = document.getElementById('bottom-panel');
+    let simOnly = false;
+    btnToggleSim.addEventListener('click', () => {
+      simOnly = !simOnly;
+      bottomPanel.classList.toggle('hidden', simOnly);
+      btnToggleSim.textContent = simOnly ? '📋 메뉴 다시 보기' : '🔍 시뮬 화면 보기';
+    });
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      camAngleX = 0.25;
+      camAngleY = 0.42;
+      camDist = 17;
+      updateCameraPos();
+    });
+
+    // 협상 1: 남길 메뉴 반만 받기 제안
+    document.getElementById('btn-neg-reduce').addEventListener('click', () => {
+      if (!currentOrder) return;
+      const chance = getNegotiationChance();
+      const pct = Math.round(chance * 100);
+      document.getElementById('negotiation-box').classList.add('hidden');
+      if (Math.random() < chance) {
+        currentOrder.target = currentOrder.target.map(v => (v === 1 ? 0.5 : v));
+        currentOrder.quote = '좋아요! 다 남기려던 메뉴는 반(50%)만 받아서 먹어볼게요!';
+        ep += 40;
+        totalEpEarned += 40;
+        money += 30;
+        spawn3DSpark(0xD9AC54, 10);
+        showToast(`협상 성공! (${pct}%) +40 EP · +30원`, 'good');
+      } else {
+        currentOrder.quote = '으음… 오늘은 진짜 무리예요! 원래 주문대로 먹을래요.';
+        showToast(`협상 실패! (${pct}%) 원래 주문대로 배식해 주세요.`, 'warn');
+      }
+      document.getElementById('customer-quote').textContent = `"${currentOrder.quote}"`;
+      updateHUD();
+    });
+
+    // 협상 2: 에코 스티커 제안
+    document.getElementById('btn-neg-sticker').addEventListener('click', () => {
+      if (!currentOrder) return;
+      const chance = getNegotiationChance();
+      const pct = Math.round(chance * 100);
+      document.getElementById('negotiation-box').classList.add('hidden');
+      if (Math.random() < chance) {
+        currentOrder.target = [0, 0, 0, 0, 0];
+        currentOrder.quote = '에코 스티커 갖고 싶어요! 5가지 전부 다 먹기(0%) 할게요!';
+        ep += 90;
+        totalEpEarned += 90;
+        money += 50;
+        spawn3DSpark(0x5F9E8F, 14);
+        showToast(`협상 대성공! (${pct}%) +90 EP · +50원`, 'good');
+      } else {
+        currentOrder.quote = '스티커는 아쉽지만… 오늘은 원래 주문대로만 먹을래요!';
+        showToast(`협상 실패! (${pct}%) 원래 주문대로 배식해 주세요.`, 'warn');
+      }
+      document.getElementById('customer-quote').textContent = `"${currentOrder.quote}"`;
+      updateHUD();
+    });
+
+    document.getElementById('btn-share').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = latestShareText;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('결과가 클립보드에 복사되었어요! 📋', 'good');
+      } catch (e) {
+        showToast('복사에 실패했어요.', 'bad');
+      }
+      document.body.removeChild(ta);
+    });
+
+    // 엔딩 크레딧 열기/닫기
+    const elCreditsModal = document.getElementById('credits-modal');
+    document.getElementById('btn-open-credits').addEventListener('click', () => {
+      elCreditsModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-credits').addEventListener('click', () => {
+      elCreditsModal.classList.add('hidden');
+    });
+    document.getElementById('btn-skip-cutscene').addEventListener('click', (e) => {
+      e.stopPropagation(); // 컷신 컨테이너 클릭 이벤트 무시
+      stopCutscene();
+      updateCameraPos();
+      elEnding.classList.remove('screen-hidden');
+    });
+
+    // 컷신 화면 클릭 시 다음 장면으로 수동 전환
+    document.getElementById('ending-cutscene').addEventListener('click', () => {
+      nextCutsceneStep();
+    });
+
+    // 엔딩 상태에서 3D 시뮬 화면 둘러보기 토글
+    const btnBackToEnding = document.getElementById('btn-back-to-ending');
+    document.getElementById('btn-end-sim-view').addEventListener('click', () => {
+      elEnding.classList.add('screen-hidden');
+      btnBackToEnding.classList.remove('hidden');
+      showToast('드래그와 휠로 3D 급식실을 자유롭게 둘러보세요!', 'good');
+    });
+    btnBackToEnding.addEventListener('click', () => {
+      btnBackToEnding.classList.add('hidden');
+      elEnding.classList.remove('screen-hidden');
+    });
+
+    // 개발자 모드 (비밀번호: 0000)
+    const elDevModal = document.getElementById('dev-modal');
+    const elDevLock = document.getElementById('dev-lock-view');
+    const elDevPanel = document.getElementById('dev-panel-view');
+    const elDevPwInput = document.getElementById('dev-pw-input');
+    const elDevPwError = document.getElementById('dev-pw-error');
+    let devUnlocked = false;
+
+    function openDevModal() {
+      elDevModal.classList.remove('hidden');
+      elDevPwError.classList.add('hidden');
+      if (devUnlocked) {
+        elDevLock.classList.add('hidden');
+        elDevPanel.classList.remove('hidden');
+      } else {
+        elDevLock.classList.remove('hidden');
+        elDevPanel.classList.add('hidden');
+        elDevPwInput.value = '';
+        setTimeout(() => elDevPwInput.focus(), 50);
+      }
+    }
+
+    function tryUnlockDev() {
+      if (elDevPwInput.value === '0000') {
+        devUnlocked = true;
+        elDevPwError.classList.add('hidden');
+        elDevLock.classList.add('hidden');
+        elDevPanel.classList.remove('hidden');
+        showToast('🛠️ 개발자 모드가 잠금 해제되었어요!', 'good');
+      } else {
+        elDevPwError.classList.remove('hidden');
+        elDevPwInput.value = '';
+        elDevPwInput.focus();
+      }
+    }
+
+    document.getElementById('btn-open-dev').addEventListener('click', openDevModal);
+    document.getElementById('btn-open-dev-start').addEventListener('click', openDevModal);
+    document.getElementById('btn-close-dev').addEventListener('click', () => {
+      elDevModal.classList.add('hidden');
+    });
+    document.getElementById('btn-dev-unlock').addEventListener('click', tryUnlockDev);
+    elDevPwInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryUnlockDev();
+    });
+
+    document.getElementById('dev-add-ep').addEventListener('click', () => {
+      ep += 500;
+      totalEpEarned += 500;
+      updateHUD();
+      showToast('🛠️ +500 EP 지급 완료!', 'good');
+    });
+    document.getElementById('dev-add-money').addEventListener('click', () => {
+      money += 1000;
+      updateHUD();
+      showToast('🛠️ +1000원 지급 완료!', 'good');
+    });
+    document.getElementById('dev-add-time').addEventListener('click', () => {
+      timeLeft += 60;
+      updateHUD();
+      showToast('🛠️ +60초 추가 완료!', 'good');
+    });
+    document.getElementById('dev-toggle-sim').addEventListener('click', () => {
+      simOnly = !simOnly;
+      bottomPanel.classList.toggle('hidden', simOnly);
+      btnToggleSim.textContent = simOnly ? '📋 메뉴 다시 보기' : '🔍 시뮬 화면 보기';
+      elDevModal.classList.add('hidden');
+    });
+    document.getElementById('dev-open-quiz').addEventListener('click', () => {
+      elDevModal.classList.add('hidden');
+      if (quizzesDone.size === 0) quizzesDone.add(180);
+      openQuiz();
+    });
+    document.getElementById('dev-end-normal').addEventListener('click', () => {
+      elDevModal.classList.add('hidden');
+      endGame(false);
+    });
+    document.getElementById('dev-end-master').addEventListener('click', () => {
+      elDevModal.classList.add('hidden');
+      endGame(true);
+    });
+    document.getElementById('dev-open-credits').addEventListener('click', () => {
+      elDevModal.classList.add('hidden');
+      elCreditsModal.classList.remove('hidden');
+    });
+
+    // 초기화 및 애니메이션 시작
+    window.addEventListener('load', () => {
+      initThree();
+      animateThree();
+    });
+  </script>
+</body>
+</html>

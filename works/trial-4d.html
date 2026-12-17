@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>4D 재판 게임: 3심제 모험</title>
+<meta name="claude:search" content="3D 법정 안에서 시간이 흐르는 모습을 보며 즐기는 4D 재판 게임입니다. 민사와 형사 재판 중 하나를 고르고 역할을 맡아 1심, 2심, 3심까지 사건을 끌고 갑니다. 해와 달이 움직이고 날짜가 지나가며, 중학교 1학년 눈높이로 심급제를 배웁니다. 모의법정 시뮬레이션과 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#1d1b19;--sub:#6b655d;--ac:#7a1f2b;--acink:#fff;--line:#ded8cf;--ok:#2f6b3f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16140f;--card:#211e18;--ink:#f0ebe3;--sub:#a39b8f;--ac:#d6606f;--acink:#16140f;--line:#3a352c;--ok:#6fbf84;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16140f;--card:#211e18;--ink:#f0ebe3;--sub:#a39b8f;--ac:#d6606f;--acink:#16140f;--line:#3a352c;--ok:#6fbf84;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:1.4rem;margin:.2em 0}h2{font-size:1.05rem;margin:1.1em 0 .4em}
+.sub{color:var(--sub);font-size:.88rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;margin:4px 4px 4px 0;text-align:left}
+button:hover{border-color:var(--ac)}button.on{background:var(--ac);color:var(--acink);border-color:var(--ac)}
+button.big{background:var(--ac);color:var(--acink);border-color:var(--ac);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+.ch{display:block;width:100%;margin:6px 0}
+textarea,input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#222}
+#cv{display:block;width:100%;height:100vh;height:100dvh;touch-action:none;cursor:grab}
+.hud{position:absolute;font-size:.8rem;background:rgba(0,0,0,.55);color:#fff;padding:4px 10px;border-radius:99px}
+#h1{left:8px;top:8px}#h2{right:8px;top:8px}#h3{left:8px;top:40px}#h4{right:8px;top:40px}#ov{position:absolute;left:0;right:0;bottom:0;max-height:44%;overflow:auto;background:linear-gradient(transparent,rgba(0,0,0,.8) 16%);color:#fff;padding:30px 10px 10px}#ov .card{background:rgba(20,18,15,.72);border-color:rgba(255,255,255,.25);color:#fff;margin:6px 0}#ov button{background:rgba(255,255,255,.93);color:#1d1b19;border-color:transparent}#ov button.big{background:var(--ac);color:var(--acink)}#ov textarea{background:rgba(255,255,255,.93);color:#1d1b19}#ov .tip{background:rgba(255,255,255,.12);color:#fff}#ov .dim,#ov .sub{color:#d8d2c8}summary{cursor:pointer}body.ing main{padding:0;max-width:none}body.ing h1,body.ing main>.sub{display:none}body.ing #stage{border-radius:0;border:0}#h5{right:8px;top:72px;pointer-events:auto;cursor:pointer}
+.out{border-left:4px solid var(--ac);padding-left:12px;margin:10px 0}
+.tip{background:var(--card);border:1px dashed var(--ac);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:.92rem}
+.hide{display:none}.dim{color:var(--sub)}.pop{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>⚖️ 4D 재판 게임: 3심제 모험</h1>
+<div class="sub">3D 법정 + 흐르는 시간 = 4D! 해와 달이 뜨고 지며 날짜가 지나가요. 가상의 사건이며 법률 자문이 아니에요.</div>
+
+<section id="setup">
+  <h2>1. 어떤 재판일까?</h2><div id="modes"></div>
+  <h2>2. 내 역할은?</h2><div id="roles" class="dim">먼저 재판 종류를 고르세요.</div>
+  <h2>3. 사건 소재 (비워도 돼요)</h2>
+  <input type="text" id="kw" placeholder="예: 배달앱, 전동킥보드, 중고거래, AI 저작권">
+  <p><button class="big" id="start">법정 입장!</button></p>
+  <div id="err" class="dim"></div>
+</section>
+
+<section id="game" class="hide">
+  <div id="stage"><canvas id="cv"></canvas>
+    <div class="hud" id="h1"></div><div class="hud" id="h2"></div><div class="hud" id="h3"></div><div class="hud" id="h4" style="pointer-events:auto;cursor:pointer">👁️ 1인칭 · 눌러서 관전 시점</div>
+    <div class="hud" id="h5">📜 패널 접기</div>
+    <div id="ov"><details id="cd" class="card" open><summary><b id="ct"></b> (눌러서 접기/펴기)</summary><div id="cf" class="pop"></div></details>
+  <div id="ob" class="out hide pop"></div>
+  <div id="sb" class="card hide pop"></div>
+  <div class="card"><div class="sub" id="sn"></div><div id="sc" class="pop"></div><div id="tip" class="tip hide"></div></div>
+  <div id="qz" class="card hide"></div>
+  <div id="chs"></div>
+  <textarea id="mine" rows="2" placeholder="내가 직접 말하거나 행동을 써 보세요"></textarea>
+  <button class="big" id="send">직접 쓴 내용으로 진행</button>
+  <div id="load" class="dim hide">⏳ 재판이 진행되는 중…</div></div></div>
+
+</section>
+
+<section id="end" class="hide">
+  <div class="card"><h2 id="vt"></h2><div id="vb" class="pop"></div></div>
+  <button class="big" id="again">새 사건으로 다시 하기</button>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const CN=["1심 지방법원","2심 항소심","3심 대법원"];
+const Q1=["항소 기간은 언제까지일까?",["선고한 날부터 7일","판결문 받은 날부터 2주","1년"],1,"민사·행정·가사는 판결문을 받은 날부터 2주예요."];
+const Q2=["3심(대법원)은 무엇을 살펴볼까?",["새 증인 불러서 사실 확인","법을 제대로 적용했는지","처음부터 다시 재판"],1,"3심은 법률심! 2심이 밝힌 사실을 믿고 법 적용만 검토해요."];
+const Q3=["항소 기간은 언제까지일까?",["선고한 날부터 7일","판결문 받은 날부터 2주","30일"],0,"형사는 선고일부터 7일! 민사(2주)보다 짧아요."];
+const Q4=["피고인만 상소했어요. 2심이 형을 더 무겁게 할 수 있을까?",["없다 (불이익변경금지)","있다","판사 마음대로"],0,"억울해도 벌이 더 커질까 봐 겁내지 않게 하는 규칙이에요."];
+const D={civil:{roles:["원고","피고","판사"],ppl:[["판사",0x2a2a2a],["원고",0x2f5fbf],["피고",0xc2403a],["증인",0xd9a520],["서기",0x808080]],
+ st:[["소장 제출",0,0,"원고가 '무엇을 원하는지(청구취지)'와 '이유(청구원인)'를 적은 소장을 내요. 1심은 사실심: 있었던 일을 밝혀요."],
+ ["답변서 내기",0,30,"피고는 소장을 받고 30일 안에 답변서를 내야 해요. 안 내면 질 수 있어요."],
+ ["변론과 증거 조사",0,45,"판사 앞에서 주장하고 증거와 증인을 조사해요. 사건 크기에 따라 판사 1명(단독) 또는 3명(합의부)."],
+ ["1심 판결 선고",0,30,"판사가 판결을 말해요."],
+ ["항소할까?",0,14,"불복하면 판결문을 받은 날부터 2주 안에 항소해야 해요. 늦으면 판결이 확정돼요.",Q1],
+ ["2심(항소심)",1,90,"2심도 사실심이라 새 증거를 낼 수 있어요. 1심 단독 사건은 지방법원 합의부, 합의부 사건은 고등법원으로 가요."],
+ ["상고할까?",1,14,"2심에도 불복하면 2주 안에 대법원에 상고해요.",Q2],
+ ["3심 대법원 판결",2,120,"법률심! 법을 잘못 적용했는지만 봐요. 큰 법 문제가 아니면 심리불속행(조사 없이 기각)도 가능해요. 판결이 나면 끝!"]]},
+ crim:{roles:["피고인","변호인","검사","판사"],ppl:[["판사",0x2a2a2a],["검사",0x2f5fbf],["피고인",0xc2403a],["변호인",0x2f9a5a],["증인",0xd9a520],["서기",0x808080]],
+ st:[["기소와 인정신문",0,0,"검사가 공소장으로 기소해요. 판사는 피고인 본인인지 확인하고 묵비권(말하지 않을 권리)을 알려줘요. 1심은 사실심!"],
+ ["증거조사·증인신문",0,40,"증거와 증인을 조사해요. 무죄추정(유죄가 증명될 때까지 무죄)과 위법수집증거 배제 원칙이 있어요."],
+ ["최종변론",0,20,"검사의 구형, 변호인의 최후변론, 피고인의 최후진술 순서예요."],
+ ["1심 선고",0,21,"판사가 유죄·무죄와 벌을 선고해요."],
+ ["항소할까?",0,7,"형사는 선고일부터 7일 안에 항소해야 해요.",Q3],
+ ["2심(항소심)",1,90,"2심도 사실심이라 새 증거를 낼 수 있어요. 피고인만 항소하면 형이 더 무거워질 수 없어요(불이익변경금지).",Q4],
+ ["상고할까?",1,7,"2심에도 불복하면 7일 안에 대법원에 상고해요.",Q2],
+ ["3심 대법원 판결",2,120,"법률심! 법 적용이 맞는지만 봐요. 판결이 나면 확정!"]]}};
+const CAT={civil:["배달앱 리뷰 분쟁","중고거래 앱 사기","전세 보증금 반환","층간소음","유튜브 영상 저작권","온라인 쇼핑 환불","전동킥보드 사고","플랫폼 노동자 계약","개인정보 유출","SNS 명예훼손","AI 그림 저작권","게임 아이템 거래","학원·온라인강의 환불","펫 호텔 사고","가상자산 거래소","프랜차이즈 갑질"],crim:["중고거래 사기","보이스피싱 가담","SNS 허위사실 유포","온라인 악성 댓글","전동킥보드 음주운전","스토킹","개인정보 불법 수집","가상자산 사기","배달 라이더 교통사고","무단 촬영 드론","온라인 도박 광고","허위 후기 업무방해","직장 내 폭행","불법 복제 영상 유포"]};
+const ERA=["스마트폰 일상","SNS 시대","재택·원격근무 시대","AI·플랫폼 시대","MZ세대 직장","1인 가구 사회"],TW=["증거가 뒤늦게 나온다","증인이 말을 바꾼다","서로 잘못이 있다","오래된 약속이 쟁점","CCTV와 말이 다르다","뜻밖의 화해 제안"];
+let mode,role,G={};
+function btns(box,list,cur,fn){box.textContent="";box.className="";list.forEach(t=>{const b=document.createElement("button");b.textContent=t;if(t===cur)b.className="on";b.onclick=()=>fn(t);box.appendChild(b)})}
+function draw(){btns($("modes"),["민사재판","형사재판"],mode==="civil"?"민사재판":mode==="crim"?"형사재판":"",t=>{mode=t==="민사재판"?"civil":"crim";role=null;draw()});
+ if(mode)btns($("roles"),D[mode].roles,role,t=>{role=t;draw()})}
+draw();
+/* ---------- 3D ---------- */
+let R,SC,CAM,room,P={},EX=[],ring,mark,sun,moon,amb,dl,tower=[],tok,gav,sp=null,vis=0,yaw=0,pit=0,POV=true,ALL=[],gT=0,lastDay=-1,tcur=null;
+function lab(t,w=2.2){const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d");x.fillStyle="rgba(0,0,0,.65)";x.fillRect(0,8,256,48);x.fillStyle="#fff";x.font="bold 30px sans-serif";x.textAlign="center";x.fillText(t,128,44);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(w,w/4,1);return s}
+const SK=[0xf1c9a5,0xe8b894,0xd9a67c,0xc68b64,0x9c6a48],HR=[0x15110e,0x2b1d14,0x4a3626,0x6e6e6e,0xbdbdbd],CLO=[0x34495e,0x5b6b7a,0x7a5c4a,0x4f6f52,0x8a4f5a,0x3e3e55];
+let SEED=7;const rnd=()=>(SEED=SEED*16807%2147483647)/2147483647,pk=a=>a[Math.floor(rnd()*a.length)];
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+function mh(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(p)p.add(o);return o}
+function box(w,h,d,c,x,y,z){return mh(new THREE.BoxGeometry(w,h,d),M(c),x,y,z)}
+function flagTex(){const c=document.createElement("canvas");c.width=150;c.height=100;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,150,100);x.fillStyle="#cd2e3a";x.beginPath();x.arc(75,50,22,Math.PI,0);x.fill();x.fillStyle="#0047a0";x.beginPath();x.arc(75,50,22,0,Math.PI);x.fill();x.fillStyle="#000";[[18,14],[132,14],[18,86],[132,86]].forEach(([a,b])=>x.fillRect(a-10,b-8,20,16));return new THREE.CanvasTexture(c)}
+function person(o){
+ const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ const sk=M(pk(SK)),hr=M(pk(HR)),cl=M(o.cloth),dk=M(0x1b1b1b),fem=o.fem??rnd()<.45;
+ const lg=new THREE.Group();b.add(lg);[-.11,.11].forEach(x=>mh(new THREE.CylinderGeometry(.09,.08,.85,10),M(0x24262e),x,.43,0,lg));
+ if(o.robe)mh(new THREE.CylinderGeometry(.3,.46,1.35,18),cl,0,.95,0,b);
+ mh(new THREE.CylinderGeometry(.27,.23,.72,16),cl,0,1.18,0,b).scale.x=1.25;
+ mh(new THREE.BoxGeometry(.15,.22,.05),M(0xffffff),0,1.46,.19,b);
+ mh(new THREE.CylinderGeometry(.065,.07,.14,10),sk,0,1.58,0,b);
+ const hg=new THREE.Group();hg.position.y=1.76;b.add(hg);
+ mh(new THREE.SphereGeometry(.2,20,16),sk,0,0,0,hg).scale.set(.92,1.12,1);
+ const eyes=[];
+ [-1,1].forEach(s=>{const e=new THREE.Group();e.position.set(s*.075,.035,.17);hg.add(e);mh(new THREE.SphereGeometry(.034,10,8),M(0xffffff),0,0,0,e);mh(new THREE.SphereGeometry(.019,10,8),dk,0,0,.022,e);eyes.push(e);
+  mh(new THREE.BoxGeometry(.075,.012,.015),hr,s*.075,.098,.175,hg).rotation.z=-s*.12;
+  mh(new THREE.SphereGeometry(.035,8,6),sk,s*.185,0,0,hg);
+  if(o.glass)mh(new THREE.TorusGeometry(.05,.005,6,18),dk,s*.075,.035,.19,hg)});
+ mh(new THREE.ConeGeometry(.026,.07,8),sk,0,-.02,.2,hg).rotation.x=Math.PI/2;
+ const mo=mh(new THREE.BoxGeometry(.09,.016,.012),M(0xa8434a),0,-.085,.186,hg);
+ mh(new THREE.SphereGeometry(.21,18,12,0,6.283,0,1.75),hr,0,.02,-.015,hg).scale.set(.92,1.1,1);
+ if(fem)mh(new THREE.BoxGeometry(.4,.55,.13),hr,0,-.14,-.13,hg);
+ const arms=[];[-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*.36,1.45,0);b.add(a);mh(new THREE.CylinderGeometry(.065,.055,.52,10),cl,0,-.26,0,a);mh(new THREE.SphereGeometry(.06,10,8),sk,0,-.55,0,a);a.rotation.z=s*.08;arms.push(a)});
+ if(o.label){const l=lab(o.label);l.position.y=2.35;b.add(l)}
+ b.position.y=o.seat?-.45:0;lg.visible=!o.seat;
+ g.userData={b,hg,mo,eyes,arms,lg,seed:rnd()*9,seat:!!o.seat,stand:!!o.stand};
+ return g}
+function build(c){
+ if(room)SC.remove(room);room=new THREE.Group();P={};ALL=[];SEED=11+c*7;
+ const W=[10,13,17][c],n=[1,3,9][c],bw=[4,7,15][c],wd=0x8a6038,w2=0x5e4128,wl=0xd9d3c6,pink=0xb7737a,A=(...o)=>room.add(...o);
+ A(box(W*2.4,.2,34,0xb08a5a,0,-.1,2),box(5,.02,13,0x7d2d4c,0,.01,6),box(W*2.4,8,.3,wl,0,4,-10),box(.3,8,34,wl,-W*1.2,4,2),box(.3,8,34,wl,W*1.2,4,2),box(W*2.4,1.3,.4,wd,0,.65,-9.9));
+ for(let i=-3;i<=3;i++)A(box(.7,8,.5,w2,i*W*.36,4,-9.8));
+ A(box(bw+5,.4,3,wd,0,5.2,-8.6));
+ for(let i=-2;i<=2;i++)A(mh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xfff2c0}),i*(bw+3)/5,4.95,-8.4));
+ A(mh(new THREE.RingGeometry(.55,.75,32),new THREE.MeshBasicMaterial({color:0xd9b24a,side:2}),0,3.2,-9.7),mh(new THREE.CircleGeometry(.5,24),new THREE.MeshBasicMaterial({color:0xf0d27a}),0,3.2,-9.69));
+ A(mh(new THREE.PlaneGeometry(2.1,1.4),new THREE.MeshBasicMaterial({map:flagTex(),side:2}),-W*.62,3.2,-9.6),box(.08,4.2,.08,0xcfae6a,-W*.62-1.15,2.1,-9.6));
+ const ck=mh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({color:0xffffff,side:2}),W*1.2-.2,4.8,-3);ck.rotation.y=-Math.PI/2;A(ck);
+ A(box(bw,1.1,1.3,wd,0,.55,-7.2),box(bw+.8,.75,2.4,w2,0,.375,-8.8));
+ for(let i=0;i<n;i++){const x=(i-(n-1)/2)*1.55,mid=i===(n-1)/2;A(box(.8,1.5,.2,pink,x,1.5,-9.5));const j=person({cloth:c===2?0x7e1f2a:0x1c1c1e,robe:1,seat:1,label:mid?(c===2?"대법관":"판사"):""});j.position.set(x,.75,-8.7);A(j);ALL.push([mid?"판사":"x",j]);if(mid)P["판사"]=j}
+ const cl=person({cloth:0x34495e,seat:1,label:"서기"});cl.position.set(-4.4,0,-5.9);A(box(2,.8,1,wd,-4.4,.4,-5.1),cl);P["서기"]=cl;ALL.push(["서기",cl]);
+ const wt=person({cloth:0x8a7a2a,label:"증인"});wt.position.set(5,0,-5.4);wt.rotation.y=Math.PI;A(box(1.2,1.1,.8,wd,5,.55,-6.2),wt);P["증인"]=wt;ALL.push(["증인",wt]);
+ [-1,1].forEach(s=>{const x=s*3.6;A(box(3.8,.8,1.1,wd,x,.4,-2),box(.55,.38,.05,0x111111,x,1.0,-2.2),box(.48,.3,.02,0xdfeaff,x,1.0,-2.17))});
+ D[mode].ppl.forEach(([nm,col])=>{if(["판사","증인","서기"].includes(nm))return;const L=nm==="원고"||nm==="검사",x=L?-3.4:(nm==="변호인"?4.8:2.6),p=person({cloth:col,label:nm,seat:1,stand:1,glass:nm==="변호인"});p.position.set(x,0,-.9);p.rotation.y=Math.PI+(L?-.2:.2);A(p,box(.6,.1,.55,pink,x,.5,-.9),box(.6,.85,.1,pink,x,.95,-.45));P[nm]=p;ALL.push([nm,p])});
+ A(box(W*2,1,.2,wd,0,.5,1.9),box(W*2,.1,.3,w2,0,1.05,1.9));const rl=lab("기자석",1.6);rl.position.set(-W*.55,1.5,1.9);A(rl);
+ const ch=[];for(let r=0;r<3;r++)for(let k=-5;k<=5;k++){const x=k*1.25;if(Math.abs(x)<1.7)continue;const z=3.6+r*2.1;A(box(.8,.12,.7,0xb88a8c,x,.45,z),box(.8,.85,.12,0xb88a8c,x,.9,z+.34));ch.push([x,z])}
+ for(let i=0;i<9;i++){const [x,z]=ch.splice(Math.floor(rnd()*ch.length),1)[0],a=person({cloth:pk(CLO),seat:1});a.position.set(x,0,z);a.rotation.y=Math.PI;A(a);ALL.push(["x",a])}
+ gav=box(.4,.12,.12,0x3b2a1a,.9,1.18,-6.9);A(gav);
+ ring=new THREE.Mesh(new THREE.RingGeometry(.55,.75,32),new THREE.MeshBasicMaterial({color:0xffe14d,side:2}));ring.rotation.x=-Math.PI/2;ring.visible=false;A(ring);
+ mark=new THREE.Mesh(new THREE.ConeGeometry(.2,.4,4),new THREE.MeshBasicMaterial({color:0x35e07a}));mark.rotation.x=Math.PI;A(mark);
+ SC.add(room);tower.forEach((m,i)=>m.material.emissive.setHex(i===c?0xffcc33:0))}
+
+function init(){
+ SC=new THREE.Scene();SC.background=new THREE.Color(0x9ed0f5);CAM=new THREE.PerspectiveCamera(62,2,.1,200);
+ R=new THREE.WebGLRenderer({canvas:$("cv"),antialias:true});
+ amb=new THREE.AmbientLight(0xffffff,.7);dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(5,10,8);SC.add(amb,dl);
+ sun=new THREE.Mesh(new THREE.SphereGeometry(2,16,12),new THREE.MeshBasicMaterial({color:0xffd23f}));moon=new THREE.Mesh(new THREE.SphereGeometry(1.5,16,12),new THREE.MeshBasicMaterial({color:0xe8e8ff}));SC.add(sun,moon);
+ for(let i=0;i<3;i++){const m=box(3,1.4,3,0xb9b3a6,-14,.7+i*1.5,-3);m.material=new THREE.MeshLambertMaterial({color:0xb9b3a6,emissive:0});SC.add(m);tower.push(m);const l=lab(["1심","2심","3심"][i],1.6);l.position.set(-14,.7+i*1.5,-1.3);SC.add(l)}
+ tok=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),new THREE.MeshBasicMaterial({color:0xff4d6d}));SC.add(tok);
+ const cv=$("cv");let dn=null;cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointerup=()=>dn=null;
+ cv.onpointermove=e=>{if(!dn)return;const dx=e.clientX-dn[0],dy=e.clientY-dn[1];if(POV){yaw=Math.max(-1.6,Math.min(1.6,yaw-dx*.005));pit=Math.max(-.6,Math.min(.6,pit-dy*.004))}else{yaw=Math.max(-1.6,Math.min(1.6,yaw-dx*.006));pit=Math.max(.15,Math.min(1.1,pit+dy*.004))}dn=[e.clientX,e.clientY]};
+ $("h5").onclick=()=>{const o=$("ov");o.classList.toggle("hide");$("h5").textContent=o.classList.contains("hide")?"📜 패널 펴기":"📜 패널 접기"};
+ $("h4").onclick=()=>{POV=!POV;yaw=POV?0:.5;pit=POV?0:.45;tcur=null;$("h4").textContent=POV?"👁️ 1인칭 · 눌러서 관전 시점":"🎥 관전 · 눌러서 1인칭"};
+ requestAnimationFrame(loop)}
+function tlay(){SC.children.filter(o=>o.userData.tl).forEach(o=>SC.remove(o));const n=G.st.length;G.st.forEach((s,i)=>{const c=box(.8,.3,.8,[0x2f5fbf,0x2f9a5a,0xc2403a][s[1]],-6+i*(12/(n-1)),.15,8);c.userData.tl=1;SC.add(c)})}
+const V1=new THREE.Vector3(),V2=new THREE.Vector3(),wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function loop(t){requestAnimationFrame(loop);if(!R||$("game").classList.contains("hide")||!room)return;const T=t/1000,cv=$("cv"),w=cv.clientWidth,h=cv.clientHeight;
+ if(cv.width!==Math.round(w*devicePixelRatio)){R.setPixelRatio(devicePixelRatio);R.setSize(w,h,false);CAM.aspect=w/h;CAM.updateProjectionMatrix()}
+ vis+=(G.day-vis)*.025;const th=vis*.12+.9,s=Math.sin(th),k=Math.max(0,Math.min(1,s*1.6+.4));
+ SC.background.setRGB(.04+.58*k,.06+.76*k,.18+.8*k);amb.intensity=.3+.5*k;dl.intensity=.25+.6*k;
+ sun.position.set(Math.cos(th)*22,s*16+1,-18);moon.position.set(-Math.cos(th)*22,-s*16+1,-18);
+ const d=Math.round(vis);if(d!==lastDay){lastDay=d;$("h1").textContent=`📅 사건 후 ${d}일 (${(d/30).toFixed(1)}개월) ${s>0?"☀️":"🌙"}`}
+ const spP=P[sp],me=P[role]||P["판사"],fb=P["원고"]||P["검사"]||P["판사"];
+ ALL.forEach(([n,p],i)=>{const u=p.userData,act=n===sp;
+  if(u.stand&&u.seat){const tb=act?0:-.45;u.b.position.y+=(tb-u.b.position.y)*.12;u.lg.visible=u.b.position.y>-.25}
+  let tp=act?(P["판사"]===p?me:P["판사"]):spP;if(!tp||tp===p)tp=fb;
+  tp.getWorldPosition(V2);const want=Math.max(-1.1,Math.min(1.1,wr(Math.atan2(V2.x-p.position.x,V2.z-p.position.z)-p.rotation.y)));
+  u.hg.rotation.y+=(want-u.hg.rotation.y)*.06;u.hg.rotation.x=Math.sin(T*1.2+u.seed)*.02;
+  u.mo.scale.y=act?.5+Math.abs(Math.sin(T*13+i))*1.8:1;
+  u.eyes.forEach(e=>e.scale.y=Math.sin(T*.9+u.seed)>.985?.1:1);
+  u.arms[0].rotation.x=u.seat?-.8:-.05;u.arms[1].rotation.x=act?-.5+Math.sin(T*3+i)*.35:(u.seat?-.8:-.05)});
+ ring.visible=!!spP;if(spP)ring.position.set(spP.position.x,spP.position.y+.03,spP.position.z);
+ me.visible=!POV;mark.visible=!POV;mark.position.set(me.position.x,me.position.y+2.9+Math.sin(T*3)*.1,me.position.z);
+ if(gT>0){gT-=.02;gav.rotation.z=-Math.abs(Math.sin(gT*14))*gT*1.4}
+ const tl=SC.children.filter(o=>o.userData.tl);if(tl[G.i])tok.position.lerp(new THREE.Vector3(tl[G.i].position.x,.8,8),.08);
+ const hs=spP&&spP!==me?spP:(P["판사"]===me?fb:P["판사"]);
+ if(POV){me.userData.hg.getWorldPosition(V2);hs.userData.hg.getWorldPosition(V1);tcur=(tcur||V1.clone()).lerp(V1,.05);
+  const dx=tcur.x-V2.x,dy=tcur.y-V2.y,dz=tcur.z-V2.z,ay=Math.atan2(dx,dz)+yaw,ap=Math.atan2(dy,Math.hypot(dx,dz))+pit;
+  CAM.position.copy(V2);CAM.lookAt(V2.x+Math.sin(ay)*Math.cos(ap),V2.y+Math.sin(ap),V2.z+Math.cos(ay)*Math.cos(ap))}
+ else{const R0=[13,15,19][G.c],tg=new THREE.Vector3(0,1.4,-2);tg.lerp(hs.position,.25);tcur=(tcur||tg.clone()).lerp(tg,.04);
+  CAM.position.set(tcur.x+Math.sin(yaw)*Math.cos(pit)*R0,tcur.y+Math.sin(pit)*R0,tcur.z+Math.cos(yaw)*Math.cos(pit)*R0+3);CAM.lookAt(tcur)}
+ R.render(SC,CAM)}
+
+/* ---------- game ---------- */
+function busy(v){$("load").classList.toggle("hide",!v);$("send").disabled=v;document.querySelectorAll("#chs button").forEach(b=>b.disabled=v)}
+let OFF=false;
+const NM=["김민준","이서연","박지호","최유진","정하은","강도윤","조수아","윤태영"];
+const TOP={civil:[["중고거래 앱 사기","저는 중고거래 앱에서 {M}만 원짜리 노트북을 샀습니다. 돈을 보냈는데 {N}씨는 물건을 보내지 않고 연락을 끊었습니다. 돈을 돌려받고 싶습니다."],["전세 보증금 반환","저는 {N}씨 집에서 2년 전세로 살았습니다. 계약이 끝났는데 보증금 {M}0만 원을 돌려주지 않습니다."],["층간소음 손해배상","윗집 {N}씨의 밤늦은 소음 때문에 저는 잠을 못 자고 병원 치료까지 받았습니다. 치료비와 위자료 {M}만 원을 요구합니다."],["전동킥보드 사고","저는 횡단보도를 건너다 {N}씨의 전동킥보드에 부딪혀 다쳤습니다. 치료비 {M}만 원을 청구합니다."],["AI 그림 저작권","제가 그린 그림을 {N}씨가 AI에 학습시켜 비슷한 그림을 팔았습니다. 판매 중지와 {M}만 원 배상을 요구합니다."],["배달앱 거짓 리뷰","저는 배달앱으로 가게를 운영합니다. {N}씨가 거짓 별점 테러 리뷰를 남겨 매출이 절반으로 줄었습니다. 손해 {M}만 원을 배상받고 싶습니다."],["온라인 쇼핑 환불 거부","저는 온라인 쇼핑몰에서 {M}만 원짜리 제품을 샀는데 불량이었습니다. {N}씨의 쇼핑몰은 환불을 거부했습니다. 대금을 돌려받고 싶습니다."],["SNS 명예훼손","{N}씨가 SNS에 저를 사기꾼이라는 거짓 글을 올려 저는 일자리를 잃었습니다. 위자료 {M}만 원을 청구합니다."],["가상자산 투자 사기","저는 {N}씨의 말을 믿고 가상자산에 {M}만 원을 맡겼지만 돌려받지 못했습니다. 투자금 반환을 요구합니다."],["인테리어 공사 하자","저는 {N}씨에게 집 공사를 맡겼는데 곳곳에 누수와 균열이 생겼습니다. 보수비 {M}만 원을 청구합니다."]],
+crim:[["중고거래 사기","저는 검사입니다. 피고인 {N}씨는 중고거래 앱에 가짜 물건 글을 올려 피해자에게 {M}만 원을 받아 가로챘습니다. 사기 혐의로 기소합니다."],["SNS 허위사실 유포","저는 검사입니다. 피고인 {N}씨는 SNS에 이웃 가게가 위생 불량이라는 거짓 글을 올려 영업을 방해했습니다. 업무방해와 명예훼손으로 기소합니다."],["전동킥보드 음주운전","저는 검사입니다. 피고인 {N}씨는 술을 마시고 전동킥보드를 타다 적발되었습니다. 도로교통법 위반으로 기소합니다."],["보이스피싱 가담","저는 검사입니다. 피고인 {N}씨는 높은 알바비를 약속받고 보이스피싱 피해금 {M}만 원을 전달했습니다. 사기 가담 혐의로 기소합니다."],["악성 댓글","저는 검사입니다. 피고인 {N}씨는 온라인 방송 진행자에게 한 달 넘게 모욕적인 댓글을 달았습니다. 모욕과 명예훼손으로 기소합니다."],["스토킹","저는 검사입니다. 피고인 {N}씨는 헤어진 상대에게 거절에도 수십 번 연락하고 집 앞에서 기다렸습니다. 스토킹처벌법 위반으로 기소합니다."],["개인정보 불법 수집","저는 검사입니다. 피고인 {N}씨는 앱 회원 정보를 몰래 빼내 팔았습니다. 개인정보보호법 위반으로 기소합니다."],["가상자산 투자 사기","저는 검사입니다. 피고인 {N}씨는 코인으로 큰 수익을 약속하며 {M}만 원을 받아 가로챘습니다. 사기 혐의로 기소합니다."],["직장 내 폭행","저는 검사입니다. 피고인 {N}씨는 회식 자리에서 동료를 밀쳐 다치게 했습니다. 폭행·상해 혐의로 기소합니다."]]};
+const C1=["내 주장을 뒷받침하는 증거를 차분히 내놓는다","상대 말의 모순을 짚는다","서로 양보하는 화해를 제안한다","화가 나서 큰 소리로 따진다"],C2=["양쪽 말을 공평하게 끝까지 듣는다","증거를 꼼꼼히 확인하라고 한다","화해를 권고한다","한쪽 편을 들어 말한다"],CD=[10,7,3,-10],DC=["기한 안에 불복하여 항소(상고)한다","결과를 받아들이고 여기서 끝낸다"];
+const JL=["재판장입니다. 양측은 차분히 진술해 주세요.","증거를 확인하겠습니다. 계속하세요.","양측의 주장을 잘 들었습니다.","다음 절차로 넘어가겠습니다."];
+function lch(s){const dec=/항소|상고/.test(s[0]);return role==="판사"?C2:dec?DC:C1}
+function localStart(kw,op){OFF=true;const n=pick(NM),m=(Math.floor(Math.random()*18)+2)*50;let [t,f]=pick(TOP[mode]);if(kw){const tk=kw.split(/[\s,]+/).filter(x=>x.length>1),hit=TOP[mode].filter(([a,b])=>tk.some(x=>(a+b).includes(x)));if(hit.length)[t,f]=pick(hit);else{t=kw+" 사건";f=mode==="civil"?`저는 "${kw}" 문제로 {N}씨와 다투게 되었습니다. 약속과 다르게 되어 {M}만 원의 손해를 입었고, 책임을 묻고 싶습니다.`:`저는 검사입니다. 피고인 {N}씨는 "${kw}"와 관련된 행위로 피해를 입혔다고 판단되어 기소합니다. 피해 규모는 약 {M}만 원입니다.`}}
+ G.opp=n;return{title:t,facts:f.replace(/\{N\}/g,n).replace(/\{M\}/g,m),scene:`나는 ${role}으로 법정에 섰다. ${G.st[0][0]} 단계가 시작됐다. ${G.st[0][3]}`,speaker:op,speech:"재판을 시작하겠습니다. 사건을 설명해 주세요.",tip:G.st[0][3],choices:lch(G.st[0])}}
+function localAct(a,s,last,nx){const all=C1.concat(C2),i=all.indexOf(a),dec=/항소|상고/.test(s[0]),stop=dec&&role!=="판사"&&(a===DC[1]||/포기|안 한다|하지 않|받아들/.test(a));
+ let d=dec&&i<0&&!stop?0:i>=0?CD[i%4]:Math.floor(Math.random()*13)-3;if(dec&&role!=="판사")d=0;
+ const sc=Math.max(0,Math.min(100,G.score+d)),w=sc>=60?"내 쪽이 유리한":sc>=40?"일부만 인정되는":"내 쪽에 불리한";
+ const v=()=>({title:stop?"판결 확정":"최종 결과",body:`${G.title} 사건은 ${w} 결론으로 끝났어요. ${stop?"불복 기간 안에 항소·상고하지 않아 판결이 그대로 확정됐어요.":"3심제에서 1·2심은 사실을 살피는 사실심이고, 3심 대법원은 법 적용만 보는 법률심이에요."} 항소 기한은 민사 2주, 형사 7일이라는 점도 기억해요!`});
+ const r={outcome:`나는 "${a}"라고 말했다. ${d>5?"법정의 분위기가 내게 유리해졌다.":d>=0?"별다른 반응 없이 재판이 이어졌다.":"재판부의 표정이 굳어졌다."}`,delta:d,speaker:pick(["판사","증인",mode==="civil"?"피고":"검사"]),speech:pick(JL),tip:s[3],end:stop,verdict:null};
+ if(stop||last)r.verdict=v();else{r.scene=`내 역할은 ${role}. ${nx[0]} 단계가 시작됐다. ${nx[3]}`;r.choices=lch(nx)}
+ return r}
+async function ai(p){if(typeof claude==="undefined"||!claude.use)throw{off:1};const s=await claude.use("sample");if(!s)throw{off:1};return await s.json(p,{cache:false})}
+function seen(){try{return JSON.parse(localStorage.getItem("seen4")||"[]")}catch(e){return[]}}
+function rem(t){try{localStorage.setItem("seen4",JSON.stringify(seen().concat(t).slice(-20)))}catch(e){}}
+function hud(){const s=G.st[G.i];$("h2").textContent=`🏛️ ${CN[s[1]]}`;$("h3").textContent=`🎯 판세 ${G.score}점 · ${G.i+1}/${G.st.length}단계`}
+function show(sc,ch,tip,spk,sph){const s=G.st[G.i];G.c=s[1];if(G.builtC!==G.c){build(G.c);G.builtC=G.c}tlay();sp=spk&&P[spk]?spk:"판사";const sb=$("sb");sb.classList.toggle("hide",!sph);sb.textContent=sph?`🗣️ ${sp}${sp===role?"(나)":""}: “${sph}”`:"";hud();$("ov").scrollTop=0;$("ov").classList.remove("hide");$("h5").textContent="📜 패널 접기";
+ $("sn").textContent=`단계: ${s[0]} · 내 역할: ${role}`;$("sc").textContent=G.scene=sc;const t=$("tip");t.classList.toggle("hide",!tip);t.textContent="📘 "+(tip||s[3]);
+ const q=$("qz");q.textContent="";if(s[4]){q.classList.remove("hide");const b=document.createElement("b");b.textContent="🧩 미니 퀴즈: "+s[4][0];q.appendChild(b);s[4][1].forEach((o,k)=>{const x=document.createElement("button");x.className="ch";x.textContent=o;x.onclick=()=>{[...q.querySelectorAll("button")].forEach(y=>y.disabled=true);const ok=k===s[4][2];if(ok)G.score=Math.min(100,G.score+5);hud();const m=document.createElement("div");m.textContent=(ok?"⭕ 정답! +5점 ":"❌ 아쉬워요. ")+s[4][3];q.appendChild(m)};q.appendChild(x)})}else q.classList.add("hide");
+ const box2=$("chs");box2.textContent="";(ch||[]).forEach(x=>{const b=document.createElement("button");b.className="ch";b.textContent=x;b.onclick=()=>act(x);box2.appendChild(b)});busy(false)}
+const FMT=`JSON만 출력: {"outcome":"결과 3~4문장","delta":-15에서15 정수,"speech":"말하는 인물이 하는 1인칭 직접 대사 1~2문장","speaker":"지금 말하는 인물(예: 판사, 증인, 서기, 원고, 피고, 검사, 피고인, 변호인 중 하나)","tip":"심급제나 절차에 대한 쉬운 한 줄 상식","end":false,"verdict":null 또는 {"title":"","body":"6~8문장 결과와 배운 점"},"scene":"다음 단계 상황 3~4문장","choices":["서로 다른 전략 3~4개"]}`;
+const EZ="중학교 1학년이 이해하는 쉬운 말과 짧은 문장으로 쓴다. 어려운 법률 용어는 괄호로 뜻을 풀어 준다. 모든 서술은 내가 맡은 역할의 1인칭 시점으로 쓴다.";
+$("start").onclick=async()=>{
+ if(!mode||!role){$("err").textContent="재판 종류와 역할을 골라 주세요.";return}
+ $("err").textContent="사건을 만드는 중…";$("start").disabled=true;
+ G={mode,st:D[mode].st,i:0,c:0,score:50,day:0,hist:[],builtC:-1};vis=0;lastDay=-1;
+ const kw=$("kw").value.trim(),s0=G.st[0],opener=mode==="civil"?"원고":"검사";
+ const p=`한국 ${mode==="civil"?"민사":"형사"}재판 게임 진행자. ${EZ}
+재료: 분야=${kw||pick(CAT[mode])}, 분위기=${pick(ERA)}, 반전=${pick(TW)}, 난수=${Math.random().toString(36).slice(2,7)}. 배경은 반드시 현대 한국 사회(2020년대)로 하고, 스마트폰, SNS, 배달앱, 온라인 거래, AI 같은 요즘 생활이 드러나게 한다. 실제 한국 판례의 쟁점에서 영감을 얻되 인물과 사건은 모두 허구(실명 금지)로 새로 만든다. 최근 사건과 겹치지 않기: ${JSON.stringify(seen())}.
+플레이어 역할: ${role}. 첫 단계: ${s0[0]} (${s0[3]}).
+JSON만 출력: {"title":"사건명","facts":"${opener}가 법정에서 1인칭으로 사건을 설명하는 말 6~8문장 (예: 저는 ${opener} 아무개입니다…)","scene":"첫 단계 상황을 내 역할(${role})의 1인칭으로 3~4문장","speaker":"${opener}","speech":"${opener}의 첫 마디 1문장","tip":"쉬운 상식 한 줄","choices":["3~4개"]}`;
+ try{const r=await ai(p).catch(e=>{if(e&&e.off)return localStart(kw,opener);throw e});G.title=r.title;G.facts=r.facts;rem(r.title);$("ct").textContent=r.title;$("cd").open=true;$("cf").textContent=`🗣️ ${opener}${role===opener?"(나)":""}의 사건 설명:\n“${r.facts}”`;
+  $("setup").classList.add("hide");document.body.classList.add("ing");window.scrollTo(0,0);$("game").classList.remove("hide");if(!R)init();tcur=null;show(r.scene,r.choices,r.tip,r.speaker,r.speech)}
+ catch(e){$("err").textContent="오류: "+(e.message||e.code||"다시 시도해 주세요")}
+ $("start").disabled=false};
+$("send").onclick=()=>{const v=$("mine").value.trim();if(v){$("mine").value="";act(v)}};
+async function act(a){
+ busy(true);$("cd").open=false;const s=G.st[G.i],last=G.i>=G.st.length-1,nx=G.st[G.i+1];
+ const p=`한국 ${mode==="civil"?"민사":"형사"}재판 게임. ${EZ} 사건: ${G.title}. ${G.facts}
+플레이어 역할: ${role}. 현재 단계: ${s[0]} (${s[3]}). 상황: ${G.scene}. 최근 기록: ${JSON.stringify(G.hist.slice(-5))}. 판세 ${G.score}/100.
+플레이어 행동: "${a}"
+글쓰기 규칙: outcome과 scene은 내 역할(${role})의 1인칭("나는~")으로 쓰고, 다른 사람의 말은 speech에 그 사람의 1인칭 직접 대사로 쓴다. 선택지는 내가 하는 말이나 행동을 1인칭 말투로 쓴다.
+절차 규칙(기한, 무죄추정, 불이익변경금지, 사실심/법률심 등)에 맞는지 반영해 현실적으로 결과를 쓴다. "항소할까?/상고할까?" 단계에서 하지 않기로 하거나 기한을 놓치면 end를 true로 하고 판결 확정을 verdict에 쓴다. 판사 역할이면 판단의 논리와 공정함을 평가한다.
+${last?"마지막 단계다. 최종 판결과 이유를 verdict로 쓴다.":`다음 단계: ${nx[0]} (${nx[3]}). 그 새 상황과 선택지를 쓴다. 화해로 일찍 끝나면 end를 true로.`}
+${FMT}`;
+ try{const r=await ai(p).catch(e=>{if(e&&e.off)return localAct(a,s,last,nx);throw e});G.hist.push({s:s[0],a,o:r.outcome});G.score=Math.max(0,Math.min(100,G.score+(+r.delta||0)));
+  sp=P[r.speaker]?r.speaker:sp;const o=$("ob");o.classList.remove("hide");o.textContent=r.outcome+` (판세 ${r.delta>0?"+":""}${r.delta||0})`;
+  if(/선고|판결/.test(s[0])||r.end||last)gT=1;
+  if(last||r.end){hud();setTimeout(()=>fin(r.verdict||{title:"재판 끝",body:r.outcome}),1800);return}
+  G.i++;const nd=G.st[G.i][2];G.day+=nd;if(nd)o.textContent+=`\n⏳ ${nd}일이 흘렀어요…`;
+  show(r.scene,r.choices,r.tip,r.speaker,r.speech);window.scrollTo({top:0,behavior:"smooth"})}
+ catch(e){busy(false);$("ob").classList.remove("hide");$("ob").textContent="오류: "+(e.message||e.code||"다시 시도해 주세요")}}
+function fin(v){document.body.classList.remove("ing");$("game").classList.add("hide");$("end").classList.remove("hide");$("vt").textContent=(v.title||"최종 결과")+` · 판세 ${G.score}점 · 총 ${G.day}일`;$("vb").textContent=v.body||""}
+$("again").onclick=()=>{document.body.classList.remove("ing");$("end").classList.add("hide");$("setup").classList.remove("hide");$("ob").classList.add("hide");$("err").textContent="";window.scrollTo(0,0)};
+</script>
+</body>
+</html>

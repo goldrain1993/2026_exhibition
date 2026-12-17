@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f2ec">
+<title>신정중 바이브 코딩 작품 전시관</title>
+<style>
+:root{--side:#f4f2ec;--ink:#1f1e1b;--sub:#77736b;--line:#e0dbd0;--accent:#d97757;--sel:#e8e3d7;--thumb:#e2ddd1;--sw:320px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#fff;color:var(--ink);
+  font:16px/1.45 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#app{display:flex;height:100%}
+aside{width:var(--sw);flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin .25s}
+body.collapsed aside{margin-left:calc(-1 * var(--sw) - 1px)}
+header{padding:18px 16px 10px}
+h1{margin:0;font-size:19px;line-height:1.25;font-weight:800}
+#sub{margin:4px 0 0;font-size:13px;color:var(--sub)}
+.row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 11px;font-size:13px;min-height:36px}
+.pill:active{background:var(--sel)}
+
+#list{flex:1;overflow-y:auto;padding:0 10px 24px;-webkit-overflow-scrolling:touch}
+.item{display:block;width:100%;text-align:left;border:2px solid transparent;background:transparent;border-radius:14px;padding:10px 10px 12px;margin-top:4px}
+.item.on{background:var(--sel);border-color:var(--accent)}
+.th{position:relative;width:100%;aspect-ratio:49/40;border-radius:10px;overflow:hidden;background:var(--thumb)}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.num{position:absolute;left:8px;top:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:800;border-radius:12px;padding:2px 9px}
+.tags{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.tag{background:rgba(20,20,24,.78);color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 7px}
+.t{margin-top:8px;font-size:16px;font-weight:800;line-height:1.3}
+.a{margin-top:2px;font-size:13px;color:var(--sub)}
+.d{margin-top:5px;font-size:13px;line-height:1.5;color:#4a4740;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item.on .d{-webkit-line-clamp:unset;display:block}
+
+main{flex:1;position:relative;background:#fff}
+#view{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#reopen{position:absolute;left:12px;top:12px;z-index:5;display:none;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+body.collapsed #reopen{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <header>
+      <h1>신정중 바이브 코딩 작품 전시회</h1>
+      <p id="sub">작품을 눌러 직접 체험해 보세요 · 총 <b id="count"></b>개 작품</p>
+      <div class="row">
+        <button class="pill" id="home">↻ 시작화면으로</button>
+        <button class="pill" id="fold">◀ 접기</button>
+        <button class="pill" id="full">⛶ 전체</button>
+      </div>
+    </header>
+    <div id="list"></div>
+  </aside>
+  <main>
+    <iframe id="view" allow="autoplay; fullscreen; camera; microphone; gamepad; clipboard-write; accelerometer; gyroscope" allowfullscreen></iframe>
+    <button class="pill" id="reopen">☰ 작품 목록</button>
+  </main>
+</div>
+
+<script>
+{
+/* 작품 목록 — 순서가 곧 번호(완성도 순). file: works 폴더 안 파일 또는 인터넷 주소
+   pad: 태블릿용 조작 패드가 들어간 작품, cam: 카메라를 쓰는 작품 */
+const WORKS = [
+  {file:'rich-get-richer', title:'부익부 빈익빈', by:'30712 임형진',
+   desc:'K자형 양극화가 심해진 나라의 대통령이 되어 해마다 정책 카드를 내고 세율·지원금을 직접 정합니다. 3D로 된 나라를 돌아다니며 국민의 목소리를 듣고, 격차를 줄이면서 나라를 키워 보세요.'},
+  {file:'mars-terraform', title:'화성 테라포밍 3D — 붉은 행성의 초록', by:'10811 이찬우',
+   desc:'오염된 지구를 떠나 화성에 기지를 세우고, 자원을 캐고 건물을 지어 기온·대기·산소·물을 바꿔 가며 화성을 초록 행성으로 만드는 건설 게임입니다. 외계 생명체의 침입도 막아야 해요.'},
+  {file:'space-science', title:'우주·지구과학·생명과학 통합 시뮬레이터', by:'10215 조민혁',
+   desc:'태양의 연주운동, 2029 개기월식·2035 개기일식, 3D 천체관측, 화성 역행운동, 공진화, 고생대 생태계까지 6가지 과학 시뮬레이션을 한곳에 모았습니다. 카드를 골라 실행하고 🏠 홈으로 돌아와 다른 실험을 할 수 있어요.', pad:1},
+  {file:'korea-defense', title:'한반도 방어전', by:'10612 정여준 · 10608 오승우',
+   desc:'한반도 지도 위에 육군·해군·공군 전력과 레이더·미사일을 배치해 몰려오는 공격을 막아 내는 디펜스 게임입니다. 예산과 경제를 관리하며 웨이브를 버텨 보세요.'},
+  {file:'iron-1936', title:'강철의 서사시 1936', by:'10706 김재민',
+   desc:'185개가 넘는 지역으로 나뉜 세계지도 위에서 1936년의 한 나라를 골라 외교·경제·군사를 지휘하는 대전략 시뮬레이션입니다. 부대를 고른 뒤 조작 패드의 [우클릭]을 누르고 목적지를 터치하면 이동 명령이 내려집니다.', pad:1},
+  {file:'voxel-commons', title:'Voxel Commons — 코딩 교육 마인크래프트', by:'10916 한건우',
+   desc:'도시나 마을이 무작위로 생성되는 블록 세상에서 직접 건물을 짓고, AI 건축 모드에서 AI에게 건축을 부탁하거나 설계도·피드백을 받을 수 있습니다. 화면의 조이스틱과 점프 버튼으로 움직여요.'},
+  {file:'wildfire-tcs', title:'대한민국 산불 정찰 및 진압 작전 통제소', by:'10107 민태희',
+   desc:'정찰 드론을 띄워 백두대간의 발화 지점을 찾아내고, 기상과 예산 속에서 소방차·진화헬기·특수진화대를 지휘해 산불을 끄는 작전 시뮬레이션입니다. 화면의 가상 패드로 드론을 조종해요.'},
+  {file:'biome-13', title:'13대 바이옴 3D 생태계', by:'11015 최우람',
+   desc:'55종의 동물이 사는 13개 기후대(바이옴) 생태계를 3D로 관찰하는 시뮬레이션입니다. 먹이사슬·무리 짓기·낮밤이 실시간으로 돌아가고, 동물에 빙의해 직접 조종할 수도 있어요(먹이 먹기는 조작 패드의 E).', pad:1},
+  {file:'star-camp', title:'천체 관측 3D 시뮬레이터 — 사천 5901 캠핑장', by:'10229 임진주 · 10215 조민혁',
+   desc:'4단계 망원경을 차례로 사서 조립하고, 1월 한반도의 실제 밤하늘에서 파인더로 별·성운·은하를 찾아 천체 사진을 찍는 과학 탐구 게임입니다. 화면의 방향 패드로 망원경을 움직여요.'},
+  {file:'green-valley', title:'그린밸리 에코 빌딩: 500원의 기적', by:'11122 권지우',
+   desc:'스모그에 갇힌 도시의 낡은 상가를 단돈 500원으로 시작해 친환경 랜드마크로 키우는 경영 게임입니다. 태양광·단열 같은 친환경 설비를 하나씩 업그레이드하며 건물을 바꿔 나가요.'},
+  {file:'age-of-nations', title:'에이지 오브 네이션', by:'10204 김수한 · 10230 장은주',
+   desc:'나라 이름과 국민 수를 정하고 석기시대부터 미래 문명까지 100가지 역사적 갈림길에서 선택하며 3D 섬 위의 문명을 키우는 시뮬레이션입니다. 두 손가락으로 확대·축소할 수 있어요.', pad:1},
+  {file:'school-entry', title:'학교 출입안전 설계 연구소', by:'10713 유진혁',
+   desc:'학교 지도 위에 출입 확인 센서와 절차를 설계해 외부인 출입 같은 이상 상황을 잡아내는 실습입니다. 사람의 외모로 의도를 추측하지 않고, 최종 판단은 사람이 한다는 원칙을 담았어요.'},
+  {file:'zero-waste-lunch', title:'오늘의 잔반 제로 챌린지 3D', by:'11122 권지우 · 11126 김지윤 · 11130 박설아 · 11133 장나경',
+   desc:'3D 급식실의 배식 담당이 되어 학생마다 알맞은 양을 배식하고, 남길 것 같은 메뉴는 협상으로 줄이며 잔반을 0으로 만드는 게임입니다. 중간중간 음식물 쓰레기 퀴즈도 나와요.'},
+  {file:'ocean-3d', title:'바닷속 생태계 3D 시뮬레이터', by:'10731 장혜원 · 10725 박정윤',
+   desc:'수온·수심·산성도·염분·해류·오염도를 조절하면 바닷속 산호와 물고기들이 어떻게 변하는지 3D로 관찰하는 시뮬레이션입니다. 먹이 투하, 산호 복원 같은 개입도 해 볼 수 있어요.'},
+  {file:'busan-shark', title:'부캉이 피하기 3D — 서퍼 에디션', by:'11102 김민서',
+   desc:'서핑보드를 타고 달리며 바다에서 덮쳐 오는 부캉이를 좌우 이동·점프·숙이기로 피하는 3D 달리기 게임입니다. 화면 아래 버튼으로 조작하고, 상점과 랭킹도 있어요.'},
+  {file:'plastic-zero', title:'플라스틱 제로 24시 편의점', by:'10932 장서은',
+   desc:'동네 편의점 점장이 되어 손님에게 다회용기를 권하고, 리필 코너와 분리배출을 관리하며 동네 플라스틱 오염도를 15% 아래로 낮추는 제로 웨이스트 경영 게임입니다.'},
+  {file:'phishing-guard', title:'PHISHING GUARD AI', by:'최재원',
+   desc:'가족 스마트폰으로 들어오는 문자·메신저 속 의심스러운 단서를 찾아 눌러 스미싱과 피싱을 걸러 내는 보안 훈련 게임입니다. 판단을 이어 갈수록 보안 등급이 올라가요.'},
+  {file:'ai-shield', title:'AI 보이스피싱·딥페이크 방화벽 연구소', by:'11135 최은서',
+   desc:'통신사 보안 관제소에서 여러 센서의 기준값과 조건을 설계해, 보이스피싱·딥페이크 통화는 막고 정상 통화는 통과시키는 시뮬레이터입니다. 3D 통신망에서 결과를 확인해요.', pad:1},
+  {file:'louvre-aegis', title:'LOUVRE AEGIS: 보안 탐지 시스템', by:'10728 오서연 · 10715 정예현 · 10705 김시훈',
+   desc:'1911년 모나리자 도난 사건을 계기로, 루브르 박물관에 레이저·AI CCTV·압력 매트 같은 탐지 장치를 배치해 절도범을 막는 보안 전략 게임입니다.', pad:1},
+  {file:'part-time-life', title:'PART-TIME LIFE: 알바 인생', by:'10621 구민서 · 10635 황지민',
+   desc:'자취방에서 10만 원으로 시작해 아르바이트를 구하고, 체력·피로·월세를 관리하며 1,000만 원을 모으는 3D 생활 시뮬레이션입니다.'},
+  {file:'assembly-history', title:'대한민국 국회 역사관: 의장의 시간', by:'10709 박제은',
+   desc:'1970년부터 2026년까지 국회의 주요 장면으로 시간 여행을 떠나, 국회의장이 되어 그 시대의 안건을 직접 판단해 보는 역사 시뮬레이션입니다.'},
+  {file:'bee-orchard', title:'꿀벌 과수원', by:'10733 정하린',
+   desc:'꿀벌을 길러 꽃가루받이를 돕고, 과일나무와 클로버를 심어 수확·토종 능금 보존·생태 안정도라는 세 가지 목표를 이루는 생태 경영 게임입니다.'},
+  {file:'island-survival', title:'무인도 극한 생존 시뮬레이션', by:'10724 박서현 · 10721 강정은',
+   desc:'하루 세 번의 행동력을 나눠 쓰며 배고픔·출혈·열병·멘탈을 버티고, 불 피우기·거울 신호 같은 미니게임으로 구조를 기다리는 하드코어 생존 게임입니다.'},
+  {file:'driver-monitor', title:'AI 졸음운전 방지 시스템 (DMS)', by:'10526 박서윤',
+   desc:'눈 감김·하품·고개 떨굼을 분석해 졸음운전을 단계별로 경고하는 시스템입니다. 시뮬레이션 모드로 체험하거나, [실제 웹캠 AI]로 카메라에 얼굴을 비춰 볼 수 있어요.', cam:1},
+  {file:'airport-security', title:'AI 공항 보안검색 시뮬레이터', by:'10907 박준수',
+   desc:'반입 금지 물품의 기준과 경보 조건을 직접 정해, X-ray 검색대를 지나는 가방 속 위험물을 AI가 얼마나 잘 잡아내는지 실험하는 시뮬레이터입니다.'},
+  {file:'https://check-yourskin.netlify.app/', thumb:'skin-check', title:'피부 체크 v5', by:'10707 김정운',
+   desc:'이름·나이·관심 부위를 입력하고 카메라로 얼굴을 비추면 피부 상태 점수와 관리 팁을 알려 주는 웹앱입니다. 결과는 참고용이며 영상은 저장되지 않아요.', cam:1},
+  {file:'life-game', title:'인생게임', by:'10213 장현수',
+   desc:'운명의 룰렛으로 출생 배경이 정해지고, 나이마다 찾아오는 선택지를 고르며 행복·건강·능력·돈을 관리해 나만의 인생을 살아 보는 시뮬레이터입니다.'},
+  {file:'smart-recycling', title:'스마트 분리수거 연구소', by:'11105 반재현 · 11128 노하율',
+   desc:'센서를 직접 설치하고 기준값과 조건을 설계해 재활용 쓰레기와 일반 쓰레기를 자동으로 나누는 프로그램입니다. 헷갈리는 함정 쓰레기까지 정확히 골라내 보세요.'},
+  {file:'jeonse-fraud', title:'전세사기 탐지 시뮬레이터', by:'10116 최우재 · 10125 박서윤',
+   desc:'전세금 비율, 집주인의 빚과 체납 세금 같은 위험 기준을 정해 매물 5채 중 전세사기 집 한 곳만 정확히 골라내는 판별 게임입니다.'},
+  {file:'scale-tilt', title:'저울의 기울기', by:'11109 윤주원',
+   desc:'가상의 보리아 공화국 최고재판소장 탄핵심판의 재판관이 되어, 증거 기준을 정해 연습한 뒤 5일간의 대재판에서 파면·기각·각하를 결정하는 법정 시뮬레이션입니다.'},
+  {file:'birthrate', title:'저출산 연구소', by:'11115 장현겸',
+   desc:'아이를 망설이는 마을 부부 24쌍을 위해 출산 혜택의 기준을 설계하고, 15개월 동안의 결과를 데이터와 3D 리플레이로 확인하는 정책 시뮬레이션입니다.', pad:1},
+  {file:'class-president', title:'반장 생존 시뮬레이터', by:'10234 허지우',
+   desc:'중학교 2학년 3반 반장이 되어 3D 교실에서 친구들의 고민과 돌발 사건 10가지를 해결하는 게임입니다. 체력과 스트레스를 관리하며 하루를 버텨 보세요.'},
+  {file:'seoul-openworld', title:'활기찬 서울 대도시 3D 오픈월드', by:'11106 배현',
+   desc:'3D로 만든 서울 도심을 자유롭게 걷고 뛰고 날아다니는 오픈월드 탐험입니다. 화면을 한 번 터치해 시작하고, 손가락으로 끌면 시점이 돌아가요. 조작 패드로 이동·점프·비행(T)을 해요.', pad:1},
+  {file:'boardroom', title:'THE BOARDROOM — CEO 시뮬레이션', by:'10732 정예린',
+   desc:'대한민국 대표 기업의 회장이 되어 위기를 분석하고 전략을 골라 기업의 미래를 바꾸는 경영 의사결정 게임입니다.'},
+  {file:'orchard', title:'달콤한 과수원', by:'10225 오연서',
+   desc:'사과·복숭아·포도·망고 묘목을 사서 심고, 다 자란 열매를 제때 수확해 돈을 모으며 과수원을 넓혀 가는 경영 시뮬레이션입니다.'},
+  {file:'green-farm', title:'GREEN FARM 스마트팜 운영 센터', by:'10415 황예준',
+   desc:'온실의 온도·습도·조명 같은 환경을 직접 설정해 30일 동안 토마토를 길러 수확 목표를 이루는 스마트팜 운영 시뮬레이션입니다.'},
+  {file:'trial-4d', title:'4D 재판 게임: 3심제 모험', by:'10811 이찬우',
+   desc:'민사·형사 재판과 내 역할을 고르면 3D 법정에서 해와 달이 뜨고 지는 동안 1심부터 3심까지 재판이 이어지는 법 교육 게임입니다.'}
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const src = w => /^https?:/.test(w.file) ? w.file : 'works/' + w.file + '.html';
+const thumb = w => 'thumbs/' + (w.thumb || w.file) + '.jpg';
+let sel = -1;
+
+$('count').textContent = WORKS.length;
+$('list').innerHTML = WORKS.map((w, i) => `
+  <button class="item" data-i="${i}">
+    <div class="th">
+      <img src="${thumb(w)}" alt="" loading="lazy">
+      <span class="num">${i + 1}</span>
+      <span class="tags">${w.pad ? '<span class="tag">🎮 조작 패드</span>' : ''}${w.cam ? '<span class="tag">📷 카메라</span>' : ''}</span>
+    </div>
+    <div class="t">${esc(w.title)}</div>
+    <div class="a">${esc(w.by)}</div>
+    <div class="d">${esc(w.desc)}</div>
+  </button>`).join('');
+
+function select(i, force){
+  if (i < 0 || i >= WORKS.length) return;
+  if (i === sel && !force) return;
+  sel = i;
+  $('view').src = src(WORKS[i]);
+  document.querySelectorAll('.item').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+}
+
+$('list').addEventListener('click', e => { const b = e.target.closest('.item'); if (b) select(+b.dataset.i, true); });
+$('home').onclick = () => { if (sel >= 0) select(sel, true); };
+$('fold').onclick = () => document.body.classList.add('collapsed');
+$('reopen').onclick = () => document.body.classList.remove('collapsed');
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+  } catch(e) {}
+};
+select(0);
+}
+</script>
+</body>
+</html>

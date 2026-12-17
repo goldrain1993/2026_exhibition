@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>플라스틱 제로 24시 편의점</title>
+<meta name="claude:search" content="한국 편의점을 배경으로 한 제로 웨이스트 경영 시뮬레이션 게임입니다. 점장이 되어 손님에게 공유컵 대여와 일회용품 거절을 설득하고, 리필 미니게임과 분리배출을 관리해 동네 플라스틱 오염도를 낮춥니다. 초록과 주황의 24시 편의점 간판 느낌의 밝은 화면이며, 타이쿤이나 카페 운영 게임과 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --cvs-green:#00A651;--cvs-green-dark:#007A3D;--cvs-green-light:#E6F7EE;
+  --cvs-orange:#FF6B00;--cvs-orange-light:#FFF1E6;--cvs-navy:#1E293B;
+  --cvs-bg:#F1F5F9;--card-bg:#FFFFFF;--border-color:#CBD5E1;--danger:#E11D48;--sky:#0284C7;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Noto Sans KR',sans-serif;background-color:var(--cvs-bg);
+  background-image:radial-gradient(#CBD5E1 .8px,transparent .8px);background-size:22px 22px;
+  color:#0F172A;min-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;overflow-x:hidden
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:41;background:#fff}
+h1,h2,h3,h4,.font-title{font-family:'Jua','Noto Sans KR',sans-serif;letter-spacing:-.01em}
+:focus-visible{outline:3px solid var(--cvs-orange);outline-offset:2px}
+
+.btn-3d{border:none;cursor:pointer;font-family:'Jua','Noto Sans KR',sans-serif;transition:transform .1s ease,box-shadow .1s ease,filter .1s ease;box-shadow:0 3px 0 rgba(15,23,42,.25)}
+.btn-3d:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 5px 0 rgba(15,23,42,.25);filter:brightness(1.04)}
+.btn-3d:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 rgba(15,23,42,.25)}
+.btn-3d:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;background:#fff;border-bottom:3px solid var(--border-color);box-shadow:0 4px 12px rgba(15,23,42,.08)}
+.cvs-signboard{padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;transition:background .6s ease;border-bottom:4px solid var(--cvs-orange)}
+.sign-day{background:linear-gradient(90deg,#007A3D 0%,#00A651 60%,#10B981 100%);color:#fff}
+.sign-night{background:linear-gradient(90deg,#0F172A 0%,#1E293B 60%,#064E3B 100%);color:#fff}
+.neon-24h{background:#0F172A;color:#34D399;border:2px solid #34D399;box-shadow:0 0 10px rgba(52,211,153,.55),inset 0 0 6px rgba(52,211,153,.35);padding:2px 9px;border-radius:8px;font-family:'Jua',sans-serif;font-size:13px;letter-spacing:.04em}
+.hud-bar{max-width:1220px;margin:0 auto;padding:8px 12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.hud-card{background:#F8FAFC;border:2px solid #E2E8F0;border-radius:12px;padding:5px 9px;display:flex;align-items:center;gap:7px}
+.hud-card-eco{background:var(--cvs-green-light);border-color:#86EFAC}
+.hud-card-warn{background:#FFF1F2;border-color:#FECDD3}
+.hud-lbl{font-size:10.5px;color:#475569;font-weight:700;line-height:1.1}
+.hud-num{font-family:'Jua',sans-serif;font-size:15px;line-height:1.25}
+
+main{flex:1;max-width:1220px;width:100%;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.cvs-panel{background:var(--card-bg);border:2.5px solid var(--border-color);border-radius:20px;padding:14px;box-shadow:0 3px 10px rgba(15,23,42,.05)}
+.panel-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;margin-bottom:11px;border-bottom:2px solid #F1F5F9}
+.pos-counter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.pos-slot{border-radius:16px;padding:11px;min-height:245px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;position:relative;transition:all .14s ease}
+.pos-slot-empty{border:2px dashed #CBD5E1;background:#F8FAFC;align-items:center;justify-content:center;text-align:center;color:#94A3B8;cursor:default}
+.pos-slot-idle{background:#F8FAFC;border:2px solid #CBD5E1}
+.pos-slot-selected{background:#fff;border:3.5px solid var(--cvs-green);box-shadow:0 6px 16px rgba(0,166,81,.18);transform:translateY(-2px)}
+.pos-active-badge{position:absolute;top:-10px;left:12px;background:var(--cvs-green);color:#fff;font-family:'Jua',sans-serif;font-size:11px;padding:2px 9px;border-radius:999px}
+.cvs-floor-grid{display:grid;grid-template-columns:2.15fr 1fr;gap:12px}
+.showcase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.item-shelf-btn{background:#fff;border:2px solid #CBD5E1;border-radius:14px;padding:9px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:142px;position:relative;overflow:hidden}
+.item-shelf-btn.cold-case{background:linear-gradient(180deg,#F0F9FF 0%,#fff 45%);border-color:#7DD3FC}
+.item-shelf-btn.refill-station{background:linear-gradient(180deg,#ECFDF5 0%,#fff 45%);border-color:#6EE7B7}
+.side-stations{display:flex;flex-direction:column;gap:10px}
+.station-card{border-radius:18px;padding:12px;border:2.5px solid}
+.station-wash{background:#F0F9FF;border-color:#7DD3FC}
+.station-recycle{background:#FFFBEB;border-color:#FCD34D}
+.mini-slots-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.mini-box{background:#fff;border:1.5px dashed #94A3B8;border-radius:11px;padding:6px 4px;text-align:center;font-size:10.5px;color:#64748B;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mini-box.active-dirty{border:2px solid var(--sky);background:#E0F2FE;color:#0369A1;cursor:pointer;animation:pulseAnim 1.6s infinite}
+.mini-box.active-trash{border:2px solid var(--cvs-orange);background:#FFF7ED;color:#9A3412;cursor:pointer;animation:pulseAnim 1.6s infinite}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+
+nav{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:40;background:#fff;border-top:3px solid var(--border-color);padding:8px 12px}
+.nav-wrap{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.nav-tab{border:none;border-radius:13px;padding:9px 6px;font-family:'Jua','Noto Sans KR',sans-serif;font-size:14px;cursor:pointer;background:#E2E8F0;color:#334155;display:flex;align-items:center;justify-content:center;gap:5px;position:relative;transition:all .14s ease}
+.nav-tab.active{background:var(--cvs-green);color:#fff;box-shadow:0 3px 0 var(--cvs-green-dark)}
+
+.modal-overlay{position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.72);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:14px}
+.modal-overlay.show{display:flex}
+.modal-box{background:#fff;border:4px solid var(--cvs-green);border-radius:24px;max-width:520px;width:100%;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,.32);animation:popScale .26s cubic-bezier(.34,1.56,.64,1);max-height:92vh;overflow-y:auto}
+
+.cup-gauge{position:relative;width:106px;height:185px;margin:12px auto;border:4px solid #334155;border-radius:14px 14px 26px 26px;background:#F8FAFC;overflow:hidden}
+.cup-zone{position:absolute;left:0;right:0;background:rgba(0,166,81,.28);border-top:2.5px dashed var(--cvs-green-dark);border-bottom:2.5px dashed var(--cvs-green-dark);z-index:2}
+.cup-liquid{position:absolute;bottom:0;left:0;right:0;height:0%;z-index:1}
+
+/* 토스트는 하단 내비게이션 바로 위에 띄워 모바일에서 HUD를 가리지 않게 함 */
+#toast-container{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:65;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:92%;max-width:450px}
+.toast-msg{background:rgba(15,23,42,.94);color:#fff;border:2px solid var(--cvs-green);padding:8px 15px;border-radius:14px;font-size:13px;font-weight:700;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.22);animation:popScale .22s ease-out}
+.particle-txt{position:fixed;pointer-events:none;z-index:90;font-family:'Jua',sans-serif;font-size:15px;text-shadow:0 1px 2px #fff;animation:riseFade 1s ease-out forwards}
+
+@keyframes popScale{0%{opacity:0;transform:scale(.86) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes riseFade{0%{opacity:1;transform:translateY(0) scale(.95)}100%{opacity:0;transform:translateY(-46px) scale(1.2)}}
+@keyframes pulseAnim{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.hidden{display:none!important}
+
+@media (max-width:980px){
+  .hud-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pos-counter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cvs-floor-grid{grid-template-columns:1fr}
+  .showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .hud-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pos-counter-grid{grid-template-columns:1fr}
+  .showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  .nav-tab{font-size:12px;flex-direction:column;gap:2px;padding:7px 4px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- 시작 튜토리얼 -->
+<div id="intro-modal" class="modal-overlay show">
+  <div class="modal-box" style="max-width:570px;text-align:center;">
+    <div style="display:inline-flex;align-items:center;gap:6px;background:var(--cvs-green-light);color:var(--cvs-green-dark);font-family:'Jua',sans-serif;padding:4px 14px;border-radius:999px;font-size:13px;border:1.5px solid var(--cvs-green);margin-bottom:8px;">
+      <span>🏪</span> 한국식 24시 편의점 × 제로 웨이스트 경영 시뮬레이션
+    </div>
+    <h1 style="font-size:28px;color:#0F172A;margin-bottom:8px;">플라스틱 제로 24시 편의점</h1>
+    <p style="font-size:13.5px;color:#475569;line-height:1.6;margin-bottom:14px;">
+      한국의 편의점에서는 하루에만 수백만 개의 <strong>일회용 얼음컵, 비닐봉투, 도시락 용기</strong>가 버려집니다.<br>
+      동네 <strong>‘에코24 편의점’</strong>의 점장이 되어 손님을 설득하고, 동네 플라스틱 오염도를 <strong>15% 이하</strong>로 낮춰 <strong>모범 제로 웨이스트 편의점 인증</strong>을 받으세요!
+    </p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;margin-bottom:16px;">
+      <div style="background:var(--cvs-green-light);padding:10px;border-radius:14px;border:1.5px solid #86EFAC;">
+        <div class="font-title" style="font-size:14px;color:var(--cvs-green-dark);">1. POS 계산대 딜레마 선택</div>
+        <p style="font-size:12px;color:#1E293B;margin-top:3px;">손님에게 <strong>[공유컵·다회용기 보증금 대여]</strong>를 설득하거나 <strong>[일회용 거절]</strong>을 안내하세요. 일회용 봉투·용기를 그냥 주면 오염도가 급상승합니다!</p>
+      </div>
+      <div style="background:var(--cvs-orange-light);padding:10px;border-radius:14px;border:1.5px solid #FDBA74;">
+        <div class="font-title" style="font-size:14px;color:#9A3412;">2. 리필 코너와 세척·분리배출</div>
+        <p style="font-size:12px;color:#1E293B;margin-top:3px;">아이스 아메리카노·세탁세제는 눈금에 맞춰 리필하고, 반납된 공유용기 세척과 매장 분리배출함 라벨 제거를 관리하세요!</p>
+      </div>
+    </div>
+    <button onclick="startGame()" class="btn-3d" style="width:100%;background:var(--cvs-green);color:#fff;font-size:19px;padding:13px;border-radius:16px;">
+      🏪 24시 편의점 영업 시작하기 (Day 1)
+    </button>
+  </div>
+</div>
+
+<header>
+  <div id="cvs-signboard" class="cvs-signboard sign-day">
+    <div style="display:flex;align-items:center;gap:9px;">
+      <span class="neon-24h">24H OPEN</span>
+      <div>
+        <div style="display:flex;align-items:center;gap:7px;">
+          <span class="font-title" style="font-size:18px;">에코24 편의점</span>
+          <span id="hud-day" class="font-title" style="background:var(--cvs-orange);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px;">Day 1</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+          <div style="width:105px;height:7px;background:rgba(255,255,255,.28);border-radius:999px;overflow:hidden;">
+            <div id="hud-time-bar" style="width:0%;height:100%;background:#FDE047;transition:width .3s;"></div>
+          </div>
+          <span id="hud-shift-text" style="font-size:11px;font-weight:700;opacity:.95;">☀️ 주간 영업 준비</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.25);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;">
+        🎯 인증 목표: 오염도 ≤15% 그리고 평판 ≥4.5
+      </div>
+      <button id="btn-mute" onclick="toggleMute()" class="btn-3d" style="width:36px;height:36px;border-radius:11px;background:#fff;color:#0F172A;font-size:17px;display:flex;align-items:center;justify-content:center;" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기">🔊</button>
+    </div>
+  </div>
+
+  <div class="hud-bar">
+    <div class="hud-card"><span style="font-size:18px;">💳</span><div><div class="hud-lbl">매장 시재 (자금)</div><div id="hud-money" class="hud-num">45,000원</div></div></div>
+    <div class="hud-card"><span style="font-size:18px;">⭐</span><div><div class="hud-lbl">에코 단골 평판</div><div id="hud-rep" class="hud-num" style="color:var(--cvs-orange);">3.0 / 5.0</div></div></div>
+    <div class="hud-card hud-card-eco"><span style="font-size:18px;">🌿</span><div><div class="hud-lbl">절감 플라스틱</div><div id="hud-saved" class="hud-num" style="color:var(--cvs-green-dark);">0g</div></div></div>
+    <div class="hud-card hud-card-warn"><span style="font-size:18px;">🌊</span><div><div class="hud-lbl">동네 플라스틱 오염도</div><div id="hud-pollution" class="hud-num" style="color:var(--danger);">45%</div></div></div>
+    <div class="hud-card"><span style="font-size:18px;">🗑️</span><div><div class="hud-lbl">매장 쓰레기통 포화도</div><div id="hud-trash-meter" class="hud-num" style="color:#475569;">10%</div></div></div>
+  </div>
+</header>
+
+<div id="toast-container" aria-live="polite"></div>
+
+<main>
+  <!-- 뷰 1: 매장 운영 -->
+  <section id="view-store" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="cvs-panel">
+      <div class="panel-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:20px;">🖥️</span>
+          <h2 style="font-size:19px;color:#0F172A;">POS 계산대와 손님 응대</h2>
+          <div id="installed-badges" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="background:var(--cvs-green-light);border:1.5px solid var(--cvs-green);padding:4px 10px;border-radius:10px;font-size:12px;">
+            🥤 깨끗한 공유컵·용기: <strong id="hud-clean-jars" style="color:var(--cvs-green-dark);">6개</strong>
+          </div>
+          <button id="btn-start-shift" onclick="startShift()" class="btn-3d" style="background:var(--cvs-green);color:#fff;padding:7px 16px;border-radius:12px;font-size:15px;">🔔 영업 시작 (포스 오픈)</button>
+        </div>
+      </div>
+      <div id="pos-slots" class="pos-counter-grid"></div>
+    </div>
+
+    <div class="cvs-floor-grid">
+      <div class="cvs-panel">
+        <div class="panel-top">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span style="font-size:20px;">🧊</span>
+            <h2 style="font-size:18px;color:#0F172A;">냉장 쇼케이스 · 도시락 매대 · 리필 코너</h2>
+          </div>
+          <span style="font-size:11.5px;color:#475569;background:#F1F5F9;padding:3px 10px;border-radius:999px;font-weight:700;">💡 손님을 선택한 뒤 상품을 눌러 바코드를 스캔하세요</span>
+        </div>
+        <div id="showcase-grid" class="showcase-grid"></div>
+      </div>
+
+      <div class="side-stations">
+        <div class="station-card station-wash">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <h3 style="font-size:15.5px;color:#0369A1;display:flex;align-items:center;gap:5px;"><span>🫧</span> 공유컵·용기 반납과 세척기</h3>
+            <span id="dirty-badge" style="font-size:11px;font-weight:700;background:#fff;color:#0369A1;padding:2px 8px;border-radius:999px;border:1px solid #7DD3FC;">반납 0개</span>
+          </div>
+          <p style="font-size:11.5px;color:#334155;line-height:1.4;">대여한 공유 텀블러·도시락통이 반납되면 눌러서 고온 살균 세척 후 재순환하세요.</p>
+          <div id="dirty-slots" class="mini-slots-3"></div>
+          <button onclick="washAllContainers(event)" class="btn-3d" style="width:100%;background:#0284C7;color:#fff;padding:8px;border-radius:11px;font-size:13px;">💧 반납 용기 일괄 고온 살균</button>
+        </div>
+
+        <div class="station-card station-recycle">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <h3 style="font-size:15.5px;color:#92400E;display:flex;align-items:center;gap:5px;"><span>♻️</span> 매장 분리배출함 (전처리)</h3>
+            <span id="trash-badge" style="font-size:11px;font-weight:700;background:#fff;color:#92400E;padding:2px 8px;border-radius:999px;border:1px solid #FCD34D;">대기 0건</span>
+          </div>
+          <p style="font-size:11.5px;color:#451A03;line-height:1.4;">취식 코너에서 나온 페트병·도시락 용기를 눌러 <strong>라벨 제거·세척 후 배출</strong>하세요. 방치하면 과태료와 오염도가 오릅니다.</p>
+          <div id="trash-slots" class="mini-slots-3"></div>
+          <button onclick="cleanAllStoreTrash(event)" class="btn-3d" style="width:100%;background:var(--cvs-orange);color:#fff;padding:8px;border-radius:11px;font-size:13px;">🏷️ 라벨 제거·세척 후 일괄 분리배출</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 뷰 2: 물류 발주 -->
+  <section id="view-restock" class="cvs-panel hidden">
+    <div class="panel-top">
+      <div>
+        <h2 style="font-size:20px;color:#0F172A;">🚚 24시 편의점 물류 발주 시스템</h2>
+        <p style="font-size:12.5px;color:#475569;">부족한 편의점 상품·리필 원액과 매장 공유 텀블러·다회용기를 발주합니다.</p>
+      </div>
+      <button onclick="restockAllNeeded()" class="btn-3d" style="background:var(--cvs-orange);color:#fff;padding:8px 15px;border-radius:12px;font-size:14px;">📦 부족 재고 일괄 발주</button>
+    </div>
+    <div style="background:var(--cvs-green-light);border:2px solid var(--cvs-green);border-radius:16px;padding:13px;margin-bottom:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+      <div style="display:flex;align-items:center;gap:11px;">
+        <span style="font-size:28px;background:#fff;width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--cvs-green);flex-shrink:0;">🥤</span>
+        <div>
+          <h3 style="font-size:15.5px;color:var(--cvs-green-dark);">에코24 공유 텀블러 & 다회용 도시락 세트 (+4개)</h3>
+          <p style="font-size:12px;color:#1E293B;">일회용 얼음컵과 도시락 용기를 대체하는 매장 순환 자산입니다. (보유 총량: <strong id="total-jars-txt">6개</strong>)</p>
+        </div>
+      </div>
+      <button onclick="orderMoreContainers()" class="btn-3d" style="background:var(--cvs-green-dark);color:#fff;padding:8px 15px;border-radius:12px;font-size:13.5px;">+4개 추가 입고 (3,000원)</button>
+    </div>
+    <div id="restock-grid" class="grid-3"></div>
+  </section>
+
+  <!-- 뷰 3: 설비 업그레이드 -->
+  <section id="view-upgrades" class="cvs-panel hidden">
+    <div class="panel-top">
+      <div>
+        <h2 style="font-size:20px;color:#0F172A;">✨ 편의점 친환경 설비 & 시스템 업그레이드</h2>
+        <p style="font-size:12.5px;color:#475569;">매장 설비를 확충해 손님 설득률을 높이고 동네 플라스틱 오염도를 크게 줄이세요.</p>
+      </div>
+    </div>
+    <div id="upgrades-grid" class="grid-2"></div>
+  </section>
+
+  <!-- 뷰 4: 팩트 & 가이드 -->
+  <section id="view-guide" class="cvs-panel hidden">
+    <div class="panel-top">
+      <div>
+        <h2 style="font-size:20px;color:#0F172A;">📋 편의점 일회용품 현실 팩트 & 운영 매뉴얼</h2>
+        <p style="font-size:12.5px;color:#475569;">우리가 매일 이용하는 편의점에서 나오는 플라스틱 문제와 해법을 확인하세요.</p>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:15px;">
+      <div style="background:#FFF1F2;border:2px solid #FECDD3;border-radius:16px;padding:13px;">
+        <h3 style="font-size:15.5px;color:#BE123C;margin-bottom:5px;">🧊 1. 얼음컵 + 파우치 음료의 이중 플라스틱</h3>
+        <p style="font-size:12.5px;line-height:1.55;">편의점 최고 인기 조합인 얼음컵과 파우치 음료는 한 번 마시는 데 PET 컵, 뚜껑, 빨대, 복합재질 비닐 파우치까지 <strong>최소 3~4개의 플라스틱 쓰레기</strong>를 한꺼번에 만듭니다.</p>
+      </div>
+      <div style="background:#FFFBEB;border:2px solid #FDE68A;border-radius:16px;padding:13px;">
+        <h3 style="font-size:15.5px;color:#92400E;margin-bottom:5px;">🍱 2. 편의점 도시락·삼각김밥 복합 포장</h3>
+        <p style="font-size:12.5px;line-height:1.55;">검은색 유색 트레이, 소스가 묻은 용기, 비닐 수축 필름으로 감싼 1+1 묶음 상품은 선별장에서 재활용이 어려워 대부분 소각·매립됩니다.</p>
+      </div>
+      <div style="background:#EFF6FF;border:2px solid #BFDBFE;border-radius:16px;padding:13px;">
+        <h3 style="font-size:15.5px;color:#1E40AF;margin-bottom:5px;">🏷️ 3. 무라벨 생수 vs 유라벨 생수</h3>
+        <p style="font-size:12.5px;line-height:1.55;">비닐 라벨과 접착제가 붙은 생수병은 고품질 투명 페트병 재활용을 방해합니다. <strong>무라벨 생수</strong> 도입과 <strong>정수기 텀블러 리필</strong>이 핵심 대안입니다.</p>
+      </div>
+      <div style="background:var(--cvs-green-light);border:2px solid #86EFAC;border-radius:16px;padding:13px;">
+        <h3 style="font-size:15.5px;color:var(--cvs-green-dark);margin-bottom:5px;">🏆 4. 게임 클리어와 게임 오버 조건</h3>
+        <p style="font-size:12.5px;line-height:1.55;">
+          • <strong>클리어:</strong> 동네 오염도 <strong>15% 이하</strong> + 에코 평판 <strong>4.5 이상</strong><br>
+          • <strong>게임 오버:</strong> 동네 플라스틱 오염도가 <strong>100%</strong>에 도달하면 ‘일회용품 포화 영업정지’
+        </p>
+      </div>
+    </div>
+    <h3 style="font-size:16.5px;color:#0F172A;margin-bottom:9px;">👥 편의점 방문 손님 유형 도감</h3>
+    <div id="customer-guide-grid" class="grid-2"></div>
+  </section>
+</main>
+
+<nav>
+  <div class="nav-wrap">
+    <button id="tab-store" onclick="switchTab('store')" class="nav-tab active"><span>🏪</span><span>매장 운영</span></button>
+    <button id="tab-restock" onclick="switchTab('restock')" class="nav-tab">
+      <span>🚚</span><span>물류 발주</span>
+      <span id="badge-stock" class="hidden" style="position:absolute;top:-4px;right:6px;background:var(--danger);color:#fff;font-size:10px;width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;">!</span>
+    </button>
+    <button id="tab-upgrades" onclick="switchTab('upgrades')" class="nav-tab"><span>✨</span><span>설비 확충</span></button>
+    <button id="tab-guide" onclick="switchTab('guide')" class="nav-tab"><span>📋</span><span>팩트·가이드</span></button>
+  </div>
+</nav>
+
+<!-- 리필 미니게임 -->
+<div id="refill-modal" class="modal-overlay">
+  <div class="modal-box" style="max-width:370px;text-align:center;">
+    <span style="display:inline-block;background:var(--cvs-green-light);color:var(--cvs-green-dark);font-family:'Jua',sans-serif;padding:3px 12px;border-radius:999px;font-size:12px;margin-bottom:6px;">💧 편의점 스마트 리필 스테이션</span>
+    <h3 id="refill-title" style="font-size:20px;color:#0F172A;">아이스 아메리카노 텀블러 리필</h3>
+    <p style="font-size:12.5px;color:#475569;margin-top:4px;">초록색 <strong>정량 눈금 구간</strong> 안에 차올랐을 때 버튼을 눌러 밸브를 잠그세요!</p>
+    <div class="cup-gauge">
+      <div id="refill-zone" class="cup-zone" style="bottom:58%;height:22%;"></div>
+      <div id="refill-liquid" class="cup-liquid" style="background:#6F4E37;"></div>
+      <div id="refill-icon" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:3;font-size:34px;pointer-events:none;">☕</div>
+    </div>
+    <button onclick="stopRefillAction(event)" class="btn-3d" style="width:100%;background:var(--cvs-green);color:#fff;font-size:18px;padding:12px;border-radius:14px;">🛑 정량 맞추기 (클릭!)</button>
+  </div>
+</div>
+
+<!-- 돌발 이벤트 -->
+<div id="event-modal" class="modal-overlay">
+  <div class="modal-box" style="border-color:var(--cvs-orange);">
+    <div style="display:flex;align-items:center;gap:8px;color:var(--cvs-orange);font-family:'Jua',sans-serif;font-size:18px;margin-bottom:6px;">
+      <span style="font-size:24px;">📢</span><span id="ev-title">본사와 동네 환경 이슈</span>
+    </div>
+    <p id="ev-desc" style="font-size:13.5px;color:#1E293B;background:#FFF7ED;padding:12px;border-radius:14px;border:1.5px solid #FED7AA;line-height:1.55;margin-bottom:13px;"></p>
+    <div id="ev-choices" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- 일일 정산 / 엔딩 -->
+<div id="report-modal" class="modal-overlay">
+  <div class="modal-box">
+    <div style="text-align:center;margin-bottom:11px;">
+      <span id="rep-badge" style="display:inline-block;background:var(--cvs-green-light);color:var(--cvs-green-dark);font-family:'Jua',sans-serif;padding:3px 12px;border-radius:999px;font-size:12px;margin-bottom:4px;">Day 1 영업 정산</span>
+      <h2 id="rep-heading" style="font-size:23px;color:#0F172A;">에코24 일일 정산 리포트</h2>
+    </div>
+    <div id="ending-banner" class="hidden" style="border-radius:16px;padding:14px;text-align:center;margin-bottom:12px;">
+      <div id="ending-icon" style="font-size:38px;margin-bottom:4px;">🏆</div>
+      <h3 id="ending-title" style="font-size:20px;margin-bottom:4px;">모범 제로 웨이스트 편의점 인증!</h3>
+      <p id="ending-desc" style="font-size:12.5px;line-height:1.5;"></p>
+    </div>
+    <div style="background:#F8FAFC;border:2px solid #E2E8F0;border-radius:16px;padding:12px;font-size:13px;display:flex;flex-direction:column;gap:7px;margin-bottom:11px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span>😊 응대 손님 / 일회용품 제공 횟수</span><strong class="font-title"><span id="rep-served" style="color:var(--cvs-green-dark);">0명</span> / <span id="rep-plastic" style="color:var(--danger);">0회</span></strong></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span>💳 오늘 매출 - 24시 전기·유지비</span><strong id="rep-profit" class="font-title" style="color:#0F172A;text-align:right;">+0원</strong></div>
+      <div style="border-top:1.5px dashed #CBD5E1;padding-top:7px;display:flex;justify-content:space-between;gap:8px;"><span>🛡️ 막아낸 일회용품 (얼음컵·봉투·용기)</span><strong id="rep-saved-items" class="font-title" style="color:var(--cvs-green-dark);font-size:15px;">0개 (-0g)</strong></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span>🌊 현재 동네 플라스틱 오염도</span><strong id="rep-pollution" class="font-title" style="color:var(--sky);">45%</strong></div>
+      <div id="rep-subsidy" class="hidden" style="background:#FFF7ED;border:1.5px solid #FED7AA;border-radius:10px;padding:7px 9px;font-size:12px;color:#9A3412;"></div>
+    </div>
+    <div style="background:var(--cvs-green-light);border:1.5px solid #86EFAC;border-radius:14px;padding:11px;margin-bottom:13px;">
+      <div id="rep-fact-title" class="font-title" style="font-size:13.5px;color:var(--cvs-green-dark);margin-bottom:3px;">💡 편의점 일회용품 팩트 체크</div>
+      <p id="rep-fact-text" style="font-size:12px;color:#1E293B;line-height:1.5;"></p>
+    </div>
+    <button id="rep-next-btn" onclick="nextDay()" class="btn-3d" style="width:100%;background:var(--cvs-green);color:#fff;font-size:17px;padding:12px;border-radius:14px;">다음 날 영업 준비하기 ➡️</button>
+  </div>
+</div>
+
+<script>
+/* ===== 1. 효과음 (Web Audio) ===== */
+const SFX = {
+  ctx: null, muted: false,
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC(); }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(type, freq, start, dur, vol) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(vol, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(start); o.stop(start + dur);
+  },
+  barcode() { if (this.muted) return; this.init(); this.tone('square', 1480, this.ctx.currentTime, 0.08, 0.08); },
+  refill() { if (this.muted) return; this.init(); [350, 440, 550, 680].forEach((f, i) => this.tone('triangle', f, this.ctx.currentTime + i * 0.04, 0.09, 0.11)); },
+  wash() { if (this.muted) return; this.init(); [580, 780, 1020].forEach((f, i) => this.tone('sine', f, this.ctx.currentTime + i * 0.045, 0.1, 0.09)); },
+  cash() { if (this.muted) return; this.init(); [880, 1174.66, 1396.91].forEach((f, i) => this.tone('sine', f, this.ctx.currentTime + i * 0.07, 0.22, 0.12)); },
+  warn() {
+    if (this.muted) return; this.init();
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.linearRampToValueAtTime(140, t + 0.18);
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.18);
+  }
+};
+
+function toggleMute() {
+  SFX.muted = !SFX.muted;
+  document.getElementById('btn-mute').textContent = SFX.muted ? '🔇' : '🔊';
+  if (!SFX.muted) SFX.barcode();
+}
+
+/* ===== 2. 데이터 ===== */
+const CVS_PRODUCTS = [
+  { id: 'iced_americano', name: '아이스 아메리카노', zone: 'refill', icon: '☕', color: '#6F4E37', price: 2500, cost: 900, plasticSaved: 35, stock: 10, maxStock: 15, unlocked: true, tag: '리필 코너' },
+  { id: 'water_bottle', name: '무라벨 생수 500ml', zone: 'cold', icon: '💧', color: '#7DD3FC', price: 1000, cost: 400, plasticSaved: 18, stock: 12, maxStock: 18, unlocked: true, tag: '냉장 쇼케이스' },
+  { id: 'milk_pack', name: '멸균 종이팩 우유', zone: 'cold', icon: '🥛', color: '#E2E8F0', price: 1800, cost: 800, plasticSaved: 22, stock: 10, maxStock: 15, unlocked: true, tag: '냉장 쇼케이스' },
+  { id: 'dosirak', name: '편의점 집밥 도시락', zone: 'meal', icon: '🍱', color: '#FDBA74', price: 4900, cost: 2300, plasticSaved: 65, stock: 7, maxStock: 12, unlocked: true, tag: '간편식 매대' },
+  { id: 'samgak', name: '종이포장 삼각김밥', zone: 'meal', icon: '🍙', color: '#A7F3D0', price: 1500, cost: 650, plasticSaved: 15, stock: 12, maxStock: 18, unlocked: true, tag: '간편식 매대' },
+  { id: 'detergent_refill', name: '세탁세제·섬유유연제 리필', zone: 'refill', icon: '🫧', color: '#60A5FA', price: 3800, cost: 1500, plasticSaved: 75, stock: 8, maxStock: 12, unlocked: true, tag: '리필 코너' },
+  { id: 'sparkling_refill', name: '탄산음료·에이드 리필', zone: 'refill', icon: '🥤', color: '#F472B6', price: 2800, cost: 1000, plasticSaved: 40, stock: 0, maxStock: 14, unlocked: false, tag: '리필 코너' },
+  { id: 'zero_ramen', name: '종이용기 채식 컵라면', zone: 'meal', icon: '🍜', color: '#FDE047', price: 2200, cost: 950, plasticSaved: 30, stock: 0, maxStock: 15, unlocked: false, tag: '간편식 매대' }
+];
+
+const CUSTOMER_TYPES = [
+  { id: 'office_tumbler', name: '출근길 텀블러 직장인', avatar: '👩‍💻', badge: '개인컵·에코백 지참', badgeCss: 'background:#DCFCE7; color:#166534;', hasOwnContainer: true, persuadeBase: 1.0, patience: 28, tipMult: 1.15, ecoBonus: 15,
+    quote: '개인 텀블러랑 에코백 챙겨왔어요! 바로 담아주세요~',
+    desc: '개인 용기와 장바구니를 지참한 모범 손님입니다. 별도 설득 없이 바로 바코드를 찍어 판매할 수 있습니다.' },
+  { id: 'student_meal', name: '야식·도시락 찾는 자취생', avatar: '🧑‍🎓', badge: '일회용 용기·젓가락', badgeCss: 'background:#FFF1E6; color:#9A3412;', hasOwnContainer: false, persuadeBase: 0.72, patience: 25, tipMult: 1.05, ecoBonus: 25,
+    quote: '도시락이랑 음료 하나 살 건데 일회용 젓가락이랑 봉투 주시죠?',
+    desc: '편의점 도시락·삼각김밥을 자주 찾는 자취생입니다. [공유컵·다회용기 대여 설득]을 누르면 보증금 용기로 담아갈 수 있습니다.' },
+  { id: 'plastic_habit', name: '비닐봉투 습관 손님', avatar: '🧔', badge: '일회용 봉투·빨대 요구', badgeCss: 'background:#FFE4E6; color:#9F1239;', hasOwnContainer: false, persuadeBase: 0.55, patience: 23, tipMult: 1.0, ecoBonus: 30,
+    quote: '아이스컵에 빨대 꽂아주시고, 검은 비닐봉투에도 담아주세요!',
+    desc: '일회용품 사용이 익숙한 손님입니다. 설득이 조금 까다롭지만 성공하면 동네 오염도가 크게 줄고 평판이 오릅니다.' },
+  { id: 'bundle_protester', name: '1+1 과대포장 항의 손님', avatar: '👩‍🏫', badge: '무포장·리필 선호', badgeCss: 'background:#E0F2FE; color:#075985;', hasOwnContainer: false, persuadeBase: 0.85, patience: 26, tipMult: 1.2, ecoBonus: 35,
+    quote: '비닐로 둘둘 감싼 1+1 포장 말고, 리필이나 다회용기로 살 수 있죠?',
+    desc: '과대포장을 싫어하는 환경 감수성 높은 손님입니다. 다회용기 대여나 일회용 거절 안내에 매우 적극적으로 호응합니다.' }
+];
+
+const UPGRADES_DB = [
+  { id: 'label_showcase', name: '무라벨 전용 냉장 쇼케이스 & 홍보 POP', icon: '🧊', cost: 20000, reqEco: 120, purchased: false, desc: '무라벨 생수·종이팩 판매 시 추가 수익 +30%, 일회용 거절·대여 설득률 +20% 상승!' },
+  { id: 'smart_dispenser', name: '스마트 정량 리필 디스펜서 확장', icon: '⚙️', cost: 24000, reqEco: 180, purchased: false, desc: '리필 미니게임의 정량 눈금 구간이 넓어지고 정량 성공 보너스가 +40%로 오릅니다.' },
+  { id: 'auto_washer', name: '공유 텀블러·도시락 초음파 자동 세척기', icon: '🫧', cost: 26000, reqEco: 240, purchased: false, desc: '반납함에 들어온 공유용기를 4초마다 자동으로 살균 세척해 깨끗한 재고로 순환시킵니다.' },
+  { id: 'ecobag_stand', name: '매장 입구 공유 에코백 무료 대여함', icon: '🛍️', cost: 18000, reqEco: 100, purchased: false, desc: '비닐봉투를 찾는 손님에게 에코백을 빌려주어 [일회용 거절·에코 안내] 성공률이 90%로 상승!' },
+  { id: 'overpackage_return', name: '본사 과대포장 반품 & 분리배출 자동 압축기', icon: '♻️', cost: 30000, reqEco: 320, purchased: false, desc: '매일 영업 정산 시 동네 오염도 -6% 정화, 매장 쓰레기통 포화도 증가량 절반 감소!' },
+  { id: 'unlock_sparkling', name: '신메뉴 도입: 탄산음료·에이드 리필 머신', icon: '🥤', cost: 15000, reqEco: 90, unlockId: 'sparkling_refill', purchased: false, desc: '일회용 페트병 음료 대신 개인 텀블러에 탄산·에이드를 채워주는 인기 리필 코너를 추가합니다.' },
+  { id: 'unlock_ramen', name: '신상품 입고: 비닐포장 줄인 종이용기 채식 컵라면', icon: '🍜', cost: 14000, reqEco: 110, unlockId: 'zero_ramen', purchased: false, desc: '스티로폼 용기와 수축 비닐을 없앤 친환경 컵라면을 간편식 매대에 추가합니다.' }
+];
+
+const CVS_FACTS = [
+  { title: '편의점 얼음컵 + 파우치 음료의 3중 쓰레기', text: '편의점에서 파우치 음료와 얼음컵을 구매하면 PET 컵, 플라스틱 뚜껑, 빨대, 복합재질 비닐 파우치까지 한 번에 4개의 일회용 쓰레기가 발생합니다. 개인 텀블러 리필은 이를 0개로 줄입니다.' },
+  { title: '유색 도시락 트레이와 1+1 수축 비닐의 문제', text: '검은색·유색 플라스틱 도시락 용기와, 여러 개를 묶기 위해 감싼 비닐 포장은 선별장에서 재활용되지 못하고 대부분 소각·매립됩니다.' },
+  { title: '무라벨 생수가 중요한 이유', text: '페트병에 붙은 비닐 라벨과 접착제는 고품질 재생 원료 생산을 방해합니다. 무라벨 생수를 선택하거나 정수기 리필을 이용하면 재활용률이 크게 높아집니다.' },
+  { title: '실질 재활용률 10% 내외, 최선은 감축(Reduce)', text: '전 세계 플라스틱 중 실제로 다시 자원으로 순환되는 비율은 10% 안팎입니다. 일회용 봉투와 컵을 거절하고 다회용기를 순환시키는 것이 가장 확실한 해법입니다.' }
+];
+
+const CVS_EVENTS = [
+  { title: '🧊 한여름 폭염! 편의점 일회용 얼음컵 판매 폭증 경보',
+    desc: '무더위가 찾아오면서 주변 편의점마다 일회용 플라스틱 얼음컵 쓰레기가 길거리에 넘쳐나고 있습니다. 에코24 편의점은 어떻게 대응할까요?',
+    choices: [
+      { label: '🥤 개인 텀블러 아이스 음료 500원 할인 프로모션 (-4,500원 / 오염도 -5%, 평판 +0.2)', cost: 4500,
+        apply: () => { state.money -= 4500; adjustPollution(-5); adjustRep(0.2); state.ecoSaved += 120; showToast('텀블러 할인 행사로 일회용 얼음컵 사용을 크게 줄였습니다!'); } },
+      { label: '📢 매장 앞 “얼음컵 대신 텀블러 쓰기” 캠페인 안내 (무료 / 오염도 -2%, 평판 +0.1)', cost: 0,
+        apply: () => { adjustPollution(-2); adjustRep(0.1); showToast('손님들이 얼음컵 쓰레기 문제에 공감하며 텀블러를 가져오기 시작했습니다!'); } }
+    ] },
+  { title: '📦 본사에서 1+1 비닐 묶음 과대포장 행사 물량 입고!',
+    desc: '본사 물류 트럭에서 1+1 묶음용 수축 비닐이 이중으로 포장된 행사 상품이 도착했습니다. 점장님의 선택은?',
+    choices: [
+      { label: '♻️ 본사에 과대포장 개선 요청 및 무포장 진열 전환 (-3,000원 / 오염도 -4%, 평판 +0.25)', cost: 3000,
+        apply: () => { state.money -= 3000; adjustPollution(-4); adjustRep(0.25); showToast('과대포장 비닐을 줄여 단골 손님들의 큰 호응을 얻었습니다!'); } },
+      { label: '🗑️ 포장 비닐을 뜯어 분리배출함에 넣고 진열 (무료 / 분리배출 대기 +2건)', cost: 0,
+        apply: () => { state.storeTrash = Math.min(6, state.storeTrash + 2); renderTrashStation(); showToast('과대포장 비닐이 분리배출함에 쌓였습니다. 라벨 제거·정리해 주세요!'); } }
+    ] },
+  { title: '🏆 지자체 “일회용품 줄이기 우수 편의점” 현장 점검!',
+    desc: '구청 환경과에서 우리 편의점의 공유컵 순환 실적과 분리배출 상태를 점검하러 나왔습니다!',
+    choices: [
+      { label: '✨ 친환경 운영 실적 보고하기 (+7,000원 장려금, 공유용기 +3개, 오염도 -3%)', cost: 0,
+        apply: () => { state.money += 7000; state.cleanJars += 3; state.totalJars += 3; adjustPollution(-3); adjustRep(0.15); showToast('우수 편의점으로 선정되어 환경 장려금과 공유용기를 지원받았습니다!'); } }
+    ] }
+];
+
+/* ===== 3. 상태 ===== */
+const state = {
+  day: 1, money: 45000, reputation: 3.0, ecoSaved: 0, pollution: 45, trashMeter: 10,
+  cleanJars: 6, dirtyJars: 0, totalJars: 6, storeTrash: 1,
+  isOpen: false, dayDuration: 55, dayElapsed: 0, gameEnded: false,
+  customers: [null, null, null], selectedSlot: 0,
+  daily: { served: 0, plasticGiven: 0, revenue: 0, blockedItems: 0, ecoSaved: 0 },
+  refillMini: { active: false, prodId: null, slotIdx: null, pct: 0, dir: 1, timer: null, zoneBottom: 56, zoneHeight: 22 },
+  loopTimer: null, spawnTimer: null, autoWashSec: 0
+};
+let currentTab = 'store';
+const upg = id => UPGRADES_DB.find(u => u.id === id).purchased;
+
+/* ===== 4. 초기화 / 탭 ===== */
+function startGame() {
+  SFX.cash();
+  document.getElementById('intro-modal').classList.remove('show');
+  renderAll();
+}
+
+function switchTab(tab) {
+  SFX.barcode();
+  currentTab = tab;
+  ['store', 'restock', 'upgrades', 'guide'].forEach(t => {
+    document.getElementById(`view-${t}`).classList.add('hidden');
+    document.getElementById(`tab-${t}`).classList.remove('active');
+  });
+  document.getElementById(`view-${tab}`).classList.remove('hidden');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (tab === 'restock') renderRestock();
+  if (tab === 'upgrades') renderUpgrades();
+}
+
+function renderAll() {
+  updateHUD(); renderCustomers(); renderShowcase(); renderWashStation();
+  renderTrashStation(); renderRestock(); renderUpgrades(); renderGuide();
+}
+
+/* ===== 5. 영업 사이클 ===== */
+function startShift() {
+  if (state.isOpen || state.gameEnded) return;
+  SFX.cash();
+  state.isOpen = true;
+  state.dayElapsed = 0;
+  state.daily = { served: 0, plasticGiven: 0, revenue: 0, blockedItems: 0, ecoSaved: 0 };
+
+  const btn = document.getElementById('btn-start-shift');
+  btn.disabled = true;
+  btn.textContent = '🟢 POS 영업 중...';
+  document.getElementById('hud-shift-text').textContent = '☀️ 주간 영업 중';
+  document.getElementById('cvs-signboard').className = 'cvs-signboard sign-day';
+
+  showToast(`에코24 편의점 Day ${state.day} 영업을 시작합니다! 어서 오세요~`);
+  spawnCustomer();
+
+  state.loopTimer = setInterval(() => {
+    // 미니게임 중이거나 다른 탭을 보는 동안은 시간이 흐르지 않음
+    if (!state.isOpen || state.refillMini.active || currentTab !== 'store') return;
+
+    state.dayElapsed += 0.5;
+
+    if (state.dayElapsed >= state.dayDuration * 0.55) {
+      document.getElementById('cvs-signboard').className = 'cvs-signboard sign-night';
+      document.getElementById('hud-shift-text').textContent = '🌙 야간 24시 영업 중';
+    }
+
+    if (upg('auto_washer') && state.dirtyJars > 0) {
+      state.autoWashSec += 0.5;
+      if (state.autoWashSec >= 4) {
+        state.autoWashSec = 0;
+        state.dirtyJars -= 1;
+        state.cleanJars += 1;
+        SFX.wash();
+        renderWashStation();
+      }
+    }
+
+    if (state.storeTrash >= 3 && Math.floor(state.dayElapsed * 2) % 8 === 0) {
+      state.trashMeter = Math.min(100, state.trashMeter + 2);
+    }
+
+    let needRender = false;
+    state.customers.forEach((c, idx) => {
+      if (c) {
+        c.patienceLeft -= 0.5;
+        if (c.patienceLeft <= 0) { handleCustomerLeave(idx); needRender = true; }
+      }
+    });
+
+    updateHUD();
+    if (needRender) renderCustomers(); else updatePatienceUI();
+
+    if (state.pollution >= 100 || state.dayElapsed >= state.dayDuration) endShift();
+  }, 500);
+
+  const spawnMs = Math.max(3300, 6000 - state.reputation * 400);
+  state.spawnTimer = setInterval(() => {
+    if (state.isOpen && !state.refillMini.active && currentTab === 'store' && state.dayElapsed < state.dayDuration - 4) {
+      spawnCustomer();
+    }
+  }, spawnMs);
+}
+
+function spawnCustomer() {
+  const emptyIdx = state.customers.findIndex(c => c === null);
+  if (emptyIdx === -1) return;
+
+  const unlocked = CVS_PRODUCTS.filter(p => p.unlocked);
+  const prod = unlocked[Math.floor(Math.random() * unlocked.length)];
+
+  const pool = [...CUSTOMER_TYPES];
+  if (state.pollution <= 28) pool.push(CUSTOMER_TYPES[0], CUSTOMER_TYPES[0]);
+  const tpl = pool[Math.floor(Math.random() * pool.length)];
+
+  state.customers[emptyIdx] = {
+    uid: Date.now() + Math.random(),
+    ...tpl,
+    wantedProduct: prod,
+    maxPatience: tpl.patience,
+    patienceLeft: tpl.patience,
+    step: tpl.hasOwnContainer ? 'ready' : 'choice',
+    packType: tpl.hasOwnContainer ? 'own' : null
+  };
+
+  if (state.customers[state.selectedSlot] === null) state.selectedSlot = emptyIdx;
+  SFX.barcode();
+  renderCustomers();
+}
+
+// 대여 설득에 성공한 뒤 손님이 떠나면 빌려준 용기를 돌려받음
+function releaseCustomer(c) {
+  if (c && c.packType === 'rent') state.cleanJars += 1;
+}
+
+function endShift() {
+  state.isOpen = false;
+  clearInterval(state.loopTimer);
+  clearInterval(state.spawnTimer);
+
+  state.customers.forEach(releaseCustomer);
+  state.customers = [null, null, null];
+  renderCustomers();
+
+  const btn = document.getElementById('btn-start-shift');
+  btn.disabled = false;
+  btn.textContent = '🔔 다음 날 영업 시작';
+  document.getElementById('cvs-signboard').className = 'cvs-signboard sign-day';
+  document.getElementById('hud-shift-text').textContent = '📊 일일 정산 완료';
+
+  if (state.storeTrash > 0) {
+    const penalty = state.storeTrash * 1000;
+    state.money = Math.max(0, state.money - penalty);
+    adjustPollution(state.storeTrash * 2);
+    showToast(`⚠️ 미처리 분리배출 쓰레기 ${state.storeTrash}건으로 과태료 -${penalty.toLocaleString()}원, 오염도 상승!`);
+  }
+
+  if (upg('overpackage_return')) {
+    adjustPollution(-6);
+    state.ecoSaved += 90;
+    state.daily.ecoSaved += 90;
+  }
+
+  const upkeep = 3000 + state.day * 300;
+  state.money = Math.max(0, state.money - upkeep);
+  const net = state.daily.revenue - upkeep;
+
+  // 자금이 바닥나 발주조차 못 하는 막힘 상태를 막는 본사 긴급 지원
+  const subsidyEl = document.getElementById('rep-subsidy');
+  if (state.money < 3000 && state.pollution < 100) {
+    state.money += 5000;
+    subsidyEl.textContent = '🆘 시재가 바닥나 본사 긴급 운영 지원금 +5,000원이 지급되었습니다.';
+    subsidyEl.classList.remove('hidden');
+  } else {
+    subsidyEl.classList.add('hidden');
+  }
+
+  document.getElementById('rep-badge').textContent = `Day ${state.day} 24시 영업 정산`;
+  document.getElementById('rep-served').textContent = `${state.daily.served}명`;
+  document.getElementById('rep-plastic').textContent = `${state.daily.plasticGiven}회`;
+  document.getElementById('rep-profit').textContent = `${net >= 0 ? '+' : ''}${net.toLocaleString()}원 (유지비 -${upkeep.toLocaleString()}원)`;
+  document.getElementById('rep-saved-items').textContent = `${state.daily.blockedItems}개 (-${state.daily.ecoSaved}g)`;
+  document.getElementById('rep-pollution').textContent = `${state.pollution}% (목표 ≤15%)`;
+
+  const fact = CVS_FACTS[(state.day - 1) % CVS_FACTS.length];
+  document.getElementById('rep-fact-title').textContent = `💡 편의점 일회용품 팩트: ${fact.title}`;
+  document.getElementById('rep-fact-text').textContent = fact.text;
+
+  const endBanner = document.getElementById('ending-banner');
+  const nextBtn = document.getElementById('rep-next-btn');
+
+  if (state.pollution >= 100) {
+    state.gameEnded = true;
+    endBanner.classList.remove('hidden');
+    endBanner.style.background = '#FFF1F2';
+    endBanner.style.border = '2px solid #F43F5E';
+    document.getElementById('ending-icon').textContent = '🚨';
+    document.getElementById('ending-title').textContent = '게임 오버: 일회용품 포화 영업정지';
+    document.getElementById('ending-title').style.color = '#BE123C';
+    document.getElementById('ending-desc').textContent = '동네 플라스틱 오염도가 100%에 도달해 영업정지 처분을 받았습니다. 일회용 봉투 제공을 줄이고 공유컵 대여와 분리배출 관리를 강화해 다시 도전해 보세요!';
+    nextBtn.textContent = '🔄 처음부터 다시 운영하기';
+    nextBtn.onclick = () => location.reload();
+    SFX.warn();
+  } else if (state.pollution <= 15 && state.reputation >= 4.5) {
+    state.gameEnded = true;
+    endBanner.classList.remove('hidden');
+    endBanner.style.background = '#ECFDF5';
+    endBanner.style.border = '2px solid #10B981';
+    document.getElementById('ending-icon').textContent = '🏆';
+    document.getElementById('ending-title').textContent = '클리어! 모범 제로 웨이스트 편의점 인증';
+    document.getElementById('ending-title').style.color = '#047857';
+    document.getElementById('ending-desc').textContent = `축하합니다! Day ${state.day} 만에 동네 플라스틱 오염도를 ${state.pollution}%까지 낮추고 에코 평판 ${state.reputation.toFixed(1)}점을 달성해 대한민국 대표 제로 웨이스트 편의점으로 인증받았습니다!`;
+    nextBtn.textContent = '🎉 새로운 매장 기록 도전 (다시 하기)';
+    nextBtn.onclick = () => location.reload();
+    SFX.cash();
+  } else {
+    endBanner.classList.add('hidden');
+    nextBtn.textContent = `Day ${state.day + 1} 영업 준비하기 ➡️`;
+    nextBtn.onclick = nextDay;
+    SFX.cash();
+  }
+
+  updateHUD();
+  document.getElementById('report-modal').classList.add('show');
+}
+
+function nextDay() {
+  SFX.barcode();
+  document.getElementById('report-modal').classList.remove('show');
+  state.day += 1;
+  state.dayElapsed = 0;
+  if (state.storeTrash < 6) state.storeTrash += 1;
+  renderTrashStation();
+  updateHUD();
+
+  if (state.day % 2 === 0) openRandomEvent();
+  else showToast(`Day ${state.day} 아침입니다! 물류 발주와 분리배출함을 확인하세요 ☀️`);
+}
+
+function openRandomEvent() {
+  const ev = CVS_EVENTS[(state.day / 2 - 1) % CVS_EVENTS.length];
+  document.getElementById('ev-title').textContent = ev.title;
+  document.getElementById('ev-desc').textContent = ev.desc;
+
+  const box = document.getElementById('ev-choices');
+  box.innerHTML = '';
+  ev.choices.forEach(ch => {
+    const disabled = state.money < ch.cost;
+    const b = document.createElement('button');
+    b.className = 'btn-3d';
+    b.disabled = disabled;
+    b.style.cssText = `width:100%; text-align:left; padding:11px 13px; border-radius:13px; font-size:13px; background:${ch.cost > 0 ? 'var(--cvs-green)' : '#E2E8F0'}; color:${ch.cost > 0 ? '#fff' : '#0F172A'};`;
+    b.textContent = ch.label + (disabled ? ' (시재 부족)' : '');
+    b.onclick = () => {
+      SFX.barcode();
+      ch.apply();
+      document.getElementById('event-modal').classList.remove('show');
+      updateHUD();
+    };
+    box.appendChild(b);
+  });
+  document.getElementById('event-modal').classList.add('show');
+}
+
+/* ===== 6. POS 계산대 선택지 ===== */
+function selectPosSlot(idx) {
+  if (!state.customers[idx]) return;
+  SFX.barcode();
+  state.selectedSlot = idx;
+  renderCustomers();
+}
+
+function actionRentContainer(idx, e) {
+  e.stopPropagation();
+  const c = state.customers[idx];
+  if (!c || c.step !== 'choice') return;
+
+  if (state.cleanJars <= 0) {
+    SFX.warn();
+    showToast('🥤 깨끗한 공유컵·다회용기가 없습니다! 우측 세척기에서 살균하거나 발주하세요.');
+    return;
+  }
+
+  const chance = Math.min(0.96, c.persuadeBase + (upg('label_showcase') ? 0.2 : 0));
+  if (Math.random() <= chance) {
+    SFX.refill();
+    state.cleanJars -= 1;
+    c.step = 'ready';
+    c.packType = 'rent';
+    c.quote = '좋아요! 편의점 공유용기에 담아주세요. 다 쓰고 반납함에 넣을게요!';
+    adjustRep(0.09);
+    adjustPollution(-1);
+    spawnParticle(e.clientX, e.clientY, '🥤 공유용기 설득 성공!', '#007A3D');
+  } else {
+    SFX.warn();
+    c.patienceLeft = Math.max(3, c.patienceLeft - 4);
+    c.quote = '에이, 보증금 용기는 나중에 다시 갖다주기 귀찮은데...';
+    showToast('😅 손님이 망설이고 있어요! 일회용 거절을 안내하거나 다시 설득해 보세요.');
+  }
+  updateHUD();
+  renderCustomers();
+}
+
+function actionRefusePlastic(idx, e) {
+  e.stopPropagation();
+  const c = state.customers[idx];
+  if (!c || c.step !== 'choice') return;
+
+  if (c.wantedProduct.zone === 'refill') {
+    SFX.warn();
+    showToast('💧 리필 음료·세제는 용기가 꼭 필요합니다! [공유컵·용기 대여]를 설득해 주세요.');
+    return;
+  }
+
+  const hasEcobag = upg('ecobag_stand');
+  let chance = 0.6;
+  if (hasEcobag) chance = 0.9;
+  else if (upg('label_showcase')) chance = 0.78;
+
+  if (Math.random() <= chance) {
+    SFX.barcode();
+    c.step = 'ready';
+    c.packType = 'refuse';
+    c.quote = hasEcobag
+      ? '와, 무료 대여 에코백이 있네요! 비닐봉투 대신 여기에 담아갈게요 👍'
+      : '맞아요, 비닐봉투 없이 그냥 가방에 넣어가면 되죠! 환경 규정 지켜야죠!';
+    adjustRep(0.11);
+    spawnParticle(e.clientX, e.clientY, '🌿 일회용 거절 성공! 평판 UP', '#007A3D');
+  } else {
+    SFX.warn();
+    showToast(`😤 [${c.name}]님이 비닐봉투가 없어 아쉽다며 그냥 나갔습니다.`);
+    adjustRep(0.02);
+    state.customers[idx] = null;
+    advanceSlot();
+  }
+  updateHUD();
+  renderCustomers();
+}
+
+function actionGivePlastic(idx, e) {
+  e.stopPropagation();
+  const c = state.customers[idx];
+  if (!c || c.step !== 'choice') return;
+
+  SFX.warn();
+  c.step = 'ready';
+  c.packType = 'plastic';
+  c.quote = '휴, 비닐봉투랑 일회용기 주셔서 편하네요. 계산해 주세요.';
+
+  adjustRep(-0.15);
+  adjustPollution(4);
+  state.trashMeter = Math.min(100, state.trashMeter + (upg('overpackage_return') ? 4 : 8));
+  state.daily.plasticGiven += 1;
+
+  if (state.storeTrash < 6) { state.storeTrash += 1; renderTrashStation(); }
+
+  spawnParticle(e.clientX, e.clientY, '🛍️ 일회용 제공 (오염도 +4%)', '#E11D48');
+  showToast('⚠️ 일회용품 제공으로 동네 플라스틱 오염도와 쓰레기통 포화도가 상승했습니다!');
+  updateHUD();
+  renderCustomers();
+}
+
+/* ===== 7. 상품 스캔 & 리필 미니게임 ===== */
+function clickShowcaseItem(prodId, e) {
+  if (!state.isOpen) { SFX.warn(); showToast('🔔 먼저 상단의 [영업 시작 (포스 오픈)] 버튼을 눌러 주세요!'); return; }
+
+  const c = state.customers[state.selectedSlot];
+  if (!c) { SFX.warn(); showToast('🖥️ POS 계산대에서 응대할 손님을 먼저 선택해 주세요!'); return; }
+
+  const prod = CVS_PRODUCTS.find(p => p.id === prodId);
+  if (!prod || !prod.unlocked) return;
+
+  if (prod.stock <= 0) { SFX.warn(); showToast(`🚚 [${prod.name}] 재고가 소진되었습니다! [물류 발주] 탭에서 입고하세요.`); return; }
+
+  if (c.wantedProduct.id !== prod.id) {
+    SFX.warn();
+    c.patienceLeft = Math.max(2, c.patienceLeft - 3);
+    showToast(`😅 손님이 찾는 상품은 [${c.wantedProduct.name}]입니다!`);
+    updatePatienceUI();
+    return;
+  }
+
+  if (c.step === 'choice') { SFX.warn(); showToast('☝️ 먼저 손님 카드에서 [공유컵·용기 대여] 등 포장 방식을 결정해 주세요!'); return; }
+
+  if (prod.zone === 'refill') startRefillMinigame(prod, state.selectedSlot);
+  else finalizeCheckout(prod, state.selectedSlot, 1.0, e);
+}
+
+function startRefillMinigame(prod, slotIdx) {
+  const rm = state.refillMini;
+  rm.active = true;
+  rm.prodId = prod.id;
+  rm.slotIdx = slotIdx;
+  rm.pct = 6;
+  rm.dir = 1;
+
+  const smart = upg('smart_dispenser');
+  rm.zoneHeight = smart ? 32 : 20;
+  rm.zoneBottom = 56;
+
+  document.getElementById('refill-title').textContent = `${prod.name} 리필`;
+  document.getElementById('refill-icon').textContent = prod.icon;
+  const liq = document.getElementById('refill-liquid');
+  liq.style.background = prod.color;
+  liq.style.height = '6%';
+
+  const zone = document.getElementById('refill-zone');
+  zone.style.bottom = `${rm.zoneBottom}%`;
+  zone.style.height = `${rm.zoneHeight}%`;
+
+  document.getElementById('refill-modal').classList.add('show');
+  SFX.refill();
+
+  const speed = smart ? 2.1 : 2.9;
+  rm.timer = setInterval(() => {
+    rm.pct += rm.dir * speed;
+    if (rm.pct >= 98) { rm.pct = 98; rm.dir = -1; }
+    if (rm.pct <= 4) { rm.pct = 4; rm.dir = 1; }
+    liq.style.height = `${rm.pct}%`;
+  }, 35);
+}
+
+function stopRefillAction(e) {
+  const rm = state.refillMini;
+  if (!rm.active) return;
+
+  clearInterval(rm.timer);
+  rm.active = false;
+  document.getElementById('refill-modal').classList.remove('show');
+
+  const prod = CVS_PRODUCTS.find(p => p.id === rm.prodId);
+  const isPerfect = rm.pct >= rm.zoneBottom && rm.pct <= (rm.zoneBottom + rm.zoneHeight);
+
+  let mult = 1.0;
+  if (isPerfect) {
+    mult = upg('smart_dispenser') ? 1.4 : 1.25;
+    showToast('🎯 정량 눈금 정확히 일치! 리필 보너스 팁 획득!');
+  } else {
+    showToast('💧 리필 완료! 초록색 눈금에 맞추면 추가 팁을 받습니다.');
+  }
+  finalizeCheckout(prod, rm.slotIdx, mult, e);
+}
+
+function finalizeCheckout(prod, slotIdx, bonusMult, e) {
+  const c = state.customers[slotIdx];
+  if (!c) return;
+
+  prod.stock -= 1;
+
+  const coldBonus = (prod.zone === 'cold' && upg('label_showcase')) ? 1.3 : 1.0;
+  const rentDeposit = c.packType === 'rent' ? 1000 : 0;
+  const bagFee = c.packType === 'plastic' ? 100 : 0;
+  const totalEarned = Math.round(prod.price * c.tipMult * bonusMult * coldBonus) + rentDeposit + bagFee;
+
+  state.money += totalEarned;
+  state.daily.revenue += totalEarned;
+  state.daily.served += 1;
+
+  if (c.packType !== 'plastic') {
+    const saved = prod.plasticSaved + c.ecoBonus;
+    state.ecoSaved += saved;
+    state.daily.ecoSaved += saved;
+    state.daily.blockedItems += 1;
+    adjustRep(bonusMult > 1 ? 0.1 : 0.06);
+    if (state.daily.blockedItems % 2 === 0) adjustPollution(-1);
+  }
+
+  if (c.packType === 'rent') {
+    setTimeout(() => {
+      if (state.dirtyJars < 6) {
+        state.dirtyJars += 1;
+        renderWashStation();
+        showToast('🥤 손님이 사용한 공유컵·도시락통을 반납함에 넣었습니다!');
+      } else {
+        state.cleanJars += 1;
+        updateHUD();
+      }
+    }, 5200);
+  }
+
+  SFX.cash();
+  if (e && e.clientX) {
+    spawnParticle(e.clientX, e.clientY - 10, `삑! +${totalEarned.toLocaleString()}원`, '#0F172A');
+    if (c.packType !== 'plastic') {
+      setTimeout(() => spawnParticle(e.clientX + 22, e.clientY - 26, `-${prod.plasticSaved + c.ecoBonus}g 플라스틱 🌿`, '#007A3D'), 120);
+    }
+  }
+
+  state.customers[slotIdx] = null;
+  advanceSlot();
+  updateHUD();
+  renderCustomers();
+  renderShowcase();
+}
+
+function handleCustomerLeave(idx) {
+  const c = state.customers[idx];
+  if (!c) return;
+  SFX.warn();
+  showToast(`💦 [${c.name}]님이 대기 시간이 길어 그냥 나갔습니다.`);
+  adjustRep(-0.12);
+  releaseCustomer(c);
+  state.customers[idx] = null;
+  advanceSlot();
+}
+
+function advanceSlot() {
+  if (state.customers[state.selectedSlot] === null) {
+    const next = state.customers.findIndex(x => x !== null);
+    if (next !== -1) state.selectedSlot = next;
+  }
+}
+
+/* ===== 8. 세척기 & 분리배출함 ===== */
+function washOneContainer(e) {
+  if (e) e.stopPropagation();
+  if (state.dirtyJars <= 0) return;
+  SFX.wash();
+  state.dirtyJars -= 1;
+  state.cleanJars += 1;
+  if (e && e.clientX) spawnParticle(e.clientX, e.clientY - 10, '✨ 살균 완료!', '#0284C7');
+  updateHUD();
+  renderWashStation();
+}
+
+function washAllContainers(e) {
+  if (state.dirtyJars <= 0) { SFX.warn(); showToast('세척 대기 중인 공유컵·용기가 없습니다.'); return; }
+  SFX.wash();
+  const n = state.dirtyJars;
+  state.cleanJars += n;
+  state.dirtyJars = 0;
+  if (e && e.clientX) spawnParticle(e.clientX, e.clientY - 10, `🫧 ${n}개 살균 순환!`, '#0284C7');
+  updateHUD();
+  renderWashStation();
+}
+
+function cleanOneStoreTrash(e) {
+  if (e) e.stopPropagation();
+  if (state.storeTrash <= 0) return;
+  SFX.wash();
+  state.storeTrash -= 1;
+  state.ecoSaved += 20;
+  state.trashMeter = Math.max(0, state.trashMeter - 5);
+  if (e && e.clientX) spawnParticle(e.clientX, e.clientY - 10, '🏷️ 라벨 제거·분리배출 +20g', '#B45309');
+  updateHUD();
+  renderTrashStation();
+}
+
+function cleanAllStoreTrash(e) {
+  if (state.storeTrash <= 0) { SFX.warn(); showToast('분리배출함에 대기 중인 쓰레기가 없습니다.'); return; }
+  SFX.wash();
+  const n = state.storeTrash;
+  state.storeTrash = 0;
+  state.ecoSaved += n * 20;
+  state.trashMeter = Math.max(0, state.trashMeter - n * 5);
+  if (e && e.clientX) spawnParticle(e.clientX, e.clientY - 10, `♻️ ${n}건 올바른 분리배출 완료!`, '#B45309');
+  updateHUD();
+  renderTrashStation();
+}
+
+/* ===== 9. 발주 & 업그레이드 ===== */
+function restockProduct(prodId, qty) {
+  const p = CVS_PRODUCTS.find(x => x.id === prodId);
+  if (!p) return;
+  const add = Math.min(qty, p.maxStock - p.stock);
+  if (add <= 0) return;
+  const cost = add * p.cost;
+  if (state.money < cost) { SFX.warn(); showToast('💳 매장 시재(자금)가 부족합니다!'); return; }
+  SFX.cash();
+  state.money -= cost;
+  p.stock += add;
+  updateHUD(); renderShowcase(); renderRestock();
+  showToast(`🚚 [${p.name}] ${add}개 물류 입고 완료!`);
+}
+
+function restockAllNeeded() {
+  let spent = 0, cnt = 0;
+  CVS_PRODUCTS.filter(p => p.unlocked).forEach(p => {
+    const need = p.maxStock - p.stock;
+    const can = Math.min(need, Math.floor((state.money - spent) / p.cost));
+    if (can > 0) { p.stock += can; spent += can * p.cost; cnt += can; }
+  });
+  if (cnt === 0) { SFX.warn(); showToast('발주할 부족 재고가 없거나 자금이 부족합니다.'); return; }
+  SFX.cash();
+  state.money -= spent;
+  updateHUD(); renderShowcase(); renderRestock();
+  showToast(`🚚 총 ${cnt}개 상품 일괄 입고 완료! (-${spent.toLocaleString()}원)`);
+}
+
+function orderMoreContainers() {
+  const cost = 3000;
+  if (state.money < cost) { SFX.warn(); showToast('💳 매장 자금이 부족합니다!'); return; }
+  SFX.cash();
+  state.money -= cost;
+  state.cleanJars += 4;
+  state.totalJars += 4;
+  updateHUD(); renderRestock();
+  showToast('🥤 공유 텀블러·다회용 도시락 4세트가 추가 입고되었습니다!');
+}
+
+function buyUpgrade(upgId) {
+  const u = UPGRADES_DB.find(x => x.id === upgId);
+  if (!u || u.purchased) return;
+  if (state.money < u.cost || state.ecoSaved < u.reqEco) { SFX.warn(); showToast('자금 또는 플라스틱 절감 실적이 부족합니다.'); return; }
+  SFX.cash();
+  state.money -= u.cost;
+  u.purchased = true;
+  if (u.unlockId) {
+    const p = CVS_PRODUCTS.find(x => x.id === u.unlockId);
+    if (p) { p.unlocked = true; p.stock = Math.ceil(p.maxStock / 2); }
+  }
+  adjustRep(0.2);
+  adjustPollution(-3);
+  renderAll();
+  showToast(`🎉 [${u.name}] 설치 완료! 편의점이 한층 더 친환경적으로 업그레이드되었습니다!`);
+}
+
+/* ===== 10. 수치 보정 & 렌더링 ===== */
+function adjustRep(d) { state.reputation = Math.min(5.0, Math.max(1.0, state.reputation + d)); }
+function adjustPollution(d) { state.pollution = Math.min(100, Math.max(0, state.pollution + d)); }
+
+function updateHUD() {
+  document.getElementById('hud-day').textContent = `Day ${state.day}`;
+  document.getElementById('hud-money').textContent = `${state.money.toLocaleString()}원`;
+  document.getElementById('hud-rep').textContent = `${state.reputation.toFixed(1)} / 5.0`;
+  document.getElementById('hud-saved').textContent = `${state.ecoSaved.toLocaleString()}g`;
+  document.getElementById('hud-pollution').textContent = `${state.pollution}%`;
+  document.getElementById('hud-trash-meter').textContent = `${state.trashMeter}%`;
+  document.getElementById('hud-clean-jars').textContent = `${state.cleanJars}개`;
+
+  const totEl = document.getElementById('total-jars-txt');
+  if (totEl) totEl.textContent = `${state.totalJars}개`;
+
+  const pct = Math.min(100, (state.dayElapsed / state.dayDuration) * 100);
+  document.getElementById('hud-time-bar').style.width = `${pct}%`;
+
+  const lowStock = CVS_PRODUCTS.some(p => p.unlocked && p.stock <= 2);
+  document.getElementById('badge-stock').classList.toggle('hidden', !lowStock);
+
+  document.getElementById('installed-badges').innerHTML = UPGRADES_DB.filter(u => u.purchased && !u.unlockId)
+    .map(u => `<span style="font-size:11px;background:var(--cvs-green-light);color:var(--cvs-green-dark);padding:2px 8px;border-radius:999px;border:1px solid #86EFAC;font-weight:700;">${u.icon} ${u.name.split(' ')[0]}</span>`)
+    .join('');
+}
+
+function renderCustomers() {
+  const box = document.getElementById('pos-slots');
+  let html = '';
+
+  state.customers.forEach((c, idx) => {
+    if (!c) {
+      html += `
+        <div class="pos-slot pos-slot-empty">
+          <div style="font-size:26px;opacity:.45;margin-bottom:4px;">🏪</div>
+          <div class="font-title" style="font-size:14px;">POS ${idx + 1}번 계산대</div>
+          <div style="font-size:11px;margin-top:2px;">${state.isOpen ? '다음 손님 입장 대기 중...' : '영업을 시작하면 손님이 입장합니다'}</div>
+        </div>`;
+      return;
+    }
+
+    const sel = state.selectedSlot === idx;
+    const pPct = Math.max(0, (c.patienceLeft / c.maxPatience) * 100);
+    const barCol = pPct < 30 ? 'var(--danger)' : (pPct < 60 ? 'var(--cvs-orange)' : 'var(--cvs-green)');
+
+    let actions = '';
+    if (c.step === 'choice') {
+      actions = `
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">
+          <button onclick="actionRentContainer(${idx}, event)" class="btn-3d" style="width:100%;background:var(--cvs-green);color:#fff;padding:6px 8px;border-radius:10px;font-size:12px;">🥤 공유컵·다회용기 대여 설득</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <button onclick="actionRefusePlastic(${idx}, event)" class="btn-3d" style="background:#0284C7;color:#fff;padding:6px 4px;border-radius:10px;font-size:11px;">🌿 일회용 거절·에코안내</button>
+            <button onclick="actionGivePlastic(${idx}, event)" class="btn-3d" style="background:#E2E8F0;color:#334155;padding:6px 4px;border-radius:10px;font-size:11px;">🛍️ 일회용 봉투·용기 제공</button>
+          </div>
+        </div>`;
+    } else {
+      const guide = c.wantedProduct.zone === 'refill' ? '✅ 용기 준비 완료! 아래 리필 코너를 누르세요' : '✅ 포장 결정 완료! 아래 매대 상품을 누르세요';
+      actions = `<div style="margin-top:8px;background:var(--cvs-green-light);color:var(--cvs-green-dark);border:1.5px solid #86EFAC;border-radius:10px;padding:7px;text-align:center;font-size:11.5px;font-weight:700;">${guide}</div>`;
+    }
+
+    html += `
+      <div onclick="selectPosSlot(${idx})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectPosSlot(${idx})}" role="button" tabindex="0" aria-pressed="${sel}" class="pos-slot ${sel ? 'pos-slot-selected' : 'pos-slot-idle'}">
+        ${sel ? '<span class="pos-active-badge">POS 스캔 선택됨</span>' : ''}
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="font-size:26px;background:#F1F5F9;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:1.5px solid #CBD5E1;flex-shrink:0;">${c.avatar}</div>
+              <div>
+                <div class="font-title" style="font-size:14px;">${c.name}</div>
+                <span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;${c.badgeCss}">${c.badge}</span>
+              </div>
+            </div>
+            <div style="width:50px;flex-shrink:0;">
+              <div style="font-size:10px;text-align:right;color:#64748B;margin-bottom:2px;">대기시간</div>
+              <div style="width:100%;height:6px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+                <div id="pos-bar-${idx}" style="width:${pPct}%;height:100%;background:${barCol};transition:width .3s;"></div>
+              </div>
+            </div>
+          </div>
+          <div style="background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:12px;padding:8px;">
+            <p style="font-size:12px;color:#334155;margin-bottom:6px;line-height:1.35;">“${c.quote}”</p>
+            <div style="background:#fff;border:1.5px solid #CBD5E1;border-radius:9px;padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span style="display:flex;align-items:center;gap:5px;font-family:'Jua',sans-serif;font-size:13px;color:#0F172A;">
+                <span style="font-size:16px;">${c.wantedProduct.icon}</span><span>${c.wantedProduct.name}</span>
+              </span>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;flex-shrink:0;background:${c.wantedProduct.zone === 'refill' ? '#DCFCE7' : '#E0F2FE'};color:${c.wantedProduct.zone === 'refill' ? '#166534' : '#0369A1'};">${c.wantedProduct.tag}</span>
+            </div>
+          </div>
+        </div>
+        ${actions}
+      </div>`;
+  });
+
+  box.innerHTML = html;
+}
+
+function updatePatienceUI() {
+  state.customers.forEach((c, idx) => {
+    if (!c) return;
+    const el = document.getElementById(`pos-bar-${idx}`);
+    if (el) {
+      const pPct = Math.max(0, (c.patienceLeft / c.maxPatience) * 100);
+      el.style.width = `${pPct}%`;
+      el.style.background = pPct < 30 ? 'var(--danger)' : (pPct < 60 ? 'var(--cvs-orange)' : 'var(--cvs-green)');
+    }
+  });
+}
+
+function renderShowcase() {
+  let html = '';
+  CVS_PRODUCTS.forEach(p => {
+    if (!p.unlocked) {
+      html += `
+        <div style="border:2px dashed #CBD5E1;background:#F8FAFC;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:142px;color:#94A3B8;">
+          <span style="font-size:22px;margin-bottom:3px;">🔒</span>
+          <div class="font-title" style="font-size:13px;">${p.name}</div>
+          <div style="font-size:11px;margin-top:2px;">[설비 확충]에서 도입</div>
+        </div>`;
+      return;
+    }
+    const out = p.stock <= 0;
+    const pct = (p.stock / p.maxStock) * 100;
+    const zoneCls = p.zone === 'refill' ? 'refill-station' : (p.zone === 'cold' ? 'cold-case' : '');
+    html += `
+      <button onclick="clickShowcaseItem('${p.id}', event)" ${out ? 'disabled' : ''} class="btn-3d item-shelf-btn ${zoneCls}">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:4px;">
+          <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:${p.zone === 'refill' ? '#DCFCE7' : (p.zone === 'cold' ? '#E0F2FE' : '#FFF1E6')};color:${p.zone === 'refill' ? '#166534' : (p.zone === 'cold' ? '#0369A1' : '#9A3412')};">${p.tag}</span>
+          <span style="font-size:10px;font-weight:700;color:var(--cvs-green-dark);">-${p.plasticSaved}g</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;margin:4px 0;">
+          <div style="width:38px;height:38px;border-radius:10px;background:${p.color}44;border:1.5px solid #CBD5E1;display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;">${p.icon}</div>
+          <div>
+            <div class="font-title" style="font-size:13.5px;color:#0F172A;line-height:1.2;">${p.name}</div>
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-top:2px;">${p.price.toLocaleString()}원</div>
+          </div>
+        </div>
+        <div style="width:100%;margin-top:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;">
+            <span style="color:#64748B;">진열 재고</span>
+            <strong style="color:${p.stock <= 2 ? 'var(--danger)' : 'var(--cvs-green-dark)'};">${p.stock}/${p.maxStock}</strong>
+          </div>
+          <div style="width:100%;height:6px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${p.stock <= 2 ? 'var(--danger)' : 'var(--cvs-green)'};"></div>
+          </div>
+        </div>
+        ${out ? `<div style="position:absolute;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;"><span class="font-title" style="background:var(--danger);color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;">품절! 발주 필요</span></div>` : ''}
+      </button>`;
+  });
+  document.getElementById('showcase-grid').innerHTML = html;
+}
+
+function renderWashStation() {
+  document.getElementById('dirty-badge').textContent = `반납 ${state.dirtyJars}개`;
+  let html = '';
+  for (let i = 0; i < 6; i++) {
+    html += i < state.dirtyJars
+      ? `<div onclick="washOneContainer(event)" class="mini-box active-dirty" title="눌러서 살균 세척"><span style="font-size:20px;">🥤</span><span class="font-title">세척하기</span></div>`
+      : `<div class="mini-box"><span style="font-size:15px;opacity:.35;">🫧</span><span>빈 칸</span></div>`;
+  }
+  document.getElementById('dirty-slots').innerHTML = html;
+}
+
+function renderTrashStation() {
+  document.getElementById('trash-badge').textContent = `대기 ${state.storeTrash}건`;
+  let html = '';
+  for (let i = 0; i < 6; i++) {
+    html += i < state.storeTrash
+      ? `<div onclick="cleanOneStoreTrash(event)" class="mini-box active-trash" title="눌러서 라벨 제거 및 분리배출"><span style="font-size:20px;">🧴</span><span class="font-title">라벨 제거</span></div>`
+      : `<div class="mini-box"><span style="font-size:15px;opacity:.35;">♻️</span><span>깨끗함</span></div>`;
+  }
+  document.getElementById('trash-slots').innerHTML = html;
+}
+
+function renderRestock() {
+  document.getElementById('restock-grid').innerHTML = CVS_PRODUCTS.filter(p => p.unlocked).map(p => {
+    const need = p.maxStock - p.stock;
+    return `
+      <div style="background:#F8FAFC;border:2px solid #CBD5E1;border-radius:16px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">
+          <span style="font-size:26px;background:#fff;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:1.5px solid #CBD5E1;flex-shrink:0;">${p.icon}</span>
+          <div>
+            <h4 style="font-size:15px;">${p.name}</h4>
+            <div style="font-size:12px;color:#475569;">발주 원가: <strong>${p.cost.toLocaleString()}원</strong></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+            <span>매장 재고</span>
+            <strong style="color:${p.stock <= 2 ? 'var(--danger)' : 'var(--cvs-green-dark)'};">${p.stock} / ${p.maxStock}개</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button onclick="restockProduct('${p.id}', 4)" ${need === 0 ? 'disabled' : ''} class="btn-3d" style="background:var(--cvs-green);color:#fff;padding:7px;border-radius:10px;font-size:12px;">+4개 (${(Math.min(4, need) * p.cost).toLocaleString()}원)</button>
+            <button onclick="restockProduct('${p.id}', ${need})" ${need === 0 ? 'disabled' : ''} class="btn-3d" style="background:var(--cvs-green-dark);color:#fff;padding:7px;border-radius:10px;font-size:12px;">가득 (${(need * p.cost).toLocaleString()}원)</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderUpgrades() {
+  document.getElementById('upgrades-grid').innerHTML = UPGRADES_DB.map(u => {
+    const ok = state.money >= u.cost && state.ecoSaved >= u.reqEco;
+    return `
+      <div style="border:2px solid ${u.purchased ? 'var(--cvs-green)' : '#CBD5E1'};background:${u.purchased ? 'var(--cvs-green-light)' : '#F8FAFC'};border-radius:16px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="display:flex;gap:11px;margin-bottom:10px;">
+          <span style="font-size:28px;background:#fff;width:48px;height:48px;border-radius:13px;display:flex;align-items:center;justify-content:center;border:1.5px solid #CBD5E1;flex-shrink:0;">${u.icon}</span>
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <h4 style="font-size:15.5px;">${u.name}</h4>
+              ${u.purchased ? '<span class="font-title" style="background:var(--cvs-green-dark);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;">설치 완료</span>' : ''}
+            </div>
+            <p style="font-size:12.5px;color:#334155;margin-top:4px;line-height:1.45;">${u.desc}</p>
+          </div>
+        </div>
+        ${u.purchased ? `
+          <div class="font-title" style="text-align:center;font-size:13px;color:var(--cvs-green-dark);background:rgba(255,255,255,.75);padding:7px;border-radius:10px;">✨ 에코24 편의점에서 가동 중인 설비입니다</div>
+        ` : `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #E2E8F0;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;font-size:11.5px;font-weight:700;">
+              <span style="background:#fff;padding:4px 8px;border-radius:8px;color:${state.money >= u.cost ? '#0F172A' : 'var(--danger)'};">💳 ${u.cost.toLocaleString()}원</span>
+              <span style="background:#fff;padding:4px 8px;border-radius:8px;color:${state.ecoSaved >= u.reqEco ? 'var(--cvs-green-dark)' : 'var(--danger)'};">🌿 ${u.reqEco}g 이상</span>
+            </div>
+            <button onclick="buyUpgrade('${u.id}')" ${!ok ? 'disabled' : ''} class="btn-3d" style="background:var(--cvs-green);color:#fff;padding:7px 14px;border-radius:10px;font-size:13px;">도입하기</button>
+          </div>
+        `}
+      </div>`;
+  }).join('');
+}
+
+function renderGuide() {
+  document.getElementById('customer-guide-grid').innerHTML = CUSTOMER_TYPES.map(c => `
+    <div style="background:#F8FAFC;border:2px solid #E2E8F0;border-radius:14px;padding:12px;display:flex;gap:10px;">
+      <span style="font-size:28px;background:#fff;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:1px solid #CBD5E1;flex-shrink:0;">${c.avatar}</span>
+      <div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+          <strong class="font-title" style="font-size:14px;">${c.name}</strong>
+          <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;${c.badgeCss}">${c.badge}</span>
+        </div>
+        <p style="font-size:12px;color:#475569;line-height:1.45;">${c.desc}</p>
+      </div>
+    </div>`).join('');
+}
+
+/* ===== 11. 시각 피드백 ===== */
+function spawnParticle(x, y, text, color) {
+  const el = document.createElement('div');
+  el.className = 'particle-txt';
+  el.style.left = `${x - 32}px`;
+  el.style.top = `${y - 8}px`;
+  el.style.color = color;
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+function showToast(msg) {
+  const box = document.getElementById('toast-container');
+  const div = document.createElement('div');
+  div.className = 'toast-msg';
+  div.textContent = msg;
+  box.appendChild(div);
+  if (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => {
+    div.style.opacity = '0';
+    div.style.transition = 'opacity .25s';
+    setTimeout(() => div.remove(), 250);
+  }, 2600);
+}
+</script>
+</body>
+</html>

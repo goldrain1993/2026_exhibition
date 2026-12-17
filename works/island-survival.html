@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무인도 극한 생존 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #0b1120 0%, #030712 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 스크롤바 */
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.7); border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.9); border-radius: 8px; }
+
+        .progress-fill { transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        @keyframes fadeInSlide {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .log-entry { animation: fadeInSlide 0.25s ease-out forwards; }
+
+        /* 파도 & 구름 & 불꽃 */
+        @keyframes waveMove {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(12px); }
+        }
+        .wave-anim { animation: waveMove 3.6s ease-in-out infinite; }
+        .wave-anim-rev { animation: waveMove 4.4s ease-in-out infinite reverse; }
+
+        @keyframes cloudDrift {
+            0%, 100% { transform: translateX(-14px); }
+            50% { transform: translateX(14px); }
+        }
+        .cloud-anim { animation: cloudDrift 13s ease-in-out infinite; }
+
+        @keyframes rainFall {
+            0% { transform: translateY(-20px) translateX(6px); opacity: 0; }
+            30% { opacity: 0.85; }
+            100% { transform: translateY(220px) translateX(-18px); opacity: 0; }
+        }
+        .rain-drop { animation: rainFall 0.68s linear infinite; }
+
+        @keyframes smokeRise {
+            0% { transform: translateY(0) scale(0.8); opacity: 0.85; }
+            100% { transform: translateY(-55px) scale(1.8); opacity: 0; }
+        }
+        .smoke-puff { animation: smokeRise 2.2s ease-out infinite; }
+        .smoke-puff-delay { animation: smokeRise 2.2s ease-out 1s infinite; }
+
+        @keyframes fireFlicker {
+            0%, 100% { transform: scaleY(1) scaleX(1); }
+            50% { transform: scaleY(1.22) scaleX(0.88); }
+        }
+        .fire-anim { transform-origin: bottom center; animation: fireFlicker 0.5s ease-in-out infinite; }
+
+        @keyframes treeSway {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(6deg); }
+        }
+        .windy-tree { transform-origin: bottom center; animation: treeSway 0.9s ease-in-out infinite; }
+
+        /* 생체 위험 심장박동 비네팅 */
+        @keyframes heartbeatVignette {
+            0%, 100% { box-shadow: inset 0 0 25px 6px rgba(220, 38, 38, 0.38); border-color: rgba(239, 68, 68, 0.65); }
+            50% { box-shadow: inset 0 0 65px 22px rgba(185, 28, 28, 0.85); border-color: rgba(252, 165, 165, 1); }
+        }
+        .danger-vignette { animation: heartbeatVignette 0.95s ease-in-out infinite; }
+
+        /* 위기 스탯 카드 점멸 */
+        @keyframes statDangerPulse {
+            0%, 100% { background-color: rgba(127, 29, 29, 0.45); border-color: rgba(239, 68, 68, 0.85); }
+            50% { background-color: rgba(185, 28, 28, 0.72); border-color: rgba(254, 202, 202, 1); }
+        }
+        .stat-danger { animation: statDangerPulse 0.9s ease-in-out infinite; }
+
+        /* 정신력 붕괴 환각 흔들림 */
+        @keyframes hallucinationShake {
+            0%, 100% { transform: translate(0, 0) skewX(0deg); filter: hue-rotate(0deg); }
+            25% { transform: translate(-2px, 1px) skewX(-0.6deg); filter: hue-rotate(15deg); }
+            75% { transform: translate(2px, -1px) skewX(0.6deg); filter: hue-rotate(-15deg); }
+        }
+        .hallucinating { animation: hallucinationShake 2.4s ease-in-out infinite; }
+
+        /* 플로팅 피드백 */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.1); }
+        }
+        .floating-feedback { animation: floatUpFade 1.35s ease-out forwards; pointer-events: none; }
+
+        .map-zone { transition: filter 0.2s ease; }
+        .map-zone:hover { filter: brightness(1.22) drop-shadow(0 0 10px rgba(255, 255, 255, 0.45)); }
+    </style>
+</head>
+<body class="p-2 sm:p-4 flex flex-col items-center justify-center">
+
+    <!-- ========================================================== -->
+    <!-- 1. 타이틀 / 시작 화면 -->
+    <!-- ========================================================== -->
+    <div id="start-screen" class="w-full max-w-3xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-3xl shadow-2xl overflow-hidden my-auto">
+        <div class="relative h-52 sm:h-60 bg-gradient-to-b from-slate-950 via-rose-950 to-sky-950 overflow-hidden">
+            <svg viewBox="0 0 800 260" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+                <circle cx="630" cy="85" r="44" fill="#fca5a5" opacity="0.22"/>
+                <circle cx="630" cy="85" r="28" fill="#fef08a" opacity="0.85"/>
+                <g class="cloud-anim" fill="#475569" opacity="0.55">
+                    <circle cx="140" cy="60" r="24"/><circle cx="175" cy="52" r="32"/><circle cx="215" cy="60" r="24"/>
+                    <circle cx="420" cy="45" r="20"/><circle cx="455" cy="40" r="28"/><circle cx="490" cy="48" r="19"/>
+                </g>
+                <rect x="0" y="160" width="800" height="100" fill="#082f49"/>
+                <path d="M0 170 Q 100 156, 200 170 T 400 170 T 600 170 T 800 170 L 800 260 L 0 260 Z" fill="#0c4a6e" class="wave-anim"/>
+                <ellipse cx="400" cy="186" rx="240" ry="38" fill="#854d0e"/>
+                <path d="M245 176 Q 335 85, 420 118 Q 490 75, 555 176 Z" fill="#052e16"/>
+                <path d="M340 135 L 405 65 L 465 138 Z" fill="#1e293b"/>
+                <path d="M300 166 Q 282 125, 272 104" stroke="#451a03" stroke-width="6" fill="none" stroke-linecap="round"/>
+                <path d="M272 104 Q 246 98, 236 115 M272 104 Q 256 82, 282 78 M272 104 Q 298 88, 304 108" stroke="#14532d" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <circle cx="445" cy="175" r="18" fill="#ef4444" opacity="0.4"/>
+                <path d="M445 178 Q 438 166, 445 154 Q 452 166, 445 178 Z" fill="#f97316" class="fire-anim"/>
+            </svg>
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/50 to-transparent flex flex-col justify-end p-6 sm:p-8">
+                <span class="inline-block w-fit px-3 py-1 rounded-full bg-rose-600/30 border border-rose-500/50 text-rose-300 text-xs font-black mb-2 tracking-wider">
+                    HARDCORE SURVIVAL SIMULATION
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight drop-shadow-lg">
+                    🏝️ 무인도 극한 생존 시뮬레이션
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1.5">
+                    하루 3번의 행동력(AP) 배분, 출혈과 열병, 붕괴되는 멘탈, 그리고 직접 조작하는 구조 신호 미니게임!
+                </p>
+            </div>
+        </div>
+
+        <div class="p-6 sm:p-8 space-y-6">
+            <!-- 1. 난이도 선택 -->
+            <div>
+                <h2 class="text-sm font-bold text-slate-300 mb-2.5">🎯 1. 생존 난이도 선택</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button onclick="selectDifficulty('normal')" id="diff-normal" class="diff-btn p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-950/30 text-left transition-all">
+                        <div class="font-bold text-emerald-400 text-sm sm:text-base">🌿 생존자 (표준)</div>
+                        <div class="text-[11px] text-slate-300 mt-1">긴장감 있는 표준 하드코어 생존 밸런스</div>
+                    </button>
+                    <button onclick="selectDifficulty('hard')" id="diff-hard" class="diff-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-amber-500/60 text-left transition-all">
+                        <div class="font-bold text-amber-400 text-sm sm:text-base">🔥 조난 전문가 (어려움)</div>
+                        <div class="text-[11px] text-slate-400 mt-1">빠른 갈증/허기 소모, 맹수·질병 확률 증가</div>
+                    </button>
+                    <button onclick="selectDifficulty('nightmare')" id="diff-nightmare" class="diff-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-rose-500/60 text-left transition-all">
+                        <div class="font-bold text-rose-400 text-sm sm:text-base">💀 악몽 (극한)</div>
+                        <div class="text-[11px] text-slate-400 mt-1">부상(출혈) 상태로 시작, 자비 없는 재난</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 생존자 직업/특성 선택 -->
+            <div>
+                <h2 class="text-sm font-bold text-slate-300 mb-2.5">🎒 2. 생존자 전문 분야 선택</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button onclick="selectTrait('marine')" id="trait-marine" class="trait-btn p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/30 text-left transition-all">
+                        <div class="font-bold text-rose-300 text-sm sm:text-base">🎖️ 전직 해병대원</div>
+                        <div class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                            • 사냥 및 전투 성공률 대폭 상승<br>
+                            • 시작 시 <strong>[생존 단검]</strong> 보유 (맹수 방어)
+                        </div>
+                    </button>
+                    <button onclick="selectTrait('paramedic')" id="trait-paramedic" class="trait-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-emerald-500/60 text-left transition-all">
+                        <div class="font-bold text-emerald-300 text-sm sm:text-base">🩺 야전 응급구조사</div>
+                        <div class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            • 출혈·열병 저항력 및 치료 효과 2배<br>
+                            • 시작 시 <strong>[구급상자 + 약초 2]</strong> 보유
+                        </div>
+                    </button>
+                    <button onclick="selectTrait('engineer')" id="trait-engineer" class="trait-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-sky-500/60 text-left transition-all">
+                        <div class="font-bold text-sky-300 text-sm sm:text-base">⚙️ 기계공학자</div>
+                        <div class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            • 제작 재료 할인 & 무전기/뗏목 효율 1.5배<br>
+                            • 시작 시 <strong>[고철 부품 + 멀티툴]</strong> 보유
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-rose-600 via-orange-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-black text-lg rounded-2xl shadow-xl shadow-rose-950/80 transition-all transform active:scale-[0.98] flex items-center justify-center gap-2">
+                <span>🔥 극한 생존 시작하기</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 2. 메인 생존 플레이 화면 -->
+    <!-- ========================================================== -->
+    <div id="game-screen" class="hidden w-full max-w-6xl bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden flex-col">
+        
+        <!-- 🚨 긴급 생체 위험 경고 배너 -->
+        <div id="danger-banner" class="hidden bg-gradient-to-r from-red-950 via-rose-700 to-red-950 border-b border-rose-400 px-4 py-2 text-center animate-pulse">
+            <span id="danger-banner-text" class="text-xs sm:text-sm font-black text-white tracking-wide">
+                🚨 위급 경고: 생체 수치가 한계에 도달했습니다!
+            </span>
+        </div>
+
+        <!-- 상단 헤더 (일수, 시간대/행동력 AP, 재난 예보) -->
+        <header class="bg-slate-800/95 border-b border-slate-700 px-4 py-2.5 sm:px-6 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl sm:text-3xl">🏝️</span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-black tracking-tight text-white">무인도 극한 생존기</h1>
+                        <span id="badge-trait" class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">전직 해병대원</span>
+                    </div>
+                    <div id="disaster-warning" class="text-[11px] font-bold text-amber-300 flex items-center gap-1 mt-0.5">
+                        <span>🌪️ 재난 예보: 6일차 밤 슈퍼 태풍 상륙 예정</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- 행동력(AP) & 시간대 표시 -->
+                <div class="bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2.5">
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-medium">현재 시간대</div>
+                        <div id="time-of-day-text" class="text-xs sm:text-sm font-black text-sky-300">🌅 오전 (1/3)</div>
+                    </div>
+                    <div class="flex gap-1" id="ap-dots">
+                        <span class="w-2.5 h-6 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        <span class="w-2.5 h-6 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        <span class="w-2.5 h-6 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                    </div>
+                </div>
+
+                <!-- 생존 일수 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1 rounded-xl text-center">
+                    <div class="text-[10px] text-slate-400 font-medium">생존 목표</div>
+                    <div class="text-sm sm:text-base font-extrabold text-amber-400"><span id="day-display">1</span> <span class="text-xs font-normal text-slate-400">/ 18일</span></div>
+                </div>
+
+                <!-- 날씨 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1 rounded-xl flex items-center gap-2">
+                    <span id="weather-icon" class="text-lg sm:text-xl">☀️</span>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-medium">기상 상태</div>
+                        <div id="weather-text" class="text-xs font-bold text-amber-300">맑음</div>
+                    </div>
+                </div>
+
+                <button onclick="returnToTitle()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-300 font-bold transition-colors" title="타이틀 화면으로">
+                    🏠
+                </button>
+            </div>
+        </header>
+
+        <!-- 생체 스탯 5종 + 상태이상 표시줄 -->
+        <section class="px-4 py-2.5 sm:px-6 bg-slate-800/40 border-b border-slate-700/70 space-y-2">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                <!-- 체력 -->
+                <div id="card-hp" class="bg-slate-900/90 p-2 rounded-xl border border-slate-700/70 transition-colors">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-rose-400 flex items-center gap-1">❤️ 체력 <span id="warn-hp" class="hidden animate-bounce">⚠️</span></span>
+                        <span id="hp-text" class="text-xs font-extrabold text-slate-200">100</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="hp-bar" class="bg-rose-500 h-full progress-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- 수분(갈증) -->
+                <div id="card-thirst" class="bg-slate-900/90 p-2 rounded-xl border border-slate-700/70 transition-colors">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-sky-400 flex items-center gap-1">💧 수분 <span id="warn-thirst" class="hidden animate-bounce">⚠️</span></span>
+                        <span id="thirst-text" class="text-xs font-extrabold text-slate-200">75</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="thirst-bar" class="bg-sky-500 h-full progress-fill" style="width: 75%"></div>
+                    </div>
+                </div>
+
+                <!-- 허기(포만감) -->
+                <div id="card-hunger" class="bg-slate-900/90 p-2 rounded-xl border border-slate-700/70 transition-colors">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-amber-400 flex items-center gap-1">🍖 포만감 <span id="warn-hunger" class="hidden animate-bounce">⚠️</span></span>
+                        <span id="hunger-text" class="text-xs font-extrabold text-slate-200">75</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="hunger-bar" class="bg-amber-500 h-full progress-fill" style="width: 75%"></div>
+                    </div>
+                </div>
+
+                <!-- 정신력(멘탈) -->
+                <div id="card-sanity" class="bg-slate-900/90 p-2 rounded-xl border border-slate-700/70 transition-colors">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-purple-400 flex items-center gap-1">🧠 정신력 <span id="warn-sanity" class="hidden animate-bounce">⚠️</span></span>
+                        <span id="sanity-text" class="text-xs font-extrabold text-slate-200">80</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="sanity-bar" class="bg-purple-500 h-full progress-fill" style="width: 80%"></div>
+                    </div>
+                </div>
+
+                <!-- 구조 확률 -->
+                <div class="col-span-2 sm:col-span-1 bg-slate-900/90 p-2 rounded-xl border border-slate-700/70">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-emerald-400">📡 구조 신호</span>
+                        <span id="rescue-text" class="text-xs font-extrabold text-slate-200">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="rescue-bar" class="bg-emerald-500 h-full progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 상태이상(디버프) 표시 영역 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div id="status-ailments-bar" class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="text-slate-400 text-[11px] font-bold">🩺 신체 상태:</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-300 text-[11px]">정상 (이상 없음)</span>
+                </div>
+                <div id="night-risk-notice" class="hidden text-[11px] font-bold text-indigo-300 bg-indigo-950/80 border border-indigo-500/40 px-2.5 py-0.5 rounded-full">
+                    🌙 야간 시간대: 시야 확보 불가 (부상 위험 & 정신력 감소 ↑)
+                </div>
+            </div>
+        </section>
+
+        <!-- 메인 게임 콘텐츠 그리드 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 sm:p-5">
+            
+            <!-- 좌측 (7칸): 실시간 무인도 지도 + 행동 선택 버튼 -->
+            <div class="lg:col-span-7 flex flex-col gap-3.5">
+                
+                <!-- 🏝️ 인터랙티브 무인도 SVG 지도 -->
+                <div id="island-viewport" class="relative rounded-2xl overflow-hidden border-2 border-slate-700/90 shadow-inner bg-sky-950 transition-all">
+                    <div id="floating-container" class="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"></div>
+
+                    <!-- 상단 위치 & 날씨 효과 -->
+                    <div class="absolute top-2.5 left-3 right-3 z-10 flex justify-between items-center pointer-events-none">
+                        <span id="map-location-badge" class="bg-slate-950/85 backdrop-blur-sm text-slate-200 text-[11px] font-bold px-2.5 py-1 rounded-full border border-slate-700">
+                            📍 해변 베이스캠프
+                        </span>
+                        <span id="weather-effect-hint" class="bg-slate-950/85 backdrop-blur-sm text-amber-300 text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-700">
+                            ☀️ 맑음: 시야 양호
+                        </span>
+                    </div>
+
+                    <svg id="island-svg" viewBox="0 0 700 310" class="w-full h-52 sm:h-60 block">
+                        <defs>
+                            <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop id="sky-top" offset="0%" stop-color="#0284c7"/>
+                                <stop id="sky-bottom" offset="100%" stop-color="#bae6fd"/>
+                            </linearGradient>
+                            <linearGradient id="seaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#0369a1"/>
+                                <stop offset="100%" stop-color="#082f49"/>
+                            </linearGradient>
+                            <radialGradient id="sandGrad" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#fef08a"/>
+                                <stop offset="75%" stop-color="#eab308"/>
+                                <stop offset="100%" stop-color="#a16207"/>
+                            </radialGradient>
+                        </defs>
+
+                        <!-- 하늘 -->
+                        <rect width="700" height="205" fill="url(#skyGrad)"/>
+
+                        <!-- 태양 / 달 -->
+                        <g id="svg-celestial">
+                            <circle id="celestial-core" cx="585" cy="54" r="26" fill="#fef08a"/>
+                            <circle id="celestial-halo" cx="585" cy="54" r="36" fill="#fef08a" opacity="0.25"/>
+                        </g>
+
+                        <!-- 구름 -->
+                        <g id="svg-clouds" class="cloud-anim" fill="#ffffff" opacity="0.8">
+                            <g transform="translate(110, 42)"><circle cx="0" cy="10" r="15"/><circle cx="20" cy="5" r="21"/><circle cx="42" cy="10" r="15"/></g>
+                            <g transform="translate(350, 32)"><circle cx="0" cy="8" r="13"/><circle cx="18" cy="4" r="18"/><circle cx="36" cy="9" r="13"/></g>
+                        </g>
+
+                        <!-- 바다 -->
+                        <rect x="0" y="190" width="700" height="120" fill="url(#seaGrad)"/>
+                        <g stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.45">
+                            <path d="M20 210 Q 50 205, 80 210 T 140 210" class="wave-anim"/>
+                            <path d="M530 220 Q 560 215, 590 220 T 650 220" class="wave-anim-rev"/>
+                            <path d="M40 278 Q 90 271, 140 278 T 240 278" class="wave-anim"/>
+                            <path d="M480 282 Q 530 275, 580 282 T 680 282" class="wave-anim-rev"/>
+                        </g>
+
+                        <!-- 모래사장 -->
+                        <ellipse cx="350" cy="228" rx="268" ry="60" fill="#7dd3fc" opacity="0.35" class="wave-anim"/>
+                        <ellipse cx="350" cy="226" rx="255" ry="54" fill="url(#sandGrad)"/>
+
+                        <!-- [클릭 구역] 중앙 바위 절벽 (탐험) -->
+                        <g class="map-zone cursor-pointer" onclick="handleAction('explore')">
+                            <title>바위 절벽 및 난파선 탐험 (1 AP)</title>
+                            <path d="M295 190 L 355 100 L 425 190 Z" fill="#475569"/>
+                            <path d="M355 100 L 385 145 L 365 150 L 350 135 L 335 148 Z" fill="#94a3b8"/>
+                            <path d="M385 190 L 435 125 L 480 190 Z" fill="#334155"/>
+                        </g>
+
+                        <!-- [클릭 구역] 정글 숲 (사냥 및 식수/식량 채집) -->
+                        <g class="map-zone cursor-pointer" onclick="openHuntingMiniGame()">
+                            <title>정글 사냥 및 식량·물 수색 (1 AP / 타이밍 미니게임)</title>
+                            <path d="M145 210 Q 220 150, 315 205 Z" fill="#15803d"/>
+                            <g id="tree-1">
+                                <path d="M185 200 Q 175 160, 165 140" stroke="#78350f" stroke-width="5" fill="none" stroke-linecap="round"/>
+                                <path d="M165 140 Q 140 135, 132 150 M165 140 Q 150 120, 175 117 M165 140 Q 190 127, 195 145" stroke="#22c55e" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+                            </g>
+                            <g id="tree-2">
+                                <path d="M245 193 Q 252 150, 262 130" stroke="#78350f" stroke-width="5" fill="none" stroke-linecap="round"/>
+                                <path d="M262 130 Q 238 120, 232 137 M262 130 Q 265 107, 285 113 M262 130 Q 288 130, 292 147" stroke="#16a34a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+                            </g>
+                            <circle cx="215" cy="197" r="14" fill="#166534"/>
+                            <circle cx="210" cy="194" r="2.5" fill="#ef4444"/>
+                            <circle cx="220" cy="198" r="2.5" fill="#ef4444"/>
+                        </g>
+
+                        <!-- [클릭 구역] 난파선 잔해 (탐험) -->
+                        <g class="map-zone cursor-pointer" onclick="handleAction('explore')" transform="translate(525, 180) rotate(12)">
+                            <title>난파선 선실 수색 (1 AP)</title>
+                            <path d="M0 20 L 55 20 L 45 35 L 8 35 Z" fill="#7c2d12"/>
+                            <line x1="25" y1="20" x2="25" y2="-5" stroke="#451a03" stroke-width="3"/>
+                            <path d="M25 -3 L 45 10 L 25 14 Z" fill="#e2e8f0" opacity="0.85"/>
+                        </g>
+
+                        <!-- 건설 구조물 -->
+                        <g id="struct-shelter" class="hidden map-zone cursor-pointer" onclick="handleAction('rest')" transform="translate(275, 190)">
+                            <title>간이 움막에서 휴식 (1 AP)</title>
+                            <polygon points="0,32 24,4 48,32" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+                            <polygon points="16,32 24,15 32,32" fill="#1e293b"/>
+                            <path d="M-3 32 L 24 2 L 51 32" stroke="#65a30d" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        </g>
+
+                        <g id="struct-collector" class="hidden" transform="translate(230, 210)">
+                            <rect x="6" y="10" width="16" height="16" rx="2" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.5"/>
+                            <polygon points="2,10 26,10 20,16 8,16" fill="#cbd5e1"/>
+                        </g>
+
+                        <g id="struct-fire" class="map-zone cursor-pointer" onclick="openSignalModal('bonfire')" transform="translate(385, 217)">
+                            <title>봉화 불 피우기 (1 AP / 부싯돌 미니게임)</title>
+                            <line x1="4" y1="22" x2="24" y2="16" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
+                            <line x1="24" y1="22" x2="4" y2="16" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
+                            <g id="fire-flames" class="hidden">
+                                <circle cx="14" cy="14" r="24" fill="#f97316" opacity="0.28"/>
+                                <path d="M14 20 Q 6 10, 14 0 Q 22 10, 14 20 Z" fill="#f97316" class="fire-anim"/>
+                                <path d="M14 20 Q 9 13, 14 5 Q 19 13, 14 20 Z" fill="#fef08a" class="fire-anim"/>
+                                <circle cx="14" cy="-8" r="5" fill="#cbd5e1" opacity="0.75" class="smoke-puff"/>
+                                <circle cx="18" cy="-16" r="7" fill="#94a3b8" opacity="0.65" class="smoke-puff-delay"/>
+                            </g>
+                        </g>
+
+                        <g id="struct-raft" class="hidden" transform="translate(460, 242)">
+                            <rect x="0" y="10" width="44" height="10" rx="3" fill="#b45309" stroke="#78350f" stroke-width="1.5"/>
+                            <line x1="22" y1="10" x2="22" y2="-16" stroke="#78350f" stroke-width="2.5"/>
+                            <polygon points="22,-15 40,-2 22,4" fill="#f8fafc"/>
+                        </g>
+
+                        <!-- 플레이어 마커 -->
+                        <g id="player-marker" transform="translate(340, 216)" style="transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);">
+                            <circle cx="10" cy="24" r="7" fill="#000000" opacity="0.35"/>
+                            <rect x="5" y="10" width="10" height="12" rx="3" fill="#ef4444"/>
+                            <circle cx="10" cy="5" r="5.5" fill="#fed7aa"/>
+                            <ellipse cx="10" cy="2" rx="8" ry="2" fill="#d97706"/>
+                        </g>
+
+                        <!-- 야간 어둠 오버레이 -->
+                        <rect id="svg-night-overlay" width="700" height="310" fill="#020617" opacity="0" pointer-events="none" style="transition: opacity 0.6s ease;"/>
+
+                        <!-- 폭우 레이어 -->
+                        <g id="svg-rain" class="hidden" stroke="#bae6fd" stroke-width="1.6" opacity="0.85">
+                            <line x1="80" y1="10" x2="72" y2="28" class="rain-drop"/>
+                            <line x1="160" y1="30" x2="152" y2="48" class="rain-drop" style="animation-delay: 0.2s"/>
+                            <line x1="250" y1="5" x2="242" y2="23" class="rain-drop" style="animation-delay: 0.4s"/>
+                            <line x1="340" y1="25" x2="332" y2="43" class="rain-drop" style="animation-delay: 0.1s"/>
+                            <line x1="430" y1="12" x2="422" y2="30" class="rain-drop" style="animation-delay: 0.5s"/>
+                            <line x1="520" y1="28" x2="512" y2="46" class="rain-drop" style="animation-delay: 0.3s"/>
+                            <line x1="610" y1="8" x2="602" y2="26" class="rain-drop" style="animation-delay: 0.6s"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- 행동 선택 패널 (AP가 0이면 '하루 마감하기' 버튼 활성화) -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-1.5">
+                            <span>⚡ 행동 선택 (소모: 1 AP)</span>
+                        </h2>
+                        <span id="ap-remaining-label" class="text-xs font-bold text-emerald-400">남은 행동력: 3 AP</span>
+                    </div>
+
+                    <!-- AP > 0 일 때 행동 그리드 -->
+                    <div id="action-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <!-- 1. 사냥 및 식수 수색 (미니게임) -->
+                        <button onclick="openHuntingMiniGame()" class="group bg-slate-800/90 hover:bg-emerald-950/70 border border-slate-700 hover:border-emerald-500 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] flex items-center gap-3">
+                            <span class="text-xl bg-slate-900 p-2 rounded-xl group-hover:scale-110 transition-transform">🔱</span>
+                            <div>
+                                <div class="font-bold text-emerald-300 text-xs sm:text-sm flex items-center gap-1">
+                                    정글 사냥·수분 채집 <span class="text-[10px] bg-emerald-500/20 px-1.5 rounded text-emerald-200">조준</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400">과녁 타이밍에 맞춰 사냥 및 수액 확보</div>
+                            </div>
+                        </button>
+
+                        <!-- 2. 섬 & 난파선 탐험 (고위험 고보상 딜레마) -->
+                        <button onclick="handleAction('explore')" class="group bg-slate-800/90 hover:bg-amber-950/60 border border-slate-700 hover:border-amber-500 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] flex items-center gap-3">
+                            <span class="text-xl bg-slate-900 p-2 rounded-xl group-hover:scale-110 transition-transform">🧭</span>
+                            <div>
+                                <div class="font-bold text-amber-300 text-xs sm:text-sm">난파선·정글 깊숙이 탐험</div>
+                                <div class="text-[11px] text-slate-400">희귀 부품·약초 탐색 (돌발 위기 발생)</div>
+                            </div>
+                        </button>
+
+                        <!-- 3. 구조 신호 A: 봉화 불 피우기 (리듬 타이밍) -->
+                        <button onclick="openSignalModal('bonfire')" class="group bg-slate-800/90 hover:bg-orange-950/60 border border-slate-700 hover:border-orange-500 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] flex items-center gap-3">
+                            <span class="text-xl bg-slate-900 p-2 rounded-xl group-hover:scale-110 transition-transform">🔥</span>
+                            <div>
+                                <div class="font-bold text-orange-300 text-xs sm:text-sm flex items-center gap-1">
+                                    봉화 불 피우기 <span class="text-[10px] bg-orange-500/20 px-1.5 rounded text-orange-200">타이밍</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400">부싯돌 점화 성공 시 구조 확률 & 야간 보호</div>
+                            </div>
+                        </button>
+
+                        <!-- 4. 구조 신호 B: SOS 수평선 추적 반사신호 (추적 연타) -->
+                        <button onclick="openSignalModal('mirror')" class="group bg-slate-800/90 hover:bg-sky-950/60 border border-slate-700 hover:border-sky-400 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] flex items-center gap-3">
+                            <span class="text-xl bg-slate-900 p-2 rounded-xl group-hover:scale-110 transition-transform">🔦</span>
+                            <div>
+                                <div class="font-bold text-sky-300 text-xs sm:text-sm flex items-center gap-1">
+                                    SOS 수평선 반사신호 <span class="text-[10px] bg-sky-500/20 px-1.5 rounded text-sky-200">추적</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400">지나가는 선박/항공기를 포착해 신호 발신</div>
+                            </div>
+                        </button>
+
+                        <!-- 5. 캠프 휴식 & 멘탈 안정 -->
+                        <button onclick="handleAction('rest')" class="sm:col-span-2 group bg-slate-800/90 hover:bg-purple-950/60 border border-slate-700 hover:border-purple-500 p-2.5 rounded-xl text-left transition-all active:scale-[0.98] flex items-center justify-between px-4">
+                            <div class="flex items-center gap-3">
+                                <span class="text-xl bg-slate-900 p-2 rounded-xl group-hover:scale-110 transition-transform">💤</span>
+                                <div>
+                                    <div class="font-bold text-purple-200 text-xs sm:text-sm">캠프 휴식 및 멘탈 안정 (염좌 치료)</div>
+                                    <div class="text-[11px] text-slate-400">체력과 정신력을 회복하고 골절/염좌를 치유합니다</div>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold text-purple-300 hidden sm:inline">체력·정신력 +</span>
+                        </button>
+                    </div>
+
+                    <!-- AP == 0 일 때 표시되는 밤 정산 버튼 -->
+                    <button id="end-day-btn" onclick="endOfDay()" class="hidden w-full py-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-black text-base rounded-2xl shadow-xl shadow-indigo-950/80 transition-all animate-pulse">
+                        🌙 행동력 소진 — 밤을 맞이하고 생존 정산하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 우측 (5칸): 생존 일지 + 자원/응급처치 + 제작소 -->
+            <div class="lg:col-span-5 flex flex-col gap-3">
+                
+                <!-- 생존 일지 -->
+                <div class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-3 flex flex-col h-44 sm:h-48">
+                    <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-800">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">📜 생존 기록 일지</span>
+                        <span id="diff-indicator" class="text-[11px] text-slate-400 font-medium">난이도: 표준</span>
+                    </div>
+                    <div id="event-log" class="flex-1 overflow-y-auto custom-scrollbar space-y-1.5 pr-1 text-xs leading-relaxed"></div>
+                </div>
+
+                <!-- 보유 자원 & 즉시 사용 응급 아이템 -->
+                <div class="bg-slate-800/75 border border-slate-700/80 rounded-xl p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+                        <span class="text-xs font-bold text-slate-300">🎒 자원 & 즉시 치료 (AP 소모 없음)</span>
+                        <div class="flex flex-wrap gap-1">
+                            <button id="btn-use-bandage" onclick="useConsumable('bandage')" class="hidden text-[10px] bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 rounded font-bold transition-colors">
+                                🩹 붕대 (출혈치료)
+                            </button>
+                            <button id="btn-use-herb" onclick="useConsumable('herb')" class="hidden text-[10px] bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded font-bold transition-colors">
+                                🌿 약초 (열병치료)
+                            </button>
+                            <button id="btn-use-medkit" onclick="useConsumable('medkit')" class="hidden text-[10px] bg-sky-600 hover:bg-sky-500 text-white px-2 py-0.5 rounded font-bold transition-colors">
+                                🧰 구급상자
+                            </button>
+                            <button id="btn-use-radio" onclick="useConsumable('radio')" class="hidden text-[10px] bg-amber-600 hover:bg-amber-500 text-white px-2 py-0.5 rounded font-bold transition-colors animate-bounce">
+                                📻 무전기 송신!
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5종 자원 그리드 -->
+                    <div class="grid grid-cols-5 gap-1.5 mb-2">
+                        <div class="bg-slate-900/90 border border-slate-700/70 py-1 px-1.5 rounded-lg text-center">
+                            <div class="text-sm">🪵</div>
+                            <div class="text-[9px] text-slate-400">나무</div>
+                            <div id="mat-wood" class="font-extrabold text-amber-300 text-xs">1</div>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-700/70 py-1 px-1.5 rounded-lg text-center">
+                            <div class="text-sm">🪨</div>
+                            <div class="text-[9px] text-slate-400">돌</div>
+                            <div id="mat-stone" class="font-extrabold text-slate-200 text-xs">1</div>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-700/70 py-1 px-1.5 rounded-lg text-center">
+                            <div class="text-sm">🧶</div>
+                            <div class="text-[9px] text-slate-400">천</div>
+                            <div id="mat-cloth" class="font-extrabold text-sky-300 text-xs">0</div>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-700/70 py-1 px-1.5 rounded-lg text-center">
+                            <div class="text-sm">🌿</div>
+                            <div class="text-[9px] text-slate-400">약초</div>
+                            <div id="mat-herb" class="font-extrabold text-emerald-300 text-xs">0</div>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-700/70 py-1 px-1.5 rounded-lg text-center">
+                            <div class="text-sm">⚙️</div>
+                            <div class="text-[9px] text-slate-400">고철</div>
+                            <div id="mat-scrap" class="font-extrabold text-orange-300 text-xs">0</div>
+                        </div>
+                    </div>
+
+                    <div id="special-items" class="flex flex-wrap gap-1 min-h-[20px]"></div>
+                </div>
+
+                <!-- 생존 제작소 -->
+                <div class="bg-slate-800/75 border border-slate-700/80 rounded-xl p-3 flex-1 flex flex-col">
+                    <h2 class="text-xs font-bold text-slate-300 mb-1.5">🛠️ 생존 장비 및 탈출 수단 제작</h2>
+                    <div id="crafting-list" class="space-y-1.5 flex-1 overflow-y-auto custom-scrollbar max-h-52 pr-1"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 3. 조작형 미니게임 모달 (봉화 / 반사신호 / 사냥 작살) -->
+    <!-- ========================================================== -->
+    <div id="signal-modal" class="fixed inset-0 bg-slate-950/88 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border-2 border-slate-700 max-w-md w-full rounded-3xl p-6 shadow-2xl">
+            
+            <!-- 미니게임 A: 봉화 불 피우기 (3라운드 점점 좁아지는 부싯돌 타이밍) -->
+            <div id="minigame-bonfire" class="hidden text-center">
+                <div class="text-4xl mb-2">🔥</div>
+                <h3 class="text-xl font-black text-orange-400">봉화 불 피우기 (부싯돌 점화)</h3>
+                <p class="text-xs text-slate-300 mt-1 mb-4">
+                    빠르게 움직이는 불꽃 바가 <strong class="text-emerald-400">초록색 구역</strong>에 들어왔을 때<br>
+                    버튼 또는 <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">Space</kbd>를 누르세요! 실패 시 화상을 입을 수 있습니다.
+                </p>
+
+                <div class="flex justify-center gap-2 mb-4">
+                    <span class="w-9 h-2 rounded-full bg-slate-700" id="bf-dot-1"></span>
+                    <span class="w-9 h-2 rounded-full bg-slate-700" id="bf-dot-2"></span>
+                    <span class="w-9 h-2 rounded-full bg-slate-700" id="bf-dot-3"></span>
+                </div>
+
+                <div class="relative w-full h-11 bg-slate-800 rounded-xl border-2 border-slate-600 overflow-hidden mb-4">
+                    <div id="bonfire-target-zone" class="absolute top-0 bottom-0 bg-emerald-500/45 border-x-2 border-emerald-400" style="left: 35%; width: 26%;"></div>
+                    <div id="bonfire-cursor" class="absolute top-0 bottom-0 w-2.5 bg-amber-300 shadow-[0_0_14px_#fcd34d]" style="left: 0%;"></div>
+                </div>
+
+                <div id="bonfire-status-text" class="text-xs font-bold text-amber-300 mb-4 h-4">준비...</div>
+
+                <div class="flex gap-2">
+                    <button onclick="strikeFlint()" class="flex-1 py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-black rounded-xl shadow-lg active:scale-95 transition-all">
+                        ⚡ 불꽃 튀기기! (Space)
+                    </button>
+                    <button onclick="closeSignalModal()" class="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs font-bold rounded-xl border border-slate-700">
+                        취소
+                    </button>
+                </div>
+            </div>
+
+            <!-- 미니게임 B: SOS 수평선 추적 반사신호 -->
+            <div id="minigame-mirror" class="hidden text-center">
+                <div class="text-4xl mb-2">🔦</div>
+                <h3 class="text-xl font-black text-sky-400">SOS 수평선 반사신호 추적</h3>
+                <p class="text-xs text-slate-300 mt-1 mb-4">
+                    7초 동안 수평선을 지나는 <strong class="text-amber-300">선박/항공기 구역</strong> 안에<br>
+                    버튼/<kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">Space</kbd> 연타로 빛의 초점을 맞춰 유지하세요!
+                </p>
+
+                <div class="flex justify-between items-center text-xs font-bold mb-1.5 px-1">
+                    <span class="text-sky-300">신호 수신도: <span id="mirror-score-text">0</span>%</span>
+                    <span class="text-rose-400">남은 시간: <span id="mirror-timer-text">7.0</span>초</span>
+                </div>
+
+                <!-- 추적 트랙 (움직이는 선박 존 + 플레이어 반사광 커서) -->
+                <div class="relative w-full h-11 bg-slate-800 rounded-xl border-2 border-slate-600 overflow-hidden mb-3">
+                    <div id="mirror-ship-zone" class="absolute top-0 bottom-0 bg-amber-500/35 border-x-2 border-amber-400 flex items-center justify-center text-base" style="left: 40%; width: 26%;">
+                        🚢
+                    </div>
+                    <div id="mirror-beam-cursor" class="absolute top-0 bottom-0 w-3 bg-cyan-300 shadow-[0_0_15px_#67e8f9]" style="left: 10%;"></div>
+                </div>
+
+                <!-- 수신 게이지 -->
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mb-4 border border-slate-700">
+                    <div id="mirror-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400" style="width: 0%;"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="pulseMirrorBeam()" class="flex-1 py-4 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-black text-base rounded-xl shadow-lg active:scale-95 transition-all">
+                        🔦 반사광 위로 올리기! (연타)
+                    </button>
+                    <button onclick="closeSignalModal()" class="px-4 py-4 bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs font-bold rounded-xl border border-slate-700">
+                        취소
+                    </button>
+                </div>
+            </div>
+
+            <!-- 미니게임 C: 정글 사냥 & 수분 채집 조준 -->
+            <div id="minigame-hunt" class="hidden text-center">
+                <div class="text-4xl mb-2">🔱</div>
+                <h3 class="text-xl font-black text-emerald-400">정글 사냥 및 야생 수분 채집</h3>
+                <p class="text-xs text-slate-300 mt-1 mb-4">
+                    수풀 사이를 스쳐 지나가는 <strong class="text-emerald-300">사냥감/코코넛 표적</strong>이<br>
+                    중앙 조준원 안에 들어왔을 때 <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">Space</kbd> 또는 버튼을 누르세요!
+                </p>
+
+                <div class="relative w-full h-14 bg-slate-800 rounded-xl border-2 border-slate-600 overflow-hidden mb-4 flex items-center justify-center">
+                    <!-- 중앙 조준 구역 -->
+                    <div id="hunt-target-zone" class="h-full bg-emerald-500/30 border-x-2 border-emerald-400 flex items-center justify-center text-xs text-emerald-300 font-bold" style="width: 28%;">
+                        ◎ 명중
+                    </div>
+                    <!-- 이동하는 사냥감 -->
+                    <div id="hunt-prey" class="absolute text-2xl" style="left: 0%;">🐟</div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="strikeHunt()" class="flex-1 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-xl shadow-lg active:scale-95 transition-all">
+                        🎯 지금 찌르기! (Space)
+                    </button>
+                    <button onclick="closeSignalModal()" class="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs font-bold rounded-xl border border-slate-700">
+                        취소
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 4. 위기 & 딜레마 선택지 모달 -->
+    <!-- ========================================================== -->
+    <div id="dilemma-modal" class="fixed inset-0 bg-slate-950/88 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border-2 border-amber-500/80 max-w-lg w-full rounded-3xl p-6 shadow-2xl">
+            <div class="flex items-center gap-3 mb-3">
+                <span id="dilemma-icon" class="text-4xl bg-slate-800 p-2.5 rounded-2xl border border-slate-700">🐗</span>
+                <div>
+                    <span id="dilemma-tag" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">돌발 위기 발생</span>
+                    <h3 id="dilemma-title" class="text-lg sm:text-xl font-black text-white mt-0.5">상황 제목</h3>
+                </div>
+            </div>
+            <p id="dilemma-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 mb-4"></p>
+            <div id="dilemma-choices" class="space-y-2.5"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 5. 엔딩 모달 -->
+    <!-- ========================================================== -->
+    <div id="ending-modal" class="fixed inset-0 bg-slate-950/92 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border-2 border-slate-700 max-w-md w-full rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+            <div id="ending-emoji" class="text-6xl mb-3">🚁</div>
+            <div id="ending-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 mb-2">ENDING</div>
+            <h2 id="ending-title" class="text-2xl font-black text-white mb-2.5">구조 성공!</h2>
+            <p id="ending-desc" class="text-sm text-slate-300 leading-relaxed mb-5"></p>
+            <div class="bg-slate-800/90 rounded-2xl p-3.5 mb-6 text-xs text-slate-300 grid grid-cols-3 gap-2 border border-slate-700">
+                <div>생존 일수<br><strong id="final-days" class="text-amber-400 text-sm">0일</strong></div>
+                <div>최종 정신력<br><strong id="final-sanity" class="text-purple-400 text-sm">0</strong></div>
+                <div>구조 신호<br><strong id="final-rescue" class="text-emerald-400 text-sm">0%</strong></div>
+            </div>
+            <div class="flex gap-2.5">
+                <button onclick="startGame()" class="flex-1 py-3.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95">
+                    🔄 같은 조건 재도전
+                </button>
+                <button onclick="returnToTitle()" class="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl border border-slate-600 transition-all active:scale-95">
+                    🏠 타이틀
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================================
+        // 게임 설정 및 전역 상태
+        // ==========================================================
+        let selectedDifficulty = "normal";
+        let selectedTrait = "marine";
+        let state = {};
+        let lastDeathCause = "극심한 탈진";
+
+        const DIFFICULTIES = {
+            normal: { label: "생존자 (표준)", hungerDrain: 16, thirstDrain: 20, sanityDrain: 10, startInjured: false },
+            hard: { label: "조난 전문가 (어려움)", hungerDrain: 20, thirstDrain: 25, sanityDrain: 14, startInjured: false },
+            nightmare: { label: "악몽 (극한)", hungerDrain: 24, thirstDrain: 29, sanityDrain: 18, startInjured: true }
+        };
+
+        const TRAITS = {
+            marine: { name: "전직 해병대원", badgeClass: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+            paramedic: { name: "야전 응급구조사", badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+            engineer: { name: "기계공학자", badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/30" }
+        };
+
+        const WEATHERS = [
+            { name: "맑음", icon: "☀️", hint: "☀️ 맑음: 반사신호 최적 / 수분 소모 보통", skyTop: "#0284c7", skyBottom: "#bae6fd", rain: false, wind: false },
+            { name: "폭염", icon: "🔥", hint: "🔥 폭염: 극심한 갈증(수분 추가 소모) 및 일사병 주의", skyTop: "#b45309", skyBottom: "#fde047", rain: false, wind: false },
+            { name: "폭우", icon: "⛈️", hint: "⛈️ 폭우: 집수기 작동 / 움막 없으면 저체온·열병 위험", skyTop: "#1e293b", skyBottom: "#64748b", rain: true, wind: true },
+            { name: "강풍", icon: "💨", hint: "💨 강풍: 불 피우기 및 사냥 명중 난이도 상승", skyTop: "#0f766e", skyBottom: "#99f6e4", rain: false, wind: true }
+        ];
+
+        const RECIPES = [
+            { id: "bandage", name: "압박 붕대 (소모품)", icon: "🩹", consumable: true, desc: "출혈 즉시 지혈 및 체력 +15 회복", cost: { wood: 0, stone: 0, cloth: 1, herb: 1, scrap: 0 } },
+            { id: "spear", name: "강화 돌창", icon: "🔱", desc: "사냥 명중 판정 확대 및 대어/맹수 사냥 가능", cost: { wood: 2, stone: 2, cloth: 0, herb: 0, scrap: 0 } },
+            { id: "shelter", name: "간이 움막", icon: "⛺", desc: "폭우·슈퍼 태풍 피해 방어 및 야간 정신력 보호", cost: { wood: 3, stone: 1, cloth: 1, herb: 0, scrap: 0 } },
+            { id: "collector", name: "빗물 집수기", icon: "🪣", desc: "매일 밤/폭우 시 식수 자동 확보 (수분 +18)", cost: { wood: 2, stone: 0, cloth: 2, herb: 0, scrap: 0 } },
+            { id: "radio", name: "비상 무전기 수리", icon: "📻", desc: "수리 완료 시 즉시 구조 신호 +35% 송신!", cost: { wood: 1, stone: 0, cloth: 0, herb: 0, scrap: 3 } },
+            { id: "raft", name: "원양 탈출 뗏목", icon: "⛵", desc: "완성 즉시 거친 바다를 건너 자력 탈출 엔딩!", cost: { wood: 6, stone: 2, cloth: 3, herb: 0, scrap: 2 } }
+        ];
+
+        function getRecipeCost(recipe) {
+            const discount = state.trait === "engineer" ? 1 : 0;
+            return {
+                wood: Math.max(0, recipe.cost.wood - (recipe.cost.wood >= 2 ? discount : 0)),
+                stone: Math.max(0, recipe.cost.stone - (recipe.cost.stone >= 2 ? discount : 0)),
+                cloth: Math.max(0, recipe.cost.cloth - (recipe.cost.cloth >= 2 ? discount : 0)),
+                herb: recipe.cost.herb,
+                scrap: Math.max(0, recipe.cost.scrap - (recipe.cost.scrap >= 2 ? discount : 0))
+            };
+        }
+
+        function selectDifficulty(diff) {
+            selectedDifficulty = diff;
+            document.querySelectorAll(".diff-btn").forEach(btn => {
+                btn.className = "diff-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-left transition-all";
+            });
+            const colors = {
+                normal: "border-emerald-500 bg-emerald-950/30",
+                hard: "border-amber-500 bg-amber-950/30",
+                nightmare: "border-rose-500 bg-rose-950/30"
+            };
+            document.getElementById(`diff-${diff}`).className = `diff-btn p-3.5 rounded-2xl border-2 ${colors[diff]} text-left transition-all`;
+        }
+
+        function selectTrait(trait) {
+            selectedTrait = trait;
+            document.querySelectorAll(".trait-btn").forEach(btn => {
+                btn.className = "trait-btn p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-left transition-all";
+            });
+            const colors = {
+                marine: "border-rose-500 bg-rose-950/30",
+                paramedic: "border-emerald-500 bg-emerald-950/30",
+                engineer: "border-sky-500 bg-sky-950/30"
+            };
+            document.getElementById(`trait-${trait}`).className = `trait-btn p-3.5 rounded-2xl border-2 ${colors[trait]} text-left transition-all`;
+        }
+
+        function returnToTitle() {
+            closeSignalModal();
+            document.getElementById("dilemma-modal").classList.add("hidden");
+            document.getElementById("dilemma-modal").classList.remove("flex");
+            document.getElementById("ending-modal").classList.add("hidden");
+            document.getElementById("ending-modal").classList.remove("flex");
+            document.getElementById("game-screen").classList.add("hidden");
+            document.getElementById("game-screen").classList.remove("flex");
+            document.getElementById("start-screen").classList.remove("hidden");
+        }
+
+        function startGame() {
+            const diffCfg = DIFFICULTIES[selectedDifficulty];
+            const traitCfg = TRAITS[selectedTrait];
+
+            state = {
+                day: 1,
+                ap: 3, // 오전(3), 오후(2), 밤(1), 정산(0)
+                hp: diffCfg.startInjured ? 80 : 100,
+                thirst: selectedDifficulty === "nightmare" ? 65 : 75,
+                hunger: selectedDifficulty === "nightmare" ? 65 : 75,
+                sanity: selectedDifficulty === "nightmare" ? 65 : 80,
+                rescue: 0,
+                weather: WEATHERS[0],
+                difficulty: selectedDifficulty,
+                trait: selectedTrait,
+                materials: {
+                    wood: selectedDifficulty === "normal" ? 2 : 1,
+                    stone: selectedDifficulty === "normal" ? 1 : 1,
+                    cloth: selectedDifficulty === "normal" ? 1 : 0,
+                    herb: selectedTrait === "paramedic" ? 2 : 0,
+                    scrap: selectedTrait === "engineer" ? 2 : 0
+                },
+                ailments: {
+                    bleeding: diffCfg.startInjured, // 악몽 난이도는 출혈 상태로 시작
+                    fever: false,
+                    sprained: false
+                },
+                crafted: { spear: false, shelter: false, collector: false, radio: false, raft: false },
+                specials: {
+                    knife: selectedTrait === "marine",
+                    multitool: selectedTrait === "engineer",
+                    medkits: selectedTrait === "paramedic" ? 1 : 0,
+                    bandages: diffCfg.startInjured ? 1 : 0,
+                    radioReady: false
+                },
+                fireLit: false,
+                isGameOver: false
+            };
+
+            document.getElementById("start-screen").classList.add("hidden");
+            document.getElementById("ending-modal").classList.add("hidden");
+            document.getElementById("ending-modal").classList.remove("flex");
+            document.getElementById("game-screen").classList.remove("hidden");
+            document.getElementById("game-screen").classList.add("flex");
+
+            const badge = document.getElementById("badge-trait");
+            badge.textContent = traitCfg.name;
+            badge.className = `text-[11px] px-2 py-0.5 rounded-md border font-bold ${traitCfg.badgeClass}`;
+            document.getElementById("diff-indicator").textContent = `난이도: ${diffCfg.label}`;
+
+            movePlayerMarker(340, 216, "해변 베이스캠프");
+            document.getElementById("event-log").innerHTML = "";
+            addLog(`🚢 난파선에서 간신히 헤엄쳐 무인도 해변에 쓰러졌습니다. (전문 분야: <strong>${traitCfg.name}</strong>)`, "text-amber-300 font-bold");
+            if (state.ailments.bleeding) {
+                addLog("🩸 <strong>[긴급]</strong> 난파선 파편에 다쳐 <strong>출혈 상태</strong>입니다! 즉시 붕대로 지혈하세요!", "text-rose-400 font-bold");
+            }
+            addLog("⏱️ 하루에 <strong>3번의 행동력(오전·오후·밤)</strong>이 주어집니다. 밤 행동은 위험하니 <strong>봉화</strong>나 <strong>움막</strong>을 준비하세요.", "text-slate-300");
+
+            updateUI();
+        }
+
+        function movePlayerMarker(x, y, locName) {
+            document.getElementById("player-marker").setAttribute("transform", `translate(${x}, ${y})`);
+            document.getElementById("map-location-badge").textContent = `📍 ${locName}`;
+        }
+
+        function showFloatingText(text, colorClass = "text-emerald-300") {
+            const container = document.getElementById("floating-container");
+            const el = document.createElement("div");
+            el.className = `floating-feedback px-3.5 py-1.5 rounded-full bg-slate-950/90 border border-slate-700 font-black text-sm shadow-xl ${colorClass}`;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 1350);
+        }
+
+        function addLog(msg, colorClass = "text-slate-200") {
+            const box = document.getElementById("event-log");
+            const el = document.createElement("div");
+            el.className = `log-entry ${colorClass} bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800/90`;
+            el.innerHTML = msg;
+            box.appendChild(el);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function clamp(v, min = 0, max = 100) {
+            return Math.max(min, Math.min(max, v));
+        }
+
+        // ==========================================================
+        // UI, 시간대/AP, 생체 위험 경고 및 환각 효과 업데이트
+        // ==========================================================
+        function updateUI() {
+            document.getElementById("day-display").textContent = state.day;
+
+            // 시간대 & AP 표시
+            const timeEl = document.getElementById("time-of-day-text");
+            const apLabel = document.getElementById("ap-remaining-label");
+            const nightOverlay = document.getElementById("svg-night-overlay");
+            const nightNotice = document.getElementById("night-risk-notice");
+
+            if (state.ap === 3) {
+                timeEl.textContent = "🌅 오전 (여유)";
+                timeEl.className = "text-xs sm:text-sm font-black text-amber-300";
+                nightOverlay.setAttribute("opacity", "0");
+                nightNotice.classList.add("hidden");
+            } else if (state.ap === 2) {
+                timeEl.textContent = "☀️ 오후 (한낮)";
+                timeEl.className = "text-xs sm:text-sm font-black text-sky-300";
+                nightOverlay.setAttribute("opacity", "0.12");
+                nightNotice.classList.add("hidden");
+            } else if (state.ap === 1) {
+                timeEl.textContent = "🌙 야간 (위험)";
+                timeEl.className = "text-xs sm:text-sm font-black text-indigo-300";
+                nightOverlay.setAttribute("opacity", state.fireLit ? "0.35" : "0.58");
+                nightNotice.classList.remove("hidden");
+                nightNotice.textContent = state.fireLit
+                    ? "🔥 봉화가 타오르고 있어 야간 시야와 체온이 보호됩니다"
+                    : "🌙 야간 시간대: 어둠 속 활동 시 부상 위험 & 정신력 감소 ↑";
+            } else {
+                timeEl.textContent = "🌌 심야 (정산 대기)";
+                timeEl.className = "text-xs sm:text-sm font-black text-rose-400";
+                nightOverlay.setAttribute("opacity", "0.68");
+                nightNotice.classList.add("hidden");
+            }
+
+            apLabel.textContent = `남은 행동력: ${state.ap} AP`;
+            const dots = document.getElementById("ap-dots").children;
+            for (let i = 0; i < 3; i++) {
+                dots[i].className = i < state.ap
+                    ? "w-2.5 h-6 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "w-2.5 h-6 rounded-sm bg-slate-800 border border-slate-700";
+            }
+
+            // AP 0이면 행동 버튼 숨기고 '밤 정산하기' 버튼 표시
+            document.getElementById("action-buttons-grid").classList.toggle("hidden", state.ap <= 0);
+            document.getElementById("end-day-btn").classList.toggle("hidden", state.ap > 0);
+
+            // 재난 예보 배너
+            const disEl = document.getElementById("disaster-warning");
+            if (state.day <= 6) {
+                const d = 6 - state.day;
+                disEl.innerHTML = d === 0
+                    ? `<span class="text-rose-400 animate-pulse">🌪️ 재난 경보: 오늘 밤 1차 슈퍼 태풍 강타!</span>`
+                    : `<span>🌪️ 재난 예보: 6일차 밤 슈퍼 태풍 상륙 (D-${d})</span>`;
+            } else if (state.day <= 10) {
+                const d = 10 - state.day;
+                disEl.innerHTML = d === 0
+                    ? `<span class="text-orange-400 animate-pulse">☀️ 재난 경보: 오늘 살인적인 폭염 기승!</span>`
+                    : `<span>☀️ 재난 예보: 10일차 극심한 가뭄/폭염 (D-${d})</span>`;
+            } else if (state.day <= 14) {
+                const d = 14 - state.day;
+                disEl.innerHTML = d === 0
+                    ? `<span class="text-rose-400 animate-pulse">🌪️ 재난 경보: 오늘 밤 2차 초대형 태풍 상륙!</span>`
+                    : `<span>🌪️ 재난 예보: 14일차 밤 초대형 태풍 상륙 (D-${d})</span>`;
+            } else {
+                disEl.innerHTML = `<span class="text-emerald-400">🌊 최악의 재난 고비를 넘겼습니다. 탈출에 집중하세요!</span>`;
+            }
+
+            // 날씨 일러스트 동기화
+            const w = state.weather;
+            document.getElementById("weather-icon").textContent = w.icon;
+            document.getElementById("weather-text").textContent = w.name;
+            document.getElementById("weather-effect-hint").textContent = w.hint;
+            document.getElementById("sky-top").setAttribute("stop-color", w.skyTop);
+            document.getElementById("sky-bottom").setAttribute("stop-color", w.skyBottom);
+            document.getElementById("svg-rain").classList.toggle("hidden", !w.rain);
+
+            const t1 = document.getElementById("tree-1");
+            const t2 = document.getElementById("tree-2");
+            t1.classList.toggle("windy-tree", w.wind);
+            t2.classList.toggle("windy-tree", w.wind);
+
+            // 건설 구조물
+            document.getElementById("struct-shelter").classList.toggle("hidden", !state.crafted.shelter);
+            document.getElementById("struct-collector").classList.toggle("hidden", !state.crafted.collector);
+            document.getElementById("struct-raft").classList.toggle("hidden", !state.crafted.raft);
+            document.getElementById("fire-flames").classList.toggle("hidden", !state.fireLit);
+
+            // 스탯 바 수치
+            document.getElementById("hp-text").textContent = `${state.hp}`;
+            document.getElementById("hp-bar").style.width = `${state.hp}%`;
+
+            document.getElementById("thirst-text").textContent = `${state.thirst}`;
+            document.getElementById("thirst-bar").style.width = `${state.thirst}%`;
+
+            document.getElementById("hunger-text").textContent = `${state.hunger}`;
+            document.getElementById("hunger-bar").style.width = `${state.hunger}%`;
+
+            document.getElementById("sanity-text").textContent = `${state.sanity}`;
+            document.getElementById("sanity-bar").style.width = `${state.sanity}%`;
+
+            document.getElementById("rescue-text").textContent = `${state.rescue}%`;
+            document.getElementById("rescue-bar").style.width = `${state.rescue}%`;
+
+            // 🚨 생체 위험 경고 시스템 (30 이하 시 붉은 점멸 & 비네팅 & 환각)
+            const dangerHp = state.hp <= 30;
+            const dangerThirst = state.thirst <= 30;
+            const dangerHunger = state.hunger <= 30;
+            const dangerSanity = state.sanity <= 30;
+
+            document.getElementById("card-hp").classList.toggle("stat-danger", dangerHp);
+            document.getElementById("warn-hp").classList.toggle("hidden", !dangerHp);
+
+            document.getElementById("card-thirst").classList.toggle("stat-danger", dangerThirst);
+            document.getElementById("warn-thirst").classList.toggle("hidden", !dangerThirst);
+
+            document.getElementById("card-hunger").classList.toggle("stat-danger", dangerHunger);
+            document.getElementById("warn-hunger").classList.toggle("hidden", !dangerHunger);
+
+            document.getElementById("card-sanity").classList.toggle("stat-danger", dangerSanity);
+            document.getElementById("warn-sanity").classList.toggle("hidden", !dangerSanity);
+
+            const banner = document.getElementById("danger-banner");
+            const bannerText = document.getElementById("danger-banner-text");
+            const viewport = document.getElementById("island-viewport");
+
+            let alerts = [];
+            if (dangerHp) alerts.push("❤️ 과다출혈/쇼크 임박!");
+            if (dangerThirst) alerts.push("💧 탈수 위험! 즉시 식수 확보!");
+            if (dangerHunger) alerts.push("🍖 극심한 아사 직전!");
+            if (dangerSanity) alerts.push("🧠 정신력 붕괴 및 환각 증세!");
+
+            if (alerts.length > 0 && !state.isGameOver) {
+                banner.classList.remove("hidden");
+                bannerText.textContent = "🚨 생체 경보: " + alerts.join("  |  ");
+                viewport.classList.add("danger-vignette");
+            } else {
+                banner.classList.add("hidden");
+                viewport.classList.remove("danger-vignette");
+            }
+
+            // 정신력 25 이하 시 화면 환각 흔들림
+            document.getElementById("game-screen").classList.toggle("hallucinating", state.sanity <= 25 && !state.isGameOver);
+
+            // 상태이상(디버프) 뱃지 표시
+            const ailBar = document.getElementById("status-ailments-bar");
+            let ailHtml = `<span class="text-slate-400 text-[11px] font-bold">🩺 신체 상태:</span>`;
+            let hasAilment = false;
+            if (state.ailments.bleeding) {
+                hasAilment = true;
+                ailHtml += `<span class="px-2 py-0.5 rounded bg-rose-950 border border-rose-500 text-rose-300 text-[11px] font-bold animate-pulse">🩸 출혈 (행동마다 HP -7)</span>`;
+            }
+            if (state.ailments.fever) {
+                hasAilment = true;
+                ailHtml += `<span class="px-2 py-0.5 rounded bg-orange-950 border border-orange-500 text-orange-300 text-[11px] font-bold animate-pulse">🤒 열병/식중독 (수분 -8, HP -5)</span>`;
+            }
+            if (state.ailments.sprained) {
+                hasAilment = true;
+                ailHtml += `<span class="px-2 py-0.5 rounded bg-amber-950 border border-amber-500 text-amber-300 text-[11px] font-bold">🦴 발목 염좌 (행동 시 체력 추가 소모)</span>`;
+            }
+            if (!hasAilment) {
+                ailHtml += `<span class="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-300 text-[11px]">정상 (이상 없음)</span>`;
+            }
+            ailBar.innerHTML = ailHtml;
+
+            // 자원 카운트
+            document.getElementById("mat-wood").textContent = state.materials.wood;
+            document.getElementById("mat-stone").textContent = state.materials.stone;
+            document.getElementById("mat-cloth").textContent = state.materials.cloth;
+            document.getElementById("mat-herb").textContent = state.materials.herb;
+            document.getElementById("mat-scrap").textContent = state.materials.scrap;
+
+            // 즉시 사용 버튼 노출
+            const bBtn = document.getElementById("btn-use-bandage");
+            bBtn.classList.toggle("hidden", state.specials.bandages <= 0);
+            bBtn.textContent = `🩹 붕대 (${state.specials.bandages})`;
+
+            const hBtn = document.getElementById("btn-use-herb");
+            hBtn.classList.toggle("hidden", state.materials.herb <= 0 || !state.ailments.fever);
+
+            const mBtn = document.getElementById("btn-use-medkit");
+            mBtn.classList.toggle("hidden", state.specials.medkits <= 0);
+            mBtn.textContent = `🧰 구급상자 (${state.specials.medkits})`;
+
+            const rBtn = document.getElementById("btn-use-radio");
+            rBtn.classList.toggle("hidden", !state.specials.radioReady);
+
+            // 특수 장비 뱃지
+            const specBox = document.getElementById("special-items");
+            let sHtml = "";
+            if (state.specials.knife) sHtml += `<span class="px-1.5 py-0.5 bg-rose-950/80 border border-rose-700 text-rose-300 rounded text-[10px] font-bold">🗡️ 생존 단검</span>`;
+            if (state.specials.multitool) sHtml += `<span class="px-1.5 py-0.5 bg-sky-950/80 border border-sky-700 text-sky-300 rounded text-[10px] font-bold">🔧 멀티툴</span>`;
+            if (state.crafted.spear) sHtml += `<span class="px-1.5 py-0.5 bg-amber-950/80 border border-amber-700 text-amber-300 rounded text-[10px] font-bold">🔱 강화 돌창</span>`;
+            if (state.specials.bandages > 0) sHtml += `<span class="px-1.5 py-0.5 bg-slate-900 border border-slate-600 text-slate-200 rounded text-[10px]">🩹 붕대 x${state.specials.bandages}</span>`;
+            if (state.specials.medkits > 0) sHtml += `<span class="px-1.5 py-0.5 bg-slate-900 border border-slate-600 text-slate-200 rounded text-[10px]">🧰 구급상자 x${state.specials.medkits}</span>`;
+            specBox.innerHTML = sHtml || `<span class="text-[10px] text-slate-500">보유 중인 특수 장비 없음</span>`;
+
+            renderCrafting();
+        }
+
+        function renderCrafting() {
+            const list = document.getElementById("crafting-list");
+            list.innerHTML = "";
+
+            RECIPES.forEach(recipe => {
+                const isDone = !recipe.consumable && state.crafted[recipe.id];
+                const cost = getRecipeCost(recipe);
+                const canAfford =
+                    state.materials.wood >= cost.wood &&
+                    state.materials.stone >= cost.stone &&
+                    state.materials.cloth >= cost.cloth &&
+                    state.materials.herb >= cost.herb &&
+                    state.materials.scrap >= cost.scrap;
+
+                const costParts = [
+                    cost.wood > 0 ? `🪵${cost.wood}` : "",
+                    cost.stone > 0 ? `🪨${cost.stone}` : "",
+                    cost.cloth > 0 ? `🧶${cost.cloth}` : "",
+                    cost.herb > 0 ? `🌿${cost.herb}` : "",
+                    cost.scrap > 0 ? `⚙️${cost.scrap}` : ""
+                ].filter(Boolean).join(" ");
+
+                const row = document.createElement("div");
+                row.className = `p-2 rounded-xl border flex items-center justify-between gap-2 ${
+                    isDone ? "bg-emerald-950/30 border-emerald-800/60" : "bg-slate-900/85 border-slate-700/70"
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">${recipe.icon}</span>
+                        <div>
+                            <div class="text-xs font-bold text-slate-100">${recipe.name}</div>
+                            <div class="text-[10px] text-slate-400">${recipe.desc}</div>
+                        </div>
+                    </div>
+                    <div>
+                        ${isDone
+                            ? `<span class="text-[11px] font-bold text-emerald-400 px-2">완료</span>`
+                            : `<button onclick="craftItem('${recipe.id}')" ${!canAfford || state.isGameOver ? "disabled" : ""}
+                                class="px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${
+                                    canAfford
+                                        ? "bg-amber-600 hover:bg-amber-500 text-white shadow cursor-pointer active:scale-95"
+                                        : "bg-slate-800 text-slate-500 cursor-not-allowed"
+                                }">
+                                제작 (${costParts})
+                               </button>`
+                        }
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function craftItem(id) {
+            if (state.isGameOver) return;
+            const recipe = RECIPES.find(r => r.id === id);
+            if (!recipe) return;
+
+            const cost = getRecipeCost(recipe);
+            if (state.materials.wood >= cost.wood &&
+                state.materials.stone >= cost.stone &&
+                state.materials.cloth >= cost.cloth &&
+                state.materials.herb >= cost.herb &&
+                state.materials.scrap >= cost.scrap) {
+
+                state.materials.wood -= cost.wood;
+                state.materials.stone -= cost.stone;
+                state.materials.cloth -= cost.cloth;
+                state.materials.herb -= cost.herb;
+                state.materials.scrap -= cost.scrap;
+
+                if (recipe.consumable) {
+                    state.specials.bandages++;
+                    showFloatingText("🩹 압박 붕대 제작!", "text-rose-300");
+                    addLog("🩹 천 조각과 약초를 엮어 <strong>[압박 붕대]</strong>를 만들었습니다.", "text-rose-300");
+                } else {
+                    state.crafted[id] = true;
+                    showFloatingText(`🛠️ ${recipe.name} 완성!`, "text-amber-300");
+                    addLog(`🛠️ <strong>[${recipe.name}]</strong> 제작에 성공했습니다!`, "text-amber-300 font-bold");
+
+                    if (id === "radio") {
+                        state.specials.radioReady = true;
+                        addLog("📻 수리된 비상 무전기 전원이 켜졌습니다! 상단의 <strong>[무전기 송신]</strong> 버튼으로 구조 신호를 보내세요.", "text-sky-300");
+                    } else if (id === "raft") {
+                        triggerEnding(
+                            "⛵",
+                            "원양 뗏목 자력 탈출 엔딩",
+                            `조난 ${state.day}일 만에 직접 건조한 원양 탈출 뗏목으로 거친 해류를 돌파했습니다! 망망대해에서 상선에 극적으로 구조되었습니다.`,
+                            "bg-sky-500/20 text-sky-400"
+                        );
+                        return;
+                    }
+                }
+                updateUI();
+            }
+        }
+
+        // AP 소모 없는 즉시 응급 치료/무전기 사용
+        function useConsumable(type) {
+            if (state.isGameOver) return;
+            if (type === "bandage" && state.specials.bandages > 0) {
+                state.specials.bandages--;
+                const heal = state.trait === "paramedic" ? 28 : 15;
+                state.hp = clamp(state.hp + heal);
+                if (state.ailments.bleeding) {
+                    state.ailments.bleeding = false;
+                    addLog(`🩹 압박 붕대로 지혈하여 <strong>출혈 상태가 해제</strong>되었습니다! (체력 +${heal})`, "text-emerald-400 font-bold");
+                } else {
+                    addLog(`🩹 붕대로 상처를 감싸 체력을 회복했습니다. (체력 +${heal})`, "text-emerald-400");
+                }
+                showFloatingText(`🩹 지혈 및 체력 +${heal}`, "text-emerald-400");
+            } else if (type === "herb" && state.materials.herb > 0 && state.ailments.fever) {
+                state.materials.herb--;
+                state.ailments.fever = false;
+                state.hp = clamp(state.hp + 10);
+                showFloatingText("🌿 열병/식중독 치유!", "text-emerald-400");
+                addLog("🌿 약초를 달여 마시고 <strong>열병/식중독에서 회복</strong>했습니다! (체력 +10)", "text-emerald-400 font-bold");
+            } else if (type === "medkit" && state.specials.medkits > 0) {
+                state.specials.medkits--;
+                const heal = state.trait === "paramedic" ? 60 : 40;
+                state.hp = clamp(state.hp + heal);
+                state.ailments.bleeding = false;
+                state.ailments.fever = false;
+                showFloatingText(`🧰 완벽 응급처치! HP +${heal}`, "text-sky-300");
+                addLog(`🧰 구급상자로 모든 외상과 질병을 치료했습니다! (체력 +${heal})`, "text-sky-300 font-bold");
+            } else if (type === "radio" && state.specials.radioReady) {
+                state.specials.radioReady = false;
+                const boost = state.trait === "engineer" ? 45 : 35;
+                state.rescue = clamp(state.rescue + boost);
+                showFloatingText(`📻 구조 주파수 송신! +${boost}%`, "text-amber-300");
+                addLog(`📻 <strong>[비상 무전기 송신!]</strong> 해상 구조 주파수로 SOS 좌표를 전송했습니다! (구조 신호 +${boost}%)`, "text-amber-300 font-bold");
+                if (state.rescue >= 100) {
+                    updateUI();
+                    triggerEnding(
+                        "🚁",
+                        "해경 구조 헬기 탈출 엔딩",
+                        `조난 ${state.day}일째, 당신이 보낸 정확한 SOS 신호를 포착한 해경 구조 헬기가 무인도 상공에 도착했습니다!`,
+                        "bg-emerald-500/20 text-emerald-400"
+                    );
+                    return;
+                }
+            }
+            updateUI();
+        }
+
+        // ==========================================================
+        // 행동력(AP) 차감 및 상태이상 틱 처리
+        // ==========================================================
+        function consumeAPAndCheck(actionCallback) {
+            if (state.isGameOver || state.ap <= 0) return;
+
+            const isNight = state.ap === 1;
+            state.ap--;
+
+            // 정신력 25 이하 환각 상태일 때 20% 확률로 헛짓거리
+            if (state.sanity <= 25 && Math.random() < 0.2) {
+                state.sanity = clamp(state.sanity - 5);
+                showFloatingText("🌀 환각에 빠져 행동 실패!", "text-purple-400");
+                addLog("🌀 <strong>[정신력 붕괴 환각]</strong> 헛것을 보며 허공에 소리를 지르다 시간만 허비했습니다! (정신력 -5)", "text-purple-400 font-bold");
+                applyTurnAilments(isNight);
+                updateUI();
+                checkImmediateDeath();
+                return;
+            }
+
+            actionCallback(isNight);
+            applyTurnAilments(isNight);
+            updateUI();
+            checkImmediateDeath();
+        }
+
+        function applyTurnAilments(isNight) {
+            // 출혈 & 열병 & 염좌 페널티
+            if (state.ailments.bleeding) {
+                const bleedDmg = state.trait === "paramedic" ? 4 : 7;
+                state.hp = clamp(state.hp - bleedDmg);
+                lastDeathCause = "과다 출혈";
+                addLog(`🩸 출혈이 멈추지 않아 체력이 빠져나갑니다. (체력 -${bleedDmg})`, "text-rose-400");
+            }
+            if (state.ailments.fever) {
+                const fDmg = state.trait === "paramedic" ? 3 : 5;
+                state.hp = clamp(state.hp - fDmg);
+                state.thirst = clamp(state.thirst - 8);
+                lastDeathCause = "고열 및 탈수 쇼크";
+                addLog(`🤒 열병으로 식은땀이 흐릅니다. (체력 -${fDmg}, 수분 -8)`, "text-orange-400");
+            }
+            if (state.ailments.sprained) {
+                state.hp = clamp(state.hp - 4);
+                lastDeathCause = "부상 악화";
+            }
+            if (isNight && !state.fireLit) {
+                state.sanity = clamp(state.sanity - 7);
+                addLog("🌑 칠흑 같은 어둠 속에서 공포감이 밀려옵니다. (정신력 -7)", "text-indigo-300");
+            }
+        }
+
+        function checkImmediateDeath() {
+            if (state.hp <= 0) {
+                state.hp = 0;
+                updateUI();
+                triggerEnding(
+                    "💀",
+                    "조난 사망 (GAME OVER)",
+                    `조난 ${state.day}일째, [${lastDeathCause}]의 한계를 견디지 못하고 해변에 쓰러졌습니다...`,
+                    "bg-rose-500/20 text-rose-400"
+                );
+                return true;
+            }
+            if (state.sanity <= 0) {
+                state.sanity = 0;
+                updateUI();
+                triggerEnding(
+                    "🧠",
+                    "광기 속의 실종 엔딩",
+                    `조난 ${state.day}일째, 극한의 고립과 공포를 이기지 못하고 이성을 완전히 잃었습니다. 환청을 따라 정글 깊숙한 곳으로 걸어 들어간 뒤 영영 돌아오지 못했습니다...`,
+                    "bg-purple-500/20 text-purple-400"
+                );
+                return true;
+            }
+            if (state.rescue >= 100) {
+                updateUI();
+                triggerEnding(
+                    "🚁",
+                    "해경 구조 헬기 탈출 엔딩",
+                    `조난 ${state.day}일 만에 당신이 필사적으로 보낸 구조 신호를 포착한 구조 헬기가 무인도에 착륙했습니다! 무사히 생환했습니다.`,
+                    "bg-emerald-500/20 text-emerald-400"
+                );
+                return true;
+            }
+            return false;
+        }
+
+        // ==========================================================
+        // 조작형 미니게임 3종 (봉화 / 수평선 반사신호 / 사냥 조준)
+        // ==========================================================
+        let activeMiniGame = null;
+        let miniGameTimer = null;
+
+        // 봉화 변수
+        let bfPos = 0, bfDir = 1, bfSpeed = 1.8, bfRound = 1, bfHits = 0, bfLeft = 35, bfWidth = 26;
+        // 반사신호 변수
+        let mirBeam = 15, mirShipPos = 40, mirShipDir = 1, mirScore = 0, mirTime = 7.0;
+        // 사냥 변수
+        let huntPos = 0, huntDir = 1, huntSpeed = 2.0, huntWidth = 28;
+
+        function openSignalModal(type) {
+            if (state.isGameOver || state.ap <= 0) return;
+
+            if (type === "bonfire" && state.materials.wood <= 0) {
+                showFloatingText("🪵 나뭇가지가 없습니다!", "text-rose-400");
+                addLog("❌ 봉화 불을 피울 <strong>나뭇가지(🪵)</strong>가 1개 이상 필요합니다.", "text-rose-400");
+                return;
+            }
+
+            activeMiniGame = type;
+            const modal = document.getElementById("signal-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            document.getElementById("minigame-bonfire").classList.add("hidden");
+            document.getElementById("minigame-mirror").classList.add("hidden");
+            document.getElementById("minigame-hunt").classList.add("hidden");
+
+            if (type === "bonfire") {
+                movePlayerMarker(365, 218, "해변 봉화대");
+                startBonfireGame();
+            } else if (type === "mirror") {
+                movePlayerMarker(420, 232, "동쪽 해안 절벽");
+                startMirrorGame();
+            }
+        }
+
+        function openHuntingMiniGame() {
+            if (state.isGameOver || state.ap <= 0) return;
+            activeMiniGame = "hunt";
+            const modal = document.getElementById("signal-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            document.getElementById("minigame-bonfire").classList.add("hidden");
+            document.getElementById("minigame-mirror").classList.add("hidden");
+            document.getElementById("minigame-hunt").classList.remove("hidden");
+
+            movePlayerMarker(205, 190, "울창한 정글 숲");
+            startHuntGame();
+        }
+
+        function closeSignalModal() {
+            activeMiniGame = null;
+            if (miniGameTimer) {
+                clearInterval(miniGameTimer);
+                miniGameTimer = null;
+            }
+            const modal = document.getElementById("signal-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        // [미니게임 1] 봉화 불 피우기
+        function startBonfireGame() {
+            document.getElementById("minigame-bonfire").classList.remove("hidden");
+            bfRound = 1;
+            bfHits = 0;
+            bfPos = 0;
+            bfDir = 1;
+            bfWidth = state.weather.wind ? 18 : 26;
+            bfSpeed = state.weather.wind ? 2.3 : 1.7;
+            setupBonfireRound();
+
+            miniGameTimer = setInterval(() => {
+                bfPos += bfDir * bfSpeed;
+                if (bfPos >= 97) { bfPos = 97; bfDir = -1; }
+                else if (bfPos <= 0) { bfPos = 0; bfDir = 1; }
+                document.getElementById("bonfire-cursor").style.left = `${bfPos}%`;
+            }, 16);
+        }
+
+        function setupBonfireRound() {
+            bfLeft = Math.floor(Math.random() * (85 - bfWidth)) + 7;
+            const zone = document.getElementById("bonfire-target-zone");
+            zone.style.left = `${bfLeft}%`;
+            zone.style.width = `${bfWidth}%`;
+
+            for (let i = 1; i <= 3; i++) {
+                const dot = document.getElementById(`bf-dot-${i}`);
+                dot.className = i < bfRound
+                    ? "w-9 h-2 rounded-full bg-emerald-500"
+                    : i === bfRound ? "w-9 h-2 rounded-full bg-amber-400 animate-pulse" : "w-9 h-2 rounded-full bg-slate-700";
+            }
+            document.getElementById("bonfire-status-text").textContent = `[${bfRound}/3 라운드] 부싯돌을 내리치세요!`;
+        }
+
+        function strikeFlint() {
+            if (activeMiniGame !== "bonfire") return;
+            const hit = bfPos >= bfLeft && bfPos <= (bfLeft + bfWidth);
+            const st = document.getElementById("bonfire-status-text");
+
+            if (hit) {
+                bfHits++;
+                st.textContent = "✨ 불꽃 점화 성공!";
+                st.className = "text-xs font-bold text-emerald-400 mb-4 h-4";
+            } else {
+                st.textContent = "💥 빗나감! 불씨가 튀었습니다.";
+                st.className = "text-xs font-bold text-rose-400 mb-4 h-4";
+            }
+
+            if (bfRound >= 3) {
+                clearInterval(miniGameTimer);
+                miniGameTimer = null;
+                setTimeout(() => {
+                    closeSignalModal();
+                    consumeAPAndCheck(() => {
+                        state.materials.wood = Math.max(0, state.materials.wood - 1);
+                        if (bfHits === 3) {
+                            state.fireLit = true;
+                            state.rescue = clamp(state.rescue + 24);
+                            state.sanity = clamp(state.sanity + 10);
+                            showFloatingText("🔥 거대 봉화 점화! +24%", "text-orange-300");
+                            addLog("🔥 <strong>[봉화 완벽 점화!]</strong> 거대한 연기가 하늘로 솟구칩니다! (구조 +24%, 정신력 +10, 나무 -1)", "text-orange-300 font-bold");
+                        } else if (bfHits >= 1) {
+                            state.fireLit = true;
+                            const gain = bfHits * 8;
+                            state.rescue = clamp(state.rescue + gain);
+                            showFloatingText(`🔥 불 피우기 성공 +${gain}%`, "text-amber-300");
+                            addLog(`🔥 모닥불에 불을 붙였습니다. (구조 +${gain}%, 나무 -1)`, "text-amber-300");
+                        } else {
+                            state.hp = clamp(state.hp - 8);
+                            lastDeathCause = "부싯돌 작업 중 화상 및 감염";
+                            showFloatingText("❌ 점화 실패 & 화상 -8", "text-rose-400");
+                            addLog("❌ 불을 붙이지 못하고 손에 화상을 입었습니다. (체력 -8, 나무 -1)", "text-rose-400");
+                        }
+                    });
+                }, 300);
+            } else {
+                bfRound++;
+                bfWidth = Math.max(13, bfWidth - 4);
+                bfSpeed += 0.45;
+                setTimeout(() => { if (activeMiniGame === "bonfire") setupBonfireRound(); }, 250);
+            }
+        }
+
+        // [미니게임 2] SOS 수평선 반사신호 추적
+        function startMirrorGame() {
+            document.getElementById("minigame-mirror").classList.remove("hidden");
+            mirBeam = 12;
+            mirShipPos = 45;
+            mirShipDir = 1;
+            mirScore = 0;
+            mirTime = 7.0;
+
+            miniGameTimer = setInterval(() => {
+                mirTime = Math.max(0, mirTime - 0.05);
+                // 반사광은 중력처럼 아래(왼쪽)로 떨어짐
+                mirBeam = Math.max(0, mirBeam - 1.45);
+                // 선박/비행기 표적은 수평선 위를 왕복 이동
+                mirShipPos += mirShipDir * 1.15;
+                if (mirShipPos >= 72) { mirShipPos = 72; mirShipDir = -1; }
+                else if (mirShipPos <= 4) { mirShipPos = 4; mirShipDir = 1; }
+
+                // 표적 구역(폭 26%) 안에 반사광이 들어와 있으면 수신도 상승!
+                if (mirBeam >= mirShipPos && mirBeam <= mirShipPos + 26) {
+                    mirScore = Math.min(100, mirScore + 1.35);
+                }
+
+                document.getElementById("mirror-ship-zone").style.left = `${mirShipPos}%`;
+                document.getElementById("mirror-beam-cursor").style.left = `${mirBeam}%`;
+                document.getElementById("mirror-score-text").textContent = Math.floor(mirScore);
+                document.getElementById("mirror-timer-text").textContent = mirTime.toFixed(1);
+                document.getElementById("mirror-progress-bar").style.width = `${mirScore}%`;
+
+                if (mirTime <= 0) {
+                    clearInterval(miniGameTimer);
+                    miniGameTimer = null;
+                    closeSignalModal();
+                    consumeAPAndCheck((isNight) => {
+                        state.thirst = clamp(state.thirst - 6);
+                        if (mirScore >= 75) {
+                            const gain = isNight ? 16 : 25;
+                            state.rescue = clamp(state.rescue + gain);
+                            showFloatingText(`🔦 구조 신호 포착! +${gain}%`, "text-sky-300");
+                            addLog(`🔦 <strong>[SOS 반사신호 대성공!]</strong> 수평선을 지나던 선박에 정확히 신호를 보냈습니다! (구조 +${gain}%, 수분 -6)`, "text-sky-300 font-bold");
+                        } else if (mirScore >= 40) {
+                            const gain = 11;
+                            state.rescue = clamp(state.rescue + gain);
+                            showFloatingText(`🔦 일부 신호 전달 +${gain}%`, "text-sky-300");
+                            addLog(`🔦 반사신호를 보냈지만 표적을 잠시 놓쳤습니다. (구조 +${gain}%, 수분 -6)`, "text-sky-300");
+                        } else {
+                            state.sanity = clamp(state.sanity - 6);
+                            showFloatingText("❌ 신호 포착 실패...", "text-rose-400");
+                            addLog("❌ 지나가던 배가 신호를 보지 못하고 수평선 너머로 사라졌습니다... (정신력 -6)", "text-rose-400");
+                        }
+                    });
+                }
+            }, 50);
+        }
+
+        function pulseMirrorBeam() {
+            if (activeMiniGame !== "mirror") return;
+            mirBeam = Math.min(97, mirBeam + 12);
+        }
+
+        // [미니게임 3] 정글 사냥 및 야생 수분 채집
+        function startHuntGame() {
+            huntPos = 0;
+            huntDir = 1;
+            huntWidth = state.crafted.spear ? 36 : (state.specials.knife ? 30 : 22);
+            huntSpeed = state.weather.wind ? 2.5 : 1.9;
+
+            const zone = document.getElementById("hunt-target-zone");
+            zone.style.width = `${huntWidth}%`;
+
+            const preys = ["🐟", "🥥", "🦀", "🐗"];
+            document.getElementById("hunt-prey").textContent = preys[Math.floor(Math.random() * preys.length)];
+
+            miniGameTimer = setInterval(() => {
+                huntPos += huntDir * huntSpeed;
+                if (huntPos >= 94) { huntPos = 94; huntDir = -1; }
+                else if (huntPos <= 0) { huntPos = 0; huntDir = 1; }
+                document.getElementById("hunt-prey").style.left = `${huntPos}%`;
+            }, 16);
+        }
+
+        function strikeHunt() {
+            if (activeMiniGame !== "hunt") return;
+            clearInterval(miniGameTimer);
+            miniGameTimer = null;
+
+            const centerStart = 50 - (huntWidth / 2);
+            const centerEnd = 50 + (huntWidth / 2);
+            const hit = huntPos >= centerStart && huntPos <= centerEnd;
+
+            closeSignalModal();
+            consumeAPAndCheck((isNight) => {
+                if (hit) {
+                    const food = (state.crafted.spear ? 34 : 24) + (state.trait === "marine" ? 6 : 0);
+                    const water = 26;
+                    state.hunger = clamp(state.hunger + food);
+                    state.thirst = clamp(state.thirst + water);
+                    showFloatingText(`🍖+${food}  💧+${water}`, "text-emerald-400");
+                    addLog(`🔱 <strong>[명중!]</strong> 사냥감과 야생 코코넛 수액을 확보했습니다! (포만감 +${food}, 수분 +${water})`, "text-emerald-400 font-bold");
+                } else {
+                    const dmg = isNight ? 12 : 6;
+                    state.hp = clamp(state.hp - dmg);
+                    lastDeathCause = "정글 수색 중 추락 및 부상";
+                    showFloatingText(`❌ 허탕! 체력 -${dmg}`, "text-rose-400");
+                    addLog(`❌ 사냥감을 놓치고 덩굴에 걸려 넘어졌습니다. (체력 -${dmg})`, "text-rose-400");
+                    if (Math.random() < 0.25) {
+                        state.ailments.sprained = true;
+                        addLog("🦴 착지 과정에서 <strong>[발목 염좌]</strong> 부상을 입었습니다!", "text-amber-400 font-bold");
+                    }
+                }
+            });
+        }
+
+        // 스페이스바 단축키
+        document.addEventListener("keydown", (e) => {
+            if (e.code === "Space" && activeMiniGame) {
+                e.preventDefault();
+                if (activeMiniGame === "bonfire") strikeFlint();
+                if (activeMiniGame === "mirror") pulseMirrorBeam();
+                if (activeMiniGame === "hunt") strikeHunt();
+            }
+        });
+
+        // ==========================================================
+        // 탐험 (고위험 고보상 딜레마) & 휴식 행동
+        // ==========================================================
+        function handleAction(action) {
+            if (state.isGameOver || state.ap <= 0) return;
+
+            if (action === "explore") {
+                consumeAPAndCheck((isNight) => {
+                    const isShip = Math.random() < 0.5;
+                    movePlayerMarker(isShip ? 500 : 360, isShip ? 200 : 170, isShip ? "암초 위 난파선" : "중앙 바위 절벽");
+
+                    // 65% 확률로 딜레마 선택지 팝업 발생
+                    if (Math.random() < 0.65) {
+                        triggerDilemmaPopup(isNight);
+                    } else {
+                        const bonus = state.trait === "engineer" ? 1 : 0;
+                        const w = Math.floor(Math.random() * 2) + 1;
+                        const s = Math.floor(Math.random() * 2) + 1;
+                        const sc = Math.random() < (0.45 + bonus * 0.25) ? 1 : 0;
+                        const hb = Math.random() < 0.35 ? 1 : 0;
+
+                        state.materials.wood += w;
+                        state.materials.stone += s;
+                        state.materials.scrap += sc;
+                        state.materials.herb += hb;
+
+                        showFloatingText(`🪵+${w} 🪨+${s} ${sc ? `⚙️+${sc}` : ""} ${hb ? `🌿+${hb}` : ""}`, "text-amber-300");
+                        addLog(`🧭 ${isShip ? "난파선 갑판" : "바위 절벽"}을 수색해 생존 자원을 확보했습니다! (🪵+${w}, 🪨+${s}${sc ? `, ⚙️+${sc}` : ""}${hb ? `, 🌿+${hb}` : ""})`, "text-amber-300");
+                    }
+                });
+            } else if (action === "rest") {
+                consumeAPAndCheck(() => {
+                    movePlayerMarker(290, 210, "해변 베이스캠프");
+                    const hpHeal = state.crafted.shelter ? 25 : 14;
+                    const sanHeal = state.crafted.shelter ? 24 : 15;
+                    state.hp = clamp(state.hp + hpHeal);
+                    state.sanity = clamp(state.sanity + sanHeal);
+                    let extra = "";
+                    if (state.ailments.sprained) {
+                        state.ailments.sprained = false;
+                        extra = " 및 발목 염좌 완치";
+                    }
+                    showFloatingText(`💤 체력 +${hpHeal} · 정신력 +${sanHeal}`, "text-purple-300");
+                    addLog(`💤 베이스캠프에서 휴식을 취했습니다. (체력 +${hpHeal}, 정신력 +${sanHeal}${extra})`, "text-purple-300");
+                });
+            }
+        }
+
+        // 고위험 고보상 딜레마 선택지 모달
+        function triggerDilemmaPopup(isNight) {
+            const events = [
+                {
+                    icon: "🐗",
+                    tag: "맹수 조우 위기",
+                    title: "굶주린 야생 멧돼지의 돌진!",
+                    desc: "수풀 뒤에서 거대한 멧돼지가 송곳니를 세우고 돌진해 옵니다. 무기가 없다면 치명적인 출혈 부상을 입을 수 있습니다.",
+                    choices: [
+                        {
+                            text: (state.crafted.spear || state.specials.knife) ? "🔱 무기를 쥐고 정면 반격한다 (유리함)" : "🪨 돌을 집어 들고 필사적으로 맞선다 (매우 위험)",
+                            hint: "성공 시 포만감 +45 & 천 조각 +2 / 실패 시 체력 -24 & [출혈] 발생",
+                            action: () => {
+                                const winRate = state.crafted.spear ? 0.85 : (state.specials.knife ? 0.72 : 0.30);
+                                if (Math.random() < winRate) {
+                                    state.hunger = clamp(state.hunger + 45);
+                                    state.materials.cloth += 2;
+                                    addLog("🎉 멧돼지를 쓰러뜨리고 고기와 가죽을 얻었습니다! (포만감 +45, 천 +2)", "text-emerald-400 font-bold");
+                                } else {
+                                    state.hp = clamp(state.hp - 24);
+                                    state.ailments.bleeding = true;
+                                    lastDeathCause = "야생 멧돼지 습격으로 인한 과다 출혈";
+                                    addLog("🩸 멧돼지의 엄니에 다리를 찔렸습니다! (체력 -24, <strong>출혈 상태 발생</strong>)", "text-rose-400 font-bold");
+                                }
+                            }
+                        },
+                        {
+                            text: "🏃 나무 위로 기어올라 피신한다",
+                            hint: "체력 -10, 수분 -10 소모 / 안전하게 위기 모면",
+                            action: () => {
+                                state.hp = clamp(state.hp - 10);
+                                state.thirst = clamp(state.thirst - 10);
+                                addLog("🏃 간신히 나무 위로 피해 목숨을 건졌습니다. (체력 -10, 수분 -10)", "text-amber-300");
+                            }
+                        }
+                    ]
+                },
+                {
+                    icon: "🚢",
+                    tag: "난파선 기관실",
+                    title: "바닷물이 차오르는 난파선 하부 선실",
+                    desc: "파도에 흔들리는 난파선 선실 안에 구급함과 고철 부품 상자가 보입니다. 지금 들어가면 파도에 갇힐 위험이 있습니다.",
+                    choices: [
+                        {
+                            text: "🌊 숨을 참고 선실 안으로 잠수해 상자를 꺼낸다",
+                            hint: "구급상자 +1 & 고철 부품 +2 획득 / 40% 확률로 파편에 베여 [출혈]",
+                            action: () => {
+                                state.specials.medkits++;
+                                state.materials.scrap += 2;
+                                if (Math.random() < 0.4) {
+                                    state.hp = clamp(state.hp - 12);
+                                    state.ailments.bleeding = true;
+                                    addLog("🧰 구급상자와 고철을 건졌지만 녹슨 철판에 팔을 베였습니다! (고철 +2, <strong>출혈 발생</strong>)", "text-amber-300 font-bold");
+                                } else {
+                                    addLog("🎉 무사히 <strong>[구급상자]</strong>와 <strong>[고철 부품 2개]</strong>를 인양했습니다!", "text-sky-300 font-bold");
+                                }
+                            }
+                        },
+                        {
+                            text: "🪵 갑판 위 안전한 잔해만 수거한다",
+                            hint: "나뭇가지 +2, 천 조각 +1 안전 획득",
+                            action: () => {
+                                state.materials.wood += 2;
+                                state.materials.cloth += 1;
+                                addLog("🪵 무리하지 않고 갑판 위 나뭇가지 2개와 천 조각 1개를 챙겼습니다.", "text-slate-300");
+                            }
+                        }
+                    ]
+                },
+                {
+                    icon: "💧",
+                    tag: "갈증의 유혹",
+                    title: "이끼 낀 바위 웅덩이의 고인 물",
+                    desc: "정글 바위 틈에 빗물이 고여 있습니다. 당장 목을 축일 수 있지만 물빛이 탁해 식중독(열병)에 걸릴 수 있습니다.",
+                    choices: [
+                        {
+                            text: "🥤 당장 목이 타니 벌컥벌컥 마신다",
+                            hint: "수분 +32 즉시 회복 / 50% 확률로 [열병/식중독] 감염",
+                            action: () => {
+                                state.thirst = clamp(state.thirst + 32);
+                                if (Math.random() < 0.5) {
+                                    state.ailments.fever = true;
+                                    addLog("🤒 갈증은 풀렸지만 오염된 물 때문에 <strong>[열병/식중독]</strong>에 걸렸습니다! (수분 +32)", "text-orange-400 font-bold");
+                                } else {
+                                    addLog("💧 다행히 배탈 없이 갈증을 해소했습니다! (수분 +32)", "text-sky-300");
+                                }
+                            }
+                        },
+                        {
+                            text: "🌿 주변에서 약초와 나뭇가지만 채집하고 돌아선다",
+                            hint: "약초 +1, 나뭇가지 +1 획득",
+                            action: () => {
+                                state.materials.herb += 1;
+                                state.materials.wood += 1;
+                                addLog("🌿 오염된 물을 참아내고 주변의 <strong>약초 1개</strong>와 나뭇가지를 채집했습니다.", "text-emerald-300");
+                            }
+                        }
+                    ]
+                }
+            ];
+
+            const ev = events[Math.floor(Math.random() * events.length)];
+            document.getElementById("dilemma-icon").textContent = ev.icon;
+            document.getElementById("dilemma-tag").textContent = ev.tag;
+            document.getElementById("dilemma-title").textContent = ev.title;
+            document.getElementById("dilemma-desc").textContent = ev.desc;
+
+            const box = document.getElementById("dilemma-choices");
+            box.innerHTML = "";
+            ev.choices.forEach(ch => {
+                const btn = document.createElement("button");
+                btn.className = "w-full p-3.5 rounded-2xl border bg-slate-800 hover:bg-slate-700/90 border-slate-600 hover:border-amber-400 text-left transition-all active:scale-[0.98]";
+                btn.innerHTML = `
+                    <div class="font-bold text-xs sm:text-sm text-slate-100">${ch.text}</div>
+                    <div class="text-[11px] text-amber-300 mt-1">${ch.hint}</div>
+                `;
+                btn.onclick = () => {
+                    document.getElementById("dilemma-modal").classList.add("hidden");
+                    document.getElementById("dilemma-modal").classList.remove("flex");
+                    ch.action();
+                    updateUI();
+                    checkImmediateDeath();
+                };
+                box.appendChild(btn);
+            });
+
+            const modal = document.getElementById("dilemma-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        // ==========================================================
+        // 하루 마감(밤 정산) 및 재난 처리
+        // ==========================================================
+        function endOfDay() {
+            if (state.isGameOver || state.ap > 0) return;
+
+            const diffCfg = DIFFICULTIES[state.difficulty];
+            const heatPenalty = state.weather.name === "폭염" ? 10 : 0;
+
+            state.hunger -= diffCfg.hungerDrain;
+            state.thirst -= (diffCfg.thirstDrain + heatPenalty);
+            state.sanity -= (state.crafted.shelter ? Math.max(4, diffCfg.sanityDrain - 5) : diffCfg.sanityDrain);
+
+            let nightLogs = [];
+            if (state.hunger <= 0) {
+                state.hunger = 0;
+                state.hp -= 16;
+                lastDeathCause = "극심한 아사(굶주림)";
+                nightLogs.push("극심한 허기(체력 -16)");
+            }
+            if (state.thirst <= 0) {
+                state.thirst = 0;
+                state.hp -= 24;
+                lastDeathCause = "심각한 탈수 쇼크";
+                nightLogs.push("탈수 증세(체력 -24)");
+            }
+
+            addLog(`<div class="text-[11px] font-bold text-indigo-300">--- [${state.day}일차 밤 생존 정산] ---</div>`, "bg-transparent border-none p-0");
+
+            // 🌪️ 예고된 슈퍼 태풍 재난 (6일차, 14일차)
+            if (state.day === 6 || state.day === 14) {
+                const isSecond = state.day === 14;
+                if (state.crafted.shelter) {
+                    const dmg = isSecond ? 14 : 8;
+                    state.hp -= dmg;
+                    addLog(`🌪️ <strong>[${isSecond ? "2차 초대형" : "1차 슈퍼"} 태풍 상륙!]</strong> 간이 움막이 거센 비바람을 막아주어 큰 화를 면했습니다! (체력 -${dmg})`, "text-amber-300 font-bold");
+                } else {
+                    const dmg = isSecond ? 46 : 34;
+                    state.hp -= dmg;
+                    state.sanity -= 18;
+                    lastDeathCause = "슈퍼 태풍 강타로 인한 저체온증 및 부상";
+                    addLog(`🌪️ <strong>[재난 직격: 슈퍼 태풍!]</strong> 피난처(간이 움막)가 없어 밤새 폭풍우에 휩쓸렸습니다! (체력 -${dmg}, 정신력 -18)`, "text-rose-400 font-bold");
+                }
+            } else if (nightLogs.length > 0) {
+                addLog(`🌙 밤새 생체 수치가 바닥나 고통받았습니다. [${nightLogs.join(", ")}]`, "text-rose-400 font-bold");
+            } else {
+                addLog(`🌙 차가운 밤바람이 지나갑니다. (포만감 -${diffCfg.hungerDrain}, 수분 -${diffCfg.thirstDrain + heatPenalty}, 정신력 -${state.crafted.shelter ? Math.max(4, diffCfg.sanityDrain - 5) : diffCfg.sanityDrain})`, "text-slate-400");
+            }
+
+            if (checkImmediateDeath()) return;
+
+            // 18일 생존 달성 시 전설 엔딩
+            if (state.day >= 18) {
+                updateUI();
+                triggerEnding(
+                    "👑",
+                    "무인도의 전설적인 생존왕 엔딩",
+                    "18일간의 살인적인 갈증, 질병, 슈퍼 태풍과 고독을 모두 이겨내고 살아남았습니다! 마침내 정기 해양 탐사선에 발견되어 기적의 생환자로 기록되었습니다.",
+                    "bg-amber-500/20 text-amber-400"
+                );
+                return;
+            }
+
+            // 다음 날 아침 초기화
+            state.day++;
+            state.ap = 3;
+            state.weather = (state.day === 10)
+                ? WEATHERS[1] // 10일차 폭염 고정 재난
+                : WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+
+            if (state.weather.rain) {
+                state.fireLit = false;
+            }
+
+            let morningNotes = [];
+            if (state.crafted.collector) {
+                const waterGain = state.weather.rain ? 26 : 16;
+                state.thirst = clamp(state.thirst + waterGain);
+                morningNotes.push(`빗물 집수기 식수 확보 (수분 +${waterGain})`);
+            }
+            if (state.weather.name === "폭우") {
+                state.thirst = clamp(state.thirst + 15);
+                if (!state.crafted.shelter) {
+                    state.hp = clamp(state.hp - 10);
+                    lastDeathCause = "폭우 속 저체온증";
+                    morningNotes.push("폭우 노출로 체온 저하 (체력 -10)");
+                }
+            }
+
+            addLog(`🌅 <strong>[${state.day}일차 아침]</strong> 날씨는 <strong>${state.weather.icon} ${state.weather.name}</strong>입니다.${morningNotes.length ? " (" + morningNotes.join(", ") + ")" : ""}`, "text-sky-300");
+            updateUI();
+        }
+
+        function triggerEnding(emoji, title, desc, badgeClass) {
+            state.isGameOver = true;
+            document.getElementById("ending-emoji").textContent = emoji;
+            document.getElementById("ending-title").textContent = title;
+            document.getElementById("ending-desc").textContent = desc;
+
+            const badge = document.getElementById("ending-badge");
+            badge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold mb-2 ${badgeClass}`;
+
+            document.getElementById("final-days").textContent = `${state.day}일`;
+            document.getElementById("final-sanity").textContent = `${state.sanity}`;
+            document.getElementById("final-rescue").textContent = `${state.rescue}%`;
+
+            const modal = document.getElementById("ending-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>대한민국 국회 역사관: 의장의 시간 (1970-2026)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #080d1a;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+        .font-serif-kr {
+            font-family: 'Noto Serif KR', serif;
+        }
+        /* 의사봉 애니메이션 */
+        @keyframes gavelStrike {
+            0% { transform: rotate(0deg); }
+            30% { transform: rotate(-48deg); }
+            60% { transform: rotate(18deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .gavel-hit {
+            animation: gavelStrike 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: bottom right;
+        }
+        /* 의석 애니메이션 */
+        .seat-dot {
+            transition: fill 0.25s ease, r 0.2s ease;
+        }
+        @keyframes pulseAlert {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(1.35); }
+        }
+        .seat-protest {
+            animation: pulseAlert 0.55s infinite;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* 전광판 스타일 */
+        .electronic-board {
+            background: linear-gradient(180deg, #051022 0%, #0a1c38 100%);
+            border: 2px solid #2c4a75;
+            box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85), 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+        .wood-podium {
+            background: linear-gradient(135deg, #492814 0%, #261307 100%);
+            border-top: 3px solid #d4af37;
+            box-shadow: 0 -2px 15px rgba(212, 175, 55, 0.12);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-amber-500 selection:text-slate-900">
+
+    <!-- 상단 역사관 대시보드 헤더 -->
+    <header class="bg-slate-950/95 border-b border-amber-500/30 px-4 py-3 sticky top-0 z-40 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- 날짜 및 대수 표시 + 타임워프 셀렉터 -->
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div class="bg-amber-500/15 border border-amber-400/50 text-amber-300 px-2.5 py-1 rounded-md text-xs font-bold tracking-wider flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="header-assembly-term">제7대 국회</span>
+                </div>
+
+                <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg">
+                    <span class="text-amber-400 text-sm">📅</span>
+                    <span id="header-date-display" class="font-serif-kr font-bold text-sm sm:text-base text-white tracking-tight">
+                        1970년 1월 1일 (목)
+                    </span>
+                    <span id="header-day-count" class="text-[11px] text-slate-400 border-l border-slate-700 pl-2">
+                        1일차
+                    </span>
+                </div>
+
+                <!-- 역사적 전환점 빠른 이동 드롭다운 -->
+                <select id="era-jump-select" onchange="jumpToEra(this.value)" class="bg-slate-900 hover:bg-slate-800 text-amber-200 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-amber-400 cursor-pointer" title="역사적 전환점으로 날짜 이동">
+                    <option value="">🕰️ 역사적 전환점 이동...</option>
+                    <option value="1970-01-01">1970.01.01 - 제7대 국회 (경부고속도로·전태일)</option>
+                    <option value="1973-03-12">1973.03.12 - 제9대 유신국회 (유신정우회 출범)</option>
+                    <option value="1981-04-11">1981.04.11 - 제11대 국회 (제5공화국 출범)</option>
+                    <option value="1987-09-18">1987.09.18 - 제12대 국회 (대통령 직선제 개헌)</option>
+                    <option value="1988-05-30">1988.05.30 - 제13대 국회 (헌정사 첫 여소야대)</option>
+                    <option value="1997-12-22">1997.12.22 - 제15대 국회 (IMF 외환위기 비상국회)</option>
+                    <option value="2004-05-30">2004.05.30 - 제17대 국회 (호주제 폐지·탄핵 정국)</option>
+                    <option value="2016-12-09">2016.12.09 - 제20대 국회 (국정농단 탄핵소추 의결)</option>
+                    <option value="2020-04-15">2020.04.15 - 제21대 국회 (코로나19 팬데믹 대응)</option>
+                    <option value="2024-05-30">2024.05.30 - 제22대 국회 (여소야대·AI·민생 현안)</option>
+                    <option value="2026-12-15">2026.12.15 - 제22대 국회 (역사 대장정 최종일)</option>
+                </select>
+            </div>
+
+            <!-- 핵심 지표 게이지 (오늘 안건 진행도, 회의장 질서, 여야 협치, 국민 신뢰) -->
+            <div class="flex items-center gap-3 sm:gap-5 text-xs">
+                <!-- 오늘의 3안건 진행도 배지 -->
+                <div class="bg-slate-900 border border-amber-500/40 px-3 py-1.5 rounded-lg flex items-center gap-2">
+                    <span class="text-slate-300 font-medium">금일 의안</span>
+                    <div class="flex items-center gap-1" id="daily-agenda-dots">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
+                    </div>
+                    <span id="daily-agenda-text" class="font-bold text-amber-300">1 / 3</span>
+                </div>
+
+                <div class="hidden md:flex flex-col w-24">
+                    <div class="flex justify-between mb-1">
+                        <span class="text-slate-300">회의장 질서</span>
+                        <span id="stat-order-text" class="font-bold text-emerald-400">85%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="stat-order-bar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 85%"></div>
+                    </div>
+                </div>
+
+                <div class="hidden md:flex flex-col w-24">
+                    <div class="flex justify-between mb-1">
+                        <span class="text-slate-300">여야 협치</span>
+                        <span id="stat-trust-text" class="font-bold text-sky-400">50%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="stat-trust-bar" class="bg-sky-500 h-full transition-all duration-500" style="width: 50%"></div>
+                    </div>
+                </div>
+
+                <div class="hidden sm:flex flex-col w-24">
+                    <div class="flex justify-between mb-1">
+                        <span class="text-slate-300">국민 신뢰</span>
+                        <span id="stat-public-text" class="font-bold text-amber-400">60%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="stat-public-bar" class="bg-amber-500 h-full transition-all duration-500" style="width: 60%"></div>
+                    </div>
+                </div>
+
+                <button id="mute-btn" onclick="toggleMute()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition" title="효과음 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="max-w-7xl w-full mx-auto p-3 sm:p-5 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- 좌측: 본회의장 전광판 + 시대별 반원형 의석 배치도 + 의장석 컨트롤 -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+            
+            <!-- 본회의장 전자 전광판 -->
+            <div class="electronic-board rounded-xl p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-900/80 pb-2.5 mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="board-era-badge" class="px-2 py-0.5 bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold rounded">1970년 제7대 국회</span>
+                        <span id="agenda-counter" class="text-sky-300 font-bold text-xs sm:text-sm">제1안건 심의 준비</span>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        재적의원 <span id="board-total-seats" class="text-white font-bold">175</span>인 | <span id="board-vote-method" class="text-amber-300 font-bold">기립/전자 표결</span>
+                    </div>
+                </div>
+
+                <h2 id="board-title" class="font-serif-kr text-base sm:text-xl font-bold text-white mb-1.5 leading-snug">
+                    1970년 1월 1일 제7대 국회 본회의 개회를 준비하고 있습니다.
+                </h2>
+                <p id="board-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    국회의장석에서 의사봉을 3회 타격하여 오늘의 첫 번째 역사적 안건을 상정해 주십시오.
+                </p>
+
+                <!-- 표결 실시간 집계판 (표결 시 활성화) -->
+                <div id="vote-scoreboard" class="hidden mt-3 pt-3 border-t border-blue-800/80 grid grid-cols-4 gap-2 text-center">
+                    <div class="bg-slate-900/85 rounded-lg p-2 border border-slate-700">
+                        <div class="text-[11px] text-slate-400">재석</div>
+                        <div id="vote-present" class="text-lg sm:text-xl font-black text-white">0</div>
+                    </div>
+                    <div class="bg-blue-950/70 rounded-lg p-2 border border-blue-500/60">
+                        <div class="text-[11px] text-blue-300">찬성</div>
+                        <div id="vote-yes" class="text-lg sm:text-xl font-black text-blue-400">0</div>
+                    </div>
+                    <div class="bg-rose-950/70 rounded-lg p-2 border border-rose-500/60">
+                        <div class="text-[11px] text-rose-300">반대</div>
+                        <div id="vote-no" class="text-lg sm:text-xl font-black text-rose-400">0</div>
+                    </div>
+                    <div class="bg-amber-950/70 rounded-lg p-2 border border-amber-500/60">
+                        <div class="text-[11px] text-amber-300">기권</div>
+                        <div id="vote-abstain" class="text-lg sm:text-xl font-black text-amber-400">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 시대별 본회의장 반원형 좌석 배치도 -->
+            <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 flex flex-col items-center relative shadow-xl">
+                <div class="w-full flex flex-wrap justify-between items-center gap-2 mb-2">
+                    <span id="chamber-title-label" class="text-xs font-semibold text-slate-300">🏛️ 제7대 국회 본회의장 의석 분포도 (총 175석)</span>
+                    <div class="flex items-center gap-2">
+                        <span id="chamber-speaker-info" class="text-[11px] text-amber-300/90 bg-amber-950/50 border border-amber-500/30 px-2 py-0.5 rounded">의장: 이효상</span>
+                        <span id="chamber-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">정숙 유지</span>
+                    </div>
+                </div>
+
+                <!-- SVG 반원형 본회의장 의석 렌더링 -->
+                <div class="w-full max-w-2xl aspect-[16/10] relative flex items-center justify-center">
+                    <svg id="hemicycle-svg" viewBox="0 0 600 350" class="w-full h-full overflow-visible"></svg>
+                </div>
+
+                <!-- 시대별 정당 의석 범례 (동적 렌더링) -->
+                <div id="party-legend-grid" class="w-full mt-2 pt-3 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <!-- JS로 시대별 정당 범례 자동 생성 -->
+                </div>
+            </div>
+
+            <!-- 국회의장석 컨트롤 패널 -->
+            <div class="wood-podium rounded-xl p-4 shadow-lg">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div id="gavel-visual" class="w-14 h-14 rounded-xl bg-amber-950/95 border-2 border-amber-400/60 flex items-center justify-center text-3xl shadow-inner select-none">
+                            🔨
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-amber-300 font-bold uppercase tracking-wider">SPEAKER'S PODIUM · 역사 의사봉</div>
+                            <div class="text-base font-bold text-white">국회의장 의사 진행석</div>
+                            <div id="podium-hint" class="text-xs text-amber-100/80">의사봉을 두드려 오늘의 제1안건을 상정하십시오.</div>
+                        </div>
+                    </div>
+
+                    <div id="action-area" class="w-full sm:w-auto flex flex-wrap justify-center gap-2">
+                        <!-- 동적 버튼 렌더링 영역 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 우측: 실시간 본회의 속기록 및 여야 의원 발언 / 중재 선택지 -->
+        <section class="lg:col-span-5 flex flex-col bg-slate-900/90 border border-slate-700/80 rounded-xl overflow-hidden shadow-xl h-[620px] lg:h-auto">
+            <div class="bg-slate-800/90 px-4 py-3 border-b border-slate-700 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400">📜</span>
+                    <h3 class="font-bold text-sm text-white">대한민국 국회 본회의 회의록</h3>
+                </div>
+                <span id="phase-badge" class="text-xs px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">
+                    개회 대기
+                </span>
+            </div>
+
+            <!-- 속기록 피드 영역 -->
+            <div id="transcript-feed" class="flex-grow p-4 overflow-y-auto space-y-3 text-sm">
+                <!-- 초기 안내 메시지 -->
+            </div>
+
+            <!-- 의장 개입 선택지 패널 (돌발 상황 발생 시 표시) -->
+            <div id="intervention-panel" class="hidden bg-slate-950 border-t-2 border-amber-500/70 p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                        ⚠️ 본회의장 격돌 발생! 의장의 중재 조치를 선택하십시오:
+                    </span>
+                </div>
+                <div id="intervention-buttons" class="grid grid-cols-1 gap-2">
+                    <!-- 4가지 의장 행동 버튼 -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 시작/일일 결산/최종 결과 모달 -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-4xl mb-3">
+                    🏛️
+                </div>
+                <div class="text-xs text-amber-400 font-bold tracking-widest uppercase mb-1">1970.01.01 ~ 2026.12.15</div>
+                <h2 class="font-serif-kr text-2xl sm:text-3xl font-bold text-white mb-2">대한민국 국회 역사관: 의장의 시간</h2>
+                <p class="text-slate-300 text-xs sm:text-sm">제7대 국회부터 제22대 국회까지, 역사의 분기점을 주재하십시오</p>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-4 mb-6 space-y-2.5 text-xs sm:text-sm text-slate-300 border border-slate-700 leading-relaxed">
+                <p>• <strong class="text-amber-300">하루 3안건 & 일차 진행:</strong> 매일 본회의에 상정된 <strong>3개의 안건</strong>을 토론·중재·표결로 처리하면 산회 후 다음 날(<code>+1일</code>)로 역사가 이어집니다.</p>
+                <p>• <strong class="text-amber-300">시대별 실제 의석 구성:</strong> 1970년 제7대 국회(175석, 민주공화당·신민당)를 시작으로 유신국회, 1987 직선제 개헌, IMF, 제22대 국회(299석)까지 당대의 실제 정당 의석수가 자동 반영됩니다.</p>
+                <p>• <strong class="text-amber-300">역사 안건 & 시대 현안 생성:</strong> 1970년 경부고속도로·전태일 열사 결의안 등 실제 역사적 의안과 각 시대의 핵심 사회 문제를 다룹니다. 상단 메뉴로 원하는 역사적 전환점으로 즉시 이동할 수도 있습니다.</p>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-base shadow-lg transition transform active:scale-98">
+                1970년 1월 1일 제7대 국회 의장석 착석하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Web Audio API 효과음 합성기 (외부 파일 없음)
+        // ==========================================
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+        }
+
+        // 의사봉 타격음 ('탕!')
+        function playGavelSound() {
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(185, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.14);
+
+            gain.gain.setValueAtTime(0.95, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+
+            const bufferSize = audioCtx.sampleRate * 0.05;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.01));
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 1150;
+
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.8, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(now);
+        }
+
+        // 전자투표/기립표결 결과 차임벨
+        function playChimeSound(passed = true) {
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const freqs = passed ? [523.25, 659.25, 783.99, 1046.5] : [440, 392, 349.23];
+
+            freqs.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, now + idx * 0.11);
+
+                gain.gain.setValueAtTime(0.22, now + idx * 0.11);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.42);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.11);
+                osc.stop(now + idx * 0.11 + 0.45);
+            });
+        }
+
+        // 산회 종소리 (날짜 전환)
+        function playAdjournBell() {
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            [659.25, 523.25].forEach((f, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, now + i * 0.25);
+                gain.gain.setValueAtTime(0.28, now + i * 0.25);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.7);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + i * 0.25);
+                osc.stop(now + i * 0.25 + 0.72);
+            });
+        }
+
+        // 소란 경고음
+        function playAlertSound() {
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.linearRampToValueAtTime(105, now + 0.26);
+
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+
+        // ==========================================
+        // 2. 시대별 실제 국회 의석 구성 데이터베이스 (1970~2026)
+        // ==========================================
+        const ERAS = [
+            {
+                id: 'era_7',
+                start: '1970-01-01',
+                end: '1971-06-30',
+                term: '제7대 국회',
+                speaker: '이효상 의장 (제3공화국)',
+                voteMethod: '기립·호명 표결',
+                rulingId: 'drp',
+                oppositionId: 'ndp',
+                parties: [
+                    { id: 'ndp', name: '신민당', seats: 44, color: '#0284c7', role: 'opp' },
+                    { id: 'mass', name: '대중당', seats: 1, color: '#eab308', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 1, color: '#94a3b8', role: 'minor' },
+                    { id: 'drp', name: '민주공화당', seats: 129, color: '#dc2626', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_8',
+                start: '1971-07-01',
+                end: '1972-10-17',
+                term: '제8대 국회',
+                speaker: '백두진 의장 (여야 양당 격돌기)',
+                voteMethod: '기립·무기명 표결',
+                rulingId: 'drp',
+                oppositionId: 'ndp',
+                parties: [
+                    { id: 'ndp', name: '신민당', seats: 89, color: '#0284c7', role: 'opp' },
+                    { id: 'nat', name: '국민당·민중당', seats: 2, color: '#a855f7', role: 'minor' },
+                    { id: 'drp', name: '민주공화당', seats: 113, color: '#dc2626', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_9_10',
+                start: '1972-10-18',
+                end: '1980-10-27',
+                term: '제9·10대 유신국회',
+                speaker: '정일권·백두진 의장 (유신체제)',
+                voteMethod: '기립·거수 표결',
+                rulingId: 'drp',
+                oppositionId: 'ndp',
+                parties: [
+                    { id: 'ndp', name: '신민당', seats: 52, color: '#0284c7', role: 'opp' },
+                    { id: 'dup', name: '민주통일당', seats: 2, color: '#14b8a6', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 19, color: '#94a3b8', role: 'minor' },
+                    { id: 'yushin', name: '유신정우회', seats: 73, color: '#991b1b', role: 'rul' },
+                    { id: 'drp', name: '민주공화당', seats: 73, color: '#dc2626', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_11_12',
+                start: '1980-10-28',
+                end: '1988-05-29',
+                term: '제11·12대 국회',
+                speaker: '정래혁·채문식·이재형 의장 (제5공화국)',
+                voteMethod: '기립·무기명 표결',
+                rulingId: 'djp',
+                oppositionId: 'nkdp',
+                parties: [
+                    { id: 'nkdp', name: '신한민주당', seats: 67, color: '#2563eb', role: 'opp' },
+                    { id: 'dkp', name: '민주한국당', seats: 35, color: '#38bdf8', role: 'opp' },
+                    { id: 'knp', name: '한국국민당', seats: 20, color: '#f59e0b', role: 'minor' },
+                    { id: 'ind', name: '무소속·기타', seats: 6, color: '#94a3b8', role: 'minor' },
+                    { id: 'djp', name: '민주정의당', seats: 148, color: '#dc2626', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_13_14',
+                start: '1988-05-30',
+                end: '1996-05-29',
+                term: '제13·14대 국회 (여소야대·민자당)',
+                speaker: '김재순·박준규·황낙주 의장',
+                voteMethod: '전자투표 도입기',
+                rulingId: 'djp',
+                oppositionId: 'ppd',
+                parties: [
+                    { id: 'ppd', name: '평화민주당', seats: 70, color: '#eab308', role: 'opp' },
+                    { id: 'rdp', name: '통일민주당', seats: 59, color: '#2563eb', role: 'opp' },
+                    { id: 'ndrp', name: '신민주공화당', seats: 35, color: '#10b981', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 10, color: '#94a3b8', role: 'minor' },
+                    { id: 'djp', name: '민주정의당', seats: 125, color: '#dc2626', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_15',
+                start: '1996-05-30',
+                end: '2000-05-29',
+                term: '제15대 국회 (IMF 외환위기·정권교체)',
+                speaker: '김수한·박준규 의장',
+                voteMethod: '전자투표제',
+                rulingId: 'gnp',
+                oppositionId: 'ncnp',
+                parties: [
+                    { id: 'ncnp', name: '새정치국민회의', seats: 79, color: '#16a34a', role: 'opp' },
+                    { id: 'dp15', name: '통합민주당', seats: 15, color: '#0284c7', role: 'opp' },
+                    { id: 'uld', name: '자유민주연합', seats: 50, color: '#15803d', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 16, color: '#94a3b8', role: 'minor' },
+                    { id: 'gnp', name: '신한국당·한나라당', seats: 139, color: '#2563eb', role: 'rul' }
+                ]
+            },
+            {
+                id: 'era_16_19',
+                start: '2000-05-30',
+                end: '2016-05-29',
+                term: '제16~19대 국회 (양당 경쟁 구도)',
+                speaker: '이만섭·김원기·임채정·정의화 의장',
+                voteMethod: '전자투표제',
+                rulingId: 'uri',
+                oppositionId: 'gnp2',
+                parties: [
+                    { id: 'dlp', name: '민주노동당·정의당', seats: 10, color: '#f97316', role: 'minor' },
+                    { id: 'uri', name: '새천년민주·열린우리당', seats: 152, color: '#eab308', role: 'rul' },
+                    { id: 'ind', name: '자민련·무소속', seats: 16, color: '#94a3b8', role: 'minor' },
+                    { id: 'gnp2', name: '한나라당·새누리당', seats: 121, color: '#2563eb', role: 'opp' }
+                ]
+            },
+            {
+                id: 'era_20_21',
+                start: '2016-05-30',
+                end: '2024-05-29',
+                term: '제20·21대 국회 (탄핵·팬데믹)',
+                speaker: '정세균·문희상·박병석·김진표 의장',
+                voteMethod: '전자투표제',
+                rulingId: 'dp20',
+                oppositionId: 'ppp20',
+                parties: [
+                    { id: 'jp20', name: '정의당', seats: 6, color: '#facc15', role: 'minor' },
+                    { id: 'dp20', name: '더불어민주당', seats: 163, color: '#004EA2', role: 'rul' },
+                    { id: 'pp20', name: '국민의당·바른미래', seats: 18, color: '#0d9488', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 10, color: '#94a3b8', role: 'minor' },
+                    { id: 'ppp20', name: '자유한국당·국민의힘', seats: 103, color: '#E61E2B', role: 'opp' }
+                ]
+            },
+            {
+                id: 'era_22',
+                start: '2024-05-30',
+                end: '2026-12-31',
+                term: '제22대 국회 (299석 여소야대)',
+                speaker: '우원식 의장',
+                voteMethod: '전자투표제',
+                rulingId: 'dp22',
+                oppositionId: 'ppp22',
+                parties: [
+                    { id: 'dp22', name: '더불어민주당', seats: 161, color: '#004EA2', role: 'rul' },
+                    { id: 'rkp22', name: '조국혁신당', seats: 12, color: '#00205B', role: 'rul' },
+                    { id: 'prog22', name: '진보당', seats: 4, color: '#D6001C', role: 'minor' },
+                    { id: 'basic22', name: '기본소득·사회민주', seats: 2, color: '#00D2C3', role: 'minor' },
+                    { id: 'ind', name: '무소속', seats: 8, color: '#94a3b8', role: 'minor' },
+                    { id: 'ref22', name: '개혁신당', seats: 3, color: '#FF7210', role: 'minor' },
+                    { id: 'ppp22', name: '국민의힘', seats: 109, color: '#E61E2B', role: 'opp' }
+                ]
+            }
+        ];
+
+        function getEraForDate(dateStr) {
+            for (const era of ERAS) {
+                if (dateStr >= era.start && dateStr <= era.end) {
+                    return era;
+                }
+            }
+            return ERAS[ERAS.length - 1];
+        }
+
+        // ==========================================
+        // 3. 날짜별 실제 역사 안건 데이터베이스
+        // ==========================================
+        const FIXED_DAILY_AGENDAS = {
+            // 1970년 1월 1일 (1일차 - 제7대 국회)
+            '1970-01-01': [
+                {
+                    category: '국토개발 / 산업',
+                    title: '경부고속도로 전 구간 완공 및 통행료 징수·관리 특별법안',
+                    summary: '서울과 부산을 1일 생활권으로 연결하는 경부고속도로 전 구간 개통을 앞두고, 고속국도 유지보수 재원 확보를 위한 통행료 징수 기준과 도로공단 관리 권한을 규정하는 법률안입니다.',
+                    rulingSpeech: '경부고속도로는 조국 근대화와 수출 입국의 대동맥입니다. 완공을 눈앞에 둔 지금, 체계적인 도로 관리와 통행료 징수 체계를 법제화하여 산업 물류 혁명을 완성해야 합니다.',
+                    oppSpeech: '국토 대동맥 건설의 취지는 이해하나, 천문학적인 건설 차관 상환 부담과 농어촌 민생 예산 축소 우려가 큽니다. 서민 화물 운송에 대한 통행료 감면 조항을 반드시 명문화해야 합니다.',
+                    crisisTitle: '건설 재원 배분과 농어촌 소외론을 둘러싼 여야 격돌!',
+                    crisisDesc: '신민당 의원들이 "농촌 피폐화를 외면한 전시행정"이라 비판하자 민주공화당 의원들이 의석을 박차고 일어나 고성이 오갑니다.',
+                    rulingSupport: 0.98,
+                    oppSupport: 0.35
+                },
+                {
+                    category: '노동 / 인권',
+                    title: '근로기준법 준수 및 평화시장 봉제노동자 작업환경 개선 결의안',
+                    summary: '청계천 평화시장 등 영세 피복·봉제 사업장의 하루 15시간 이상 장시간 노동과 열악한 환기·채광 실태를 시정하고, 근로기준법상 주휴일·연장근로 규정을 엄격히 감독하도록 정부에 촉구하는 결의안입니다.',
+                    rulingSpeech: '급속한 공업화 과정에서 미처 돌보지 못한 영세 사업장의 근로환경 개선 필요성에 공감합니다. 다만 영세 수출업체의 도산을 막기 위해 단계적 근로감독 강화 방안을 채택합시다.',
+                    oppSpeech: '어린 여공들이 다락방 같은 작업장에서 각혈을 하며 일하고 있습니다! "우리는 기계가 아니다"라는 노동자들의 절규에 국회가 즉각적인 근로감독관 증원과 강제 처벌로 응답해야 합니다!',
+                    crisisTitle: '근로감독 강제성 여부를 두고 단상 앞 점거 대치!',
+                    crisisDesc: '야당 의원들이 강제 시정명령 조항 삽입을 요구하며 의장석 단상 앞으로 몰려나와 본회의 진행이 중단될 위기입니다.',
+                    rulingSupport: 0.62,
+                    oppSupport: 0.96
+                },
+                {
+                    category: '경제 / 재정',
+                    title: '수출주도형 제3차 경제개발 5개년 계획 예비비 및 예산 동의안',
+                    summary: '중화학공업 육성과 연간 수출 10억 달러 돌파를 목표로 편성된 경제개발 특별회계 예비비 지출에 대한 국회 동의안입니다.',
+                    rulingSpeech: '자립경제 달성과 빈곤 탈출을 위해서는 수출 드라이브 정책에 국가 역량을 총동원해야 합니다. 원안대로 조속히 의결해 주시기 바랍니다.',
+                    oppSpeech: '대기업 특혜 금융과 외채 급증에 대한 국회의 결산 통제권이 빠져 있습니다. 외자 도입 사전 보고 의무를 부대의견으로 달아야 동의할 수 있습니다.',
+                    crisisTitle: '외채 상환 능력과 재정 통제권 공방 격화!',
+                    crisisDesc: '양당 원내총무가 서로 의사봉 진행 순서를 두고 격렬한 설전을 벌이며 장내가 소란스러워집니다.',
+                    rulingSupport: 0.96,
+                    oppSupport: 0.25
+                }
+            ],
+            // 1970년 1월 2일 (2일차)
+            '1970-01-02': [
+                {
+                    category: '안보 / 행정',
+                    title: '주민등록증 전국 일제 발급 및 간첩 식별 강화법 개정안',
+                    summary: '무장공비 침투 사건 이후 대간첩 작전 효율화와 행정 전산화를 위해 만 18세 이상 전 국민에게 12자리 주민등록번호와 지문이 날인된 주민등록증을 발급·휴대하도록 하는 개정안입니다.',
+                    rulingSpeech: '북한의 무장 도발이 끊이지 않는 준전시 상황에서 간첩 색출과 국가 안보 확립을 위해 전 국민 신원 확인 체계는 필수 불가결한 조치입니다.',
+                    oppSpeech: '안보의 중요성은 인정하지만, 불심검문 남용과 국민 기본권 위축의 도구가 되어서는 안 됩니다. 신분증 미소지자에 대한 과도한 처벌 조항은 삭제해야 합니다.',
+                    crisisTitle: '불심검문 남용 우려 vs 국가안보 최우선 논쟁!',
+                    crisisDesc: '야당 측에서 "경찰국가화 우려"를 제기하자 여당 의원들이 "안보 불감증"이라며 맞받아쳐 회의장이 소란스럽습니다.',
+                    rulingSupport: 0.97,
+                    oppSupport: 0.30
+                },
+                {
+                    category: '치안 / 민생',
+                    title: '야간통행금지(0시~4시) 단속 완화 및 생계형 야간운송 예외 인정안',
+                    summary: '자정부터 새벽 4시까지 시행 중인 야간통행금지 제도와 관련하여, 농수산물 새벽시장 출하 차량과 응급환자 이송에 대한 통행증 발급 절차를 간소화하는 결의안입니다.',
+                    rulingSpeech: '치안 유지를 위한 통금 제도의 골격은 유지하되, 새벽 인력시장 노동자와 농수산물 수송 차량의 생계 불편을 덜어주는 합리적 보완책입니다.',
+                    oppSpeech: '민생 편의를 위한 예외 확대에는 적극 찬성합니다. 나아가 산업단지와 항만 도시에 대해서는 통행금지 시간 단축을 시범 실시해야 합니다.',
+                    crisisTitle: '통금 해제 범위 확대를 둘러싼 여야 이견!',
+                    crisisDesc: '치안 당국의 통제권 유지를 주장하는 측과 생계형 야간 활동 보장을 요구하는 측이 팽팽히 맞섭니다.',
+                    rulingSupport: 0.88,
+                    oppSupport: 0.85
+                },
+                {
+                    category: '국방 / 보훈',
+                    title: '월남(베트남) 파병 국군 장병 처우 개선 및 보훈연금 증액안',
+                    summary: '베트남 전쟁에 파병된 국군 장병들의 해외근무수당 현실화와 전사·상이군경 유가족에 대한 국가 보훈연금을 30% 증액하는 법률 개정안입니다.',
+                    rulingSpeech: '이역만리 정글에서 자유 수호와 국위 선양을 위해 헌신하는 국군 장병과 유가족에게 국회가 최고의 예우를 다하는 것은 당연한 책무입니다.',
+                    oppSpeech: '파병 장병들의 희생에 대한 보훈 증액에는 전폭적으로 찬성합니다. 다만 파병 병력의 단계적 철군 일정과 고엽제 등 후유증 치료 대책도 함께 수립해야 합니다.',
+                    crisisTitle: '파병 연장 및 철군 일정 언급에 장내 긴장 고조!',
+                    crisisDesc: '보훈 증액에는 합의했으나 파병 정책 전반에 대한 책임 공방이 번지며 일부 의원들이 고성을 지릅니다.',
+                    rulingSupport: 0.95,
+                    oppSupport: 0.78
+                }
+            ],
+            // 1970년 1월 3일 (3일차)
+            '1970-01-03': [
+                {
+                    category: '농촌 / 지역개발',
+                    title: '농촌 근대화 및 초가지붕 개량·마을안길 확장 국고보조금 지원법',
+                    summary: '농어촌 소득 증대와 주거 환경 개선을 위해 시멘트·슬레이트 자재를 무상 지원하고 마을 진입로 확장 사업에 국고보조금을 교부하는 법률안입니다.',
+                    rulingSpeech: '잘살아보세 운동을 통해 농촌의 가난을 대물림하지 않고 도농 격차를 해소하는 역사적인 농촌 근대화 입법입니다.',
+                    oppSpeech: '자재 지원 취지는 좋으나 농민들에게 과도한 자부담 부채를 떠넘기거나 관 주도의 동원 행정이 되어서는 안 됩니다. 농가 부채 탕감 대책이 병행되어야 합니다.',
+                    crisisTitle: '농가 자부담 비율 문제를 두고 여야 설전!',
+                    crisisDesc: '농촌 지역구 의원들을 중심으로 자재 무상 공급 비율 상향을 요구하며 회의장이 술렁입니다.',
+                    rulingSupport: 0.96,
+                    oppSupport: 0.55
+                },
+                {
+                    category: '교육 / 복지',
+                    title: '중학교 무시험 추첨제 전국 확대에 따른 사립학교 재정 보전안',
+                    summary: '초등학생 입시 지옥 해소를 위한 중학교 무시험 진학 제도가 서울·부산에 이어 전국 대도시로 확대됨에 따라, 사립중학교의 운영비 부족분을 국고로 보조하는 법안입니다.',
+                    rulingSpeech: '어린 학생들을 과열 입시 경쟁에서 해방시킨 무시험 진학 제도가 현장에 안착하려면 사학 재정 지원이 시급합니다.',
+                    oppSpeech: '무시험 제도의 취지는 환영하나, 부실 사학에 대한 회계 감사 강화 없이 국민 세금만 투입해서는 안 됩니다.',
+                    crisisTitle: '사학 회계 투명성 조건 삽입 여부 논쟁!',
+                    crisisDesc: '교육위원회 소속 의원들이 수정안 제출 여부를 두고 언성을 높이고 있습니다.',
+                    rulingSupport: 0.90,
+                    oppSupport: 0.68
+                },
+                {
+                    category: '도시 / 주거',
+                    title: '서울 청계천 무허가 판자촌 정비 및 광주대단지(성남) 이주 대책안',
+                    summary: '도심 무허가 판자촌 철거민들의 경기도 광주대단지 집단 이주와 관련하여 상하수도·도로·일자리 등 최소한의 기반시설 예산을 긴급 편성하는 결의안입니다.',
+                    rulingSpeech: '수도 서울의 도시 미관 정비와 철거민 자립 정착을 위해 대단지 조성 사업을 차질 없이 추진하겠습니다.',
+                    oppSpeech: '기반시설도 갖추지 않은 허허벌판에 수만 명의 빈민을 내몰고 토지 불하 대금까지 독촉하는 것은 제2의 민란을 부르는 탁상행정입니다! 기반시설 선(先)완공을 결의합시다!',
+                    crisisTitle: '이주민 생계 대책 미비를 두고 격렬한 항의 발생!',
+                    crisisDesc: '야당 의원들이 현장 사진 자료를 흔들며 즉각적인 생계 구호 예산 편성을 요구하고 있습니다.',
+                    rulingSupport: 0.72,
+                    oppSupport: 0.92
+                }
+            ]
+        };
+
+        // ==========================================
+        // 4. 시대별 주요 역사 안건 풀 & 시대 맞춤형 자동 생성기
+        // ==========================================
+        const HISTORICAL_POOL_BY_DECADE = {
+            1970: [
+                {
+                    category: '통일 / 외교',
+                    title: '7·4 남북공동성명 지지 및 자주·평화·민족대단결 원칙 결의안',
+                    summary: '분단 이후 처음으로 남북 당국이 합의한 7·4 남북공동성명의 평화통일 3대 원칙을 국회가 초당적으로 지지하고 남북적십자회담을 지원하는 결의안입니다.',
+                    rulingSpeech: '한반도의 전쟁 재발을 막고 평화적 통일의 물꼬를 튼 역사적 결단을 국회가 한목소리로 뒷받침합시다.',
+                    oppSpeech: '남북 대화의 문이 열린 것은 환영하나, 통일 논의가 국내 민주주의 유보나 권력 연장의 수단으로 이용되어서는 결코 안 됩니다.',
+                    crisisTitle: '통일 논의의 국회 보고 의무를 두고 여야 대립!',
+                    crisisDesc: '국회 동의 없는 비밀 접촉의 한계를 지적하는 야당과 초당적 협력을 요구하는 여당이 충돌합니다.',
+                    rulingSupport: 0.95,
+                    oppSupport: 0.70
+                },
+                {
+                    category: '조세 / 경제',
+                    title: '부가가치세법 제정 및 물가안정·공정거래에 관한 법률안',
+                    summary: '복잡한 간접세 체계를 10% 단일세율의 부가가치세로 통합하여 수출 경쟁력을 높이고 세원을 투명화하는 세제 개편안입니다.',
+                    rulingSpeech: '조세 행정의 근대화와 수출 촉진을 위해 선진국형 부가가치세 도입은 피할 수 없는 시대적 과제입니다.',
+                    oppSpeech: '생필품 가격 폭등과 영세 상인의 세무 부담 가중으로 서민 물가가 직격탄을 맞을 것입니다. 시행 연기와 면세 품목 대폭 확대가 필요합니다!',
+                    crisisTitle: '물가 폭등 우려로 상공위·재무위 의원들 격돌!',
+                    crisisDesc: '서민 증세라는 야당의 비판에 여당이 맞서며 의사당 내 야유가 터져 나옵니다.',
+                    rulingSupport: 0.92,
+                    oppSupport: 0.22
+                },
+                {
+                    category: '사회 / 보건',
+                    title: '500인 이상 사업장 직장의료보험 전면 시행법 개정안',
+                    summary: '근로자와 사용자가 보험료를 절반씩 부담하여 질병 치료비를 보장하는 직장의료보험 제도를 500인 이상 기업에 의무 적용하는 법률안입니다.',
+                    rulingSpeech: '경제 성장의 과실을 국민 건강 보장으로 환원하는 대한민국 사회보장제도의 획기적인 첫걸음입니다.',
+                    oppSpeech: '의료보험 도입 자체는 환영하나, 영세 중소기업 노동자와 농어민이 소외되지 않도록 단계적 확대 로드맵을 법에 명시해야 합니다.',
+                    crisisTitle: '의료수가 책정과 적용 대상 범위를 두고 논쟁!',
+                    crisisDesc: '의료계 반발과 영세 노동자 소외 문제를 두고 의원들 간 설전이 이어집니다.',
+                    rulingSupport: 0.95,
+                    oppSupport: 0.82
+                },
+                {
+                    category: '노동 / 인권',
+                    title: 'YH무역 여성노동자 생존권 보장 및 부당폐업 진상조사 결의안',
+                    summary: '가발 수출업체 YH무역의 일방적 폐업 조치와 농성 여성노동자 강제 해산 사태의 경위를 조사하고 체불임금 청산을 촉구하는 결의안입니다.',
+                    rulingSpeech: '기업 경영난으로 인한 폐업 문제를 정치 투쟁화해서는 안 되며, 법과 질서 테두리 내에서 체불임금 해결 방안을 모색해야 합니다.',
+                    oppSpeech: '갈 곳 잃은 여성노동자들의 정당한 생존권 호소를 공권력으로 짓밟은 참사입니다! 국회가 진상조사특위를 구성해 책임을 물어야 합니다!',
+                    crisisTitle: '야당 당사 강제 진압 책임을 두고 본회의장 극한 대치!',
+                    crisisDesc: '여야 의원들이 단상 아래에서 삿대질을 하며 본회의가 아수라장이 될 위기입니다.',
+                    rulingSupport: 0.25,
+                    oppSupport: 0.98
+                }
+            ],
+            1980: [
+                {
+                    category: '헌법 / 민주화',
+                    title: '대통령 5년 단임 직선제 헌법 개정안 (제9차 개헌안)',
+                    summary: '6월 민주항쟁의 국민적 열망을 받들어 대통령 직선제와 5년 단임제, 국회의 국정감사권 부활 및 기본권 강화를 골자로 하는 여야 합의 개헌안입니다.',
+                    rulingSpeech: '국민의 뜻을 겸허히 수용하여 여야 합의로 마련한 헌정사 최초의 합의 개헌안입니다. 대한민국 민주주의의 새 시대를 엽시다.',
+                    oppSpeech: '피와 땀으로 쟁취한 직선제 개헌의 역사적 결실입니다. 공정한 선거 관리와 군의 정치적 중립을 철저히 보장해야 합니다.',
+                    crisisTitle: '부칙 조항 및 선거일정 세부 문구를 두고 막판 진통!',
+                    crisisDesc: '역사적 합의를 앞두고도 부칙 적용 시점을 두고 양당 간 신경전이 벌어집니다.',
+                    rulingSupport: 0.96,
+                    oppSupport: 0.95
+                },
+                {
+                    category: '노동 / 복지',
+                    title: '최저임금법 제정 및 노사협의회 활성화 법률안',
+                    summary: '저임금 노동자의 생활 안정과 노동력의 질적 향상을 위해 국가가 임금의 최저수준을 결정·고시하도록 하는 최초의 최저임금법 제정안입니다.',
+                    rulingSpeech: '경제 성장에 걸맞은 분배 정의를 실현하고 저임금 근로자의 기본 생계를 국가가 제도적으로 보호하겠습니다.',
+                    oppSpeech: '늦었지만 반드시 필요한 민생 입법입니다. 다만 전 산업 업종별 차등 적용을 최소화하여 실질적인 생계비가 보장되도록 해야 합니다.',
+                    crisisTitle: '최저임금 심의위원회 구성 비율을 두고 공방!',
+                    crisisDesc: '노·사·공익위원 추천권을 둘러싸고 여야 의원들이 의석에서 항의 발언을 쏟아냅니다.',
+                    rulingSupport: 0.90,
+                    oppSupport: 0.85
+                },
+                {
+                    category: '역사 / 진상규명',
+                    title: '5·18 광주민주화운동 진상조사 특별위원회 구성 결의안',
+                    summary: '1980년 5월 광주에서 발생한 비극적 유혈 사태의 발포 책임자와 피해 실태를 국회 차원에서 규명하기 위한 특별위원회 구성 결의안입니다.',
+                    rulingSpeech: '과거의 아픔을 치유하고 국민 대화합을 이루기 위해 국회 특위를 통한 객관적 사실 확인에 성실히 임하겠습니다.',
+                    oppSpeech: '성역 없는 청문회와 증인 출석 강제권을 보장하여 은폐된 진실을 낱낱이 밝혀내고 희생자들의 명예를 회복시켜야 합니다!',
+                    crisisTitle: '증인 채택 범위와 청문회 생중계 여부를 두고 격돌!',
+                    crisisDesc: '핵심 증인 출석 요구에 여당 일부가 반발하면서 본회의장에 고성이 울려 퍼집니다.',
+                    rulingSupport: 0.58,
+                    oppSupport: 0.98
+                },
+                {
+                    category: '언론 / 자유',
+                    title: '언론기본법 폐지 및 정기간행물 등록에 관한 법률 제정안',
+                    summary: '언론 통폐합과 보도지침의 근거가 되었던 언론기본법을 폐지하고, 신문·잡지 발행의 자유와 편집권 독립을 보장하는 대체 입법안입니다.',
+                    rulingSpeech: '자율과 책임에 기초한 건전한 언론 창달을 위해 기존 규제를 대폭 완화하는 전향적 입법입니다.',
+                    oppSpeech: '언론의 자유는 민주주의의 생명입니다. 해직 언론인 복직과 방송의 공영성 확보 조항까지 완비해야 합니다.',
+                    crisisTitle: '방송위원회 구성권을 둘러싼 여야 대립!',
+                    crisisDesc: '공영방송 이사 추천 비율을 두고 양당이 팽팽히 맞서며 회의가 지연됩니다.',
+                    rulingSupport: 0.88,
+                    oppSupport: 0.82
+                }
+            ],
+            1990: [
+                {
+                    category: '경제 / 개혁',
+                    title: '금융실명거래 및 비밀보장에 관한 긴급재정경제명령 승인안',
+                    summary: '차명·가명 계좌를 금지하고 모든 금융거래를 실명으로만 하도록 규정한 대통령 긴급재정경제명령에 대한 국회 승인안입니다.',
+                    rulingSpeech: '부정부패의 온상인 검은돈을 차단하고 경제 정의를 세우기 위한 개혁 입법입니다. 국회가 조속히 승인해 주십시오.',
+                    oppSpeech: '금융실명제 도입은 우리가 오랫동안 주장해 온 핵심 개혁 과제입니다. 중소기업 자금난 해소 보완책과 함께 전폭 승인합시다.',
+                    crisisTitle: '중소기업 세무조사 유예 범위를 두고 이견 충돌!',
+                    crisisDesc: '실명 전환 유예기간과 자금출처 조사 면제 한도를 두고 격론이 벌어집니다.',
+                    rulingSupport: 0.95,
+                    oppSupport: 0.90
+                },
+                {
+                    category: '자치 / 정치',
+                    title: '지방자치제 전면 실시(시·도지사 및 시장·군수·구청장 직선) 선거법 개정안',
+                    summary: '30여 년간 중단되었던 풀뿌리 지방자치를 완성하기 위해 광역 및 기초자치단체장을 주민 직접선거로 선출하는 공직선거법 개정안입니다.',
+                    rulingSpeech: '중앙집권적 행정에서 벗어나 지역 주민이 스스로 지역의 일꾼을 뽑는 본격적인 지방화 시대를 열겠습니다.',
+                    oppSpeech: '지방자치 전면 부활은 민주주의 정착의 핵심입니다. 중앙정부의 재정 분권과 지방의회 권한 강화도 뒤따라야 합니다.',
+                    crisisTitle: '기초단체장 정당 공천제 허용 여부를 두고 격돌!',
+                    crisisDesc: '정당 공천 배제론과 허용론이 맞서며 본회의장 분위기가 과열됩니다.',
+                    rulingSupport: 0.85,
+                    oppSupport: 0.88
+                },
+                {
+                    category: '경제 / 위기극복',
+                    title: 'IMF 외환위기 극복을 위한 기업구조조정 및 근로기준법(정리해고제) 개정안',
+                    summary: '국가 부도 위기 극복과 IMF 구제금융 이행을 위해 기업 인수합병 시 경영상 해고 요건을 명문화하고 실업급여 기금을 확충하는 긴급 입법안입니다.',
+                    rulingSpeech: '국가 신인도 회복과 외환위기 조기 졸업을 위해 노사정 대타협의 정신을 입법으로 뒷받침해야 합니다.',
+                    oppSpeech: '고통 분담의 취지는 이해하나, 일방적인 대량 해고로 노동자 가정이 붕괴되지 않도록 해고 회피 노력과 우선 재고용 의무를 엄격히 규정해야 합니다!',
+                    crisisTitle: '정리해고 요건 완화를 두고 본회의장 극한 대치!',
+                    crisisDesc: '노동계 반발을 우려하는 의원들과 외환위기 시급성을 강조하는 의원들이 격렬히 충돌합니다.',
+                    rulingSupport: 0.90,
+                    oppSupport: 0.52
+                }
+            ],
+            2000: [
+                {
+                    category: '인권 / 가족법',
+                    title: '호주제 폐지 및 양계혈통주의 도입을 위한 민법 일부개정법률안',
+                    summary: '남성 호주를 중심으로 가족을 편제하던 호주제를 폐지하고 개인별 신분등록부(가족관계등록부)를 도입하며 자녀의 성(姓) 선택권을 넓히는 개정안입니다.',
+                    rulingSpeech: '헌법이 보장하는 개인의 존엄과 양성평등 이념을 가족법 영역에서 온전히 실현하는 역사적 개혁입니다.',
+                    oppSpeech: '전통 가족 가치와 문중 문화의 급격한 혼란을 우려하는 국민 목소리도 큽니다. 충분한 유예기간과 국민적 합의 절차가 필요합니다.',
+                    crisisTitle: '전통 가족제도 수호 vs 양성평등 헌법 가치 격돌!',
+                    crisisDesc: '찬반 양론이 팽팽히 맞서며 의석 곳곳에서 야유와 항의가 터져 나옵니다.',
+                    rulingSupport: 0.88,
+                    oppSupport: 0.32
+                },
+                {
+                    category: '통상 / 외교',
+                    title: '대한민국과 미합중국 간의 자유무역협정(한미 FTA) 비준동의안',
+                    summary: '대외 무역 의존도가 높은 한국 경제의 글로벌 시장 확대를 위해 체결된 한미 자유무역협정에 대한 국회 비준동의안입니다.',
+                    rulingSpeech: '세계 최대 시장인 미국과의 FTA 발효는 수출 증대와 일자리 창출의 새로운 성장 동력이 될 것입니다.',
+                    oppSpeech: '투자자-국가 소송제(ISD) 독소조항과 농축산업·영세 자영업자 피해 보전 대책이 턱없이 부족한 불평등 협정입니다! 비준을 중단하십시오!',
+                    crisisTitle: 'ISD 독소조항 논란으로 본회의장 점거 일보 직전!',
+                    crisisDesc: '통상 주권 침해를 주장하는 야당 의원들이 단상으로 몰려나오며 장내가 극도로 혼란스러워집니다.',
+                    rulingSupport: 0.86,
+                    oppSupport: 0.20
+                },
+                {
+                    category: '균형발전 / 국토',
+                    title: '신행정수도 후속대책(행정중심복합도시·세종시) 건설 특별법안',
+                    summary: '수도권 과밀 해소와 국가 균형발전을 위해 중앙행정기관 일부를 충청권 행정중심복합도시로 이전·건설하는 특별법안입니다.',
+                    rulingSpeech: '수도권 집중을 완화하고 지방과 수도권이 상생하는 국가 백년대계를 위해 여야 합의로 통과시켜야 합니다.',
+                    oppSpeech: '행정 비효율 우려에도 불구하고 대승적 차원에서 균형발전의 대의를 존중합니다. 자족기능 확충 예산을 철저히 심의하겠습니다.',
+                    crisisTitle: '이전 부처 범위와 자족도시 예산을 두고 지역별 이견!',
+                    crisisDesc: '수도권 의원들과 비수도권 의원들 사이에 팽팽한 긴장감이 흐릅니다.',
+                    rulingSupport: 0.92,
+                    oppSupport: 0.65
+                }
+            ],
+            2010: [
+                {
+                    category: '안전 / 진상규명',
+                    title: '4·16 세월호 참사 진상규명 및 안전사회 건설 등을 위한 특별법안',
+                    summary: '세월호 참사의 구조 실패 원인과 진상을 규명하기 위한 특별조사위원회 설치 및 재난 안전 관리 체계 전면 개편을 담은 특별법안입니다.',
+                    rulingSpeech: '다시는 이러한 비극이 되풀이되지 않도록 성역 없는 진상규명과 대한민국 안전 시스템 개조에 여야가 함께 나서야 합니다.',
+                    oppSpeech: '유가족의 눈물을 닦아드리기 위해 특별조사위원회에 실질적인 조사 권한과 자료 제출 요구권을 보장해야 합니다.',
+                    crisisTitle: '특조위 수사권·기소권 부여 여부를 두고 막판 격돌!',
+                    crisisDesc: '유가족 방청석이 지켜보는 가운데 특조위 권한 범위를 두고 여야가 격렬히 대립합니다.',
+                    rulingSupport: 0.85,
+                    oppSupport: 0.88
+                },
+                {
+                    category: '반부패 / 청렴',
+                    title: '부정청탁 및 금품등 수수의 금지에 관한 법률안 (김영란법)',
+                    summary: '공직자와 언론인·사립학교 교직원의 부정청탁과 직무 관련 금품 수수를 금지하여 우리 사회의 접대·청탁 문화를 근절하는 반부패 법안입니다.',
+                    rulingSpeech: '대한민국이 선진 일류국가로 도약하기 위해 공직사회의 불합리한 관행을 끊어내는 결단이 필요합니다.',
+                    oppSpeech: '법 제정 취지에 적극 동의합니다. 다만 농축수산업계와 영세 화훼농가의 피해를 줄이기 위한 가액 기준 보완책도 함께 마련합시다.',
+                    crisisTitle: '적용 대상 범위와 식사·선물 가액 한도 논쟁!',
+                    crisisDesc: '농어촌 지역구 의원들이 농축산물 예외 적용을 요구하며 장내가 소란스러워집니다.',
+                    rulingSupport: 0.90,
+                    oppSupport: 0.86
+                },
+                {
+                    category: '헌정 / 책임',
+                    title: '대통령(박근혜) 탄핵소추안 의결의 건',
+                    summary: '국정농단 및 헌법·법률 위배 사유로 발의된 대통령 탄핵소추안에 대한 헌법 제65조에 따른 무기명 비밀투표 의결안입니다.',
+                    rulingSpeech: '헌법기관인 국회의원 각자가 역사와 국민 앞에서 양심에 따라 엄숙하게 판단해야 할 중대한 순간입니다.',
+                    oppSpeech: '주권자인 국민의 명령을 받들어 헌정 질서를 바로세우고 민주공화국의 가치를 수호하기 위해 탄핵소추안을 가결해야 합니다!',
+                    crisisTitle: '헌정사 중대 표결을 앞두고 본회의장 초긴장 상태!',
+                    crisisDesc: '의원들 간 고성과 찬반 구호가 교차하며 본회의장 긴장감이 최고조에 달했습니다.',
+                    rulingSupport: 0.45,
+                    oppSupport: 0.99
+                }
+            ],
+            2020: [
+                {
+                    category: '보건 / 민생',
+                    title: '감염병 예방 및 관리에 관한 법률 개정안 (코로나19 방역·손실보상법)',
+                    summary: '신종 감염병 팬데믹 대응을 위한 역학조사·백신 확보 지원과 함께, 집합금지·영업제한 조치를 이행한 소상공인·자영업자의 손실을 국가가 보상하는 법안입니다.',
+                    rulingSpeech: '방역에 협조하며 생계의 벼랑 끝에 몰린 소상공인들에게 국가가 마땅히 손실을 보상하고 재기를 도와야 합니다.',
+                    oppSpeech: '손실보상 법제화에는 찬성하지만, 소급 적용 원칙이 빠진 반쪽짜리 보상안으로는 자영업자들의 눈물을 닦아줄 수 없습니다!',
+                    crisisTitle: '손실보상 소급 적용 여부와 재정 부담을 두고 충돌!',
+                    crisisDesc: '기재부 재정 건전성 논리와 소상공인 전액 보상 요구가 맞서며 고성이 오갑니다.',
+                    rulingSupport: 0.92,
+                    oppSupport: 0.72
+                },
+                {
+                    category: '디지털 / 안전',
+                    title: '인공지능(AI) 발전과 신뢰 기반 조성 기본법 및 딥페이크 성범죄 처벌법',
+                    summary: '생성형 AI 기술의 안전한 활용과 워터마크 표시 의무화, 딥페이크 불법합성물 제작·유포 강력 처벌 및 국가시험 AI 부정행위 방지를 담은 법률안입니다.',
+                    rulingSpeech: 'AI 시대 국민의 기본권과 안전을 지키면서 글로벌 기술 패권 경쟁에서 뒤처지지 않도록 균형 잡힌 규범을 세웁시다.',
+                    oppSpeech: '딥페이크 범죄 엄단에는 찬성하나, 과도한 사전 규제가 국내 AI 스타트업의 혁신을 가로막지 않도록 진흥 조항을 강화해야 합니다.',
+                    crisisTitle: 'AI 규제 강도와 혁신 진흥 균형을 두고 여야 논쟁!',
+                    crisisDesc: '과방위·법사위 의원들이 수정 조항을 두고 의석에서 항의 발언을 이어갑니다.',
+                    rulingSupport: 0.94,
+                    oppSupport: 0.68
+                },
+                {
+                    category: '복지 / 미래세대',
+                    title: '국민연금 지속가능성 제고를 위한 모수개혁 및 출산·군복무 크레딧 확대법',
+                    summary: '초저출생·초고령화 시대에 대응하여 국민연금 보험료율과 소득대체율을 조정하고 청년·미래세대의 노후 소득 보장을 강화하는 연금개혁안입니다.',
+                    rulingSpeech: '연금 고갈 시점을 늦추고 노후 빈곤을 완화하기 위해 18년 만에 여야가 머리를 맞댄 사회적 대타협안입니다.',
+                    oppSpeech: '미래세대에 과도한 보험료 부담이 전가되지 않도록 자동조정장치 도입과 국고 투입 명문화를 반드시 병행해야 합니다!',
+                    crisisTitle: '세대 간 형평성과 자동조정장치 도입을 두고 격돌!',
+                    crisisDesc: '청년 세대 부담 문제를 두고 여야 의원들 사이에 격렬한 설전이 벌어집니다.',
+                    rulingSupport: 0.88,
+                    oppSupport: 0.62
+                }
+            ]
+        };
+
+        // 안건 부족 시 해당 연도의 실제 시대 상황을 조합하여 무한 생성하는 엔진
+        function generateContextualAgenda(year, month, day, slotIdx) {
+            const seed = year * 10000 + month * 100 + day * 10 + slotIdx;
+            const pick = (arr) => arr[seed % arr.length];
+
+            let eraContext = {};
+            if (year <= 1979) {
+                eraContext = {
+                    themes: [
+                        { cat: '경제개발', title: `${year}년도 중화학공업 육성 및 수출단지 인프라 확충 특별법안`, issue: '수출 목표 달성과 공업단지 전력·용수 공급 확충' },
+                        { cat: '물가·민생', title: `국제 원자재·석유 파동 대응 생필품 최고가격제 및 물가안정법 개정안`, issue: '해외 원자재 급등에 따른 서민 물가 안정 및 매점매석 단속' },
+                        { cat: '농어촌', title: `통일벼 보급 확대 및 추곡수매가 인상을 위한 양곡관리법 개정안`, issue: '주곡 자급 달성과 농가 실질소득 보장' },
+                        { cat: '국토·교통', title: `산업철도 전철화 및 항만 하역시설 현대화 국고지원 결의안`, issue: '수출입 물동량 급증에 따른 항만·철도 수송력 강화' }
+                    ],
+                    rulingTalk: '국가 경제 자립과 산업 근대화를 앞당기기 위해 정부의 경제개발 계획에 초당적인 입법 뒷받침이 필요합니다.',
+                    oppTalk: '성장 제일주의 이면에 가려진 서민 물가 폭등과 영세 노동자·농민의 희생을 외면한 일방적 재정 운용은 시정되어야 합니다.'
+                };
+            } else if (year <= 1989) {
+                eraContext = {
+                    themes: [
+                        { cat: '민주화·제도', title: `${year}년 지방의회 조기 구성 및 행정절차 투명화 법률안`, issue: '권위주의 행정 청산과 국민 기본권 신장' },
+                        { cat: '경제·무역', title: `3저 호황기 무역흑자 관리 및 중소제조업 기술개발 지원법`, issue: '대기업 편중 완화 및 중소기업 수출 경쟁력 제고' },
+                        { cat: '사회·복지', title: `전 국민 의료보험 확대 및 영세민 주거안정 특별조치법`, issue: '도시 빈민 주거 개선과 사회안전망 확충' },
+                        { cat: '문화·체육', title: `국제체육대회 성공 개최 후속 생활체육 진흥 및 청소년 수련법`, issue: '국민 체육 인프라 확충과 청소년 건전 육성' }
+                    ],
+                    rulingTalk: '사회 안정을 바탕으로 선진국 도약의 기틀을 다지고, 국민 복지와 경제 성장이 조화를 이루도록 입법화합시다.',
+                    oppTalk: '형식적 제도 개선에 그치지 않고, 권력기관의 중립성과 서민 경제의 실질적 민주화를 법조문에 명확히 담보해야 합니다.'
+                };
+            } else if (year <= 1999) {
+                eraContext = {
+                    themes: [
+                        { cat: '안전·재난', title: `대형 교량·건축물 붕괴 방지를 위한 시설물 안전관리 특별법 개정안`, issue: '부실시공 근절 및 국가 기반시설 정밀안전진단 의무화' },
+                        { cat: '정보화·산업', title: `초고속 정보통신망 구축 및 벤처기업 육성에 관한 특별조치법`, issue: '정보화 시대 대비 국가 통신 인프라 및 벤처 창업 지원' },
+                        { cat: '환경·수자원', title: `4대강 수질오염 방지 및 상수원 보호구역 지원 특별법안`, issue: '공업폐수 단속 강화와 맑은 물 공급 대책' },
+                        { cat: '금융·민생', title: `서민 가계부채 경감 및 신용보증기금 출연 확대 동의안`, issue: '중소상공인 자금난 해소와 금융 감독 강화' }
+                    ],
+                    rulingTalk: '급변하는 세계화·정보화 흐름 속에서 국가 경쟁력을 높이고 국민 안전을 지키는 시급한 민생 법안입니다.',
+                    oppTalk: '재벌 위주의 문어발식 확장과 부실 감독의 책임을 명확히 묻고, 서민과 중소기업에 실질적 혜택이 돌아가도록 수정해야 합니다.'
+                };
+            } else if (year <= 2015) {
+                eraContext = {
+                    themes: [
+                        { cat: '복지·보육', title: `영유아 무상보육 확대 및 국공립 어린이집 확충 지원법`, issue: '맞벌이 부부 보육 부담 경감과 보육교사 처우 개선' },
+                        { cat: '경제민주화', title: `대·중소기업 상생협력 및 골목상권 보호를 위한 유통산업발전법`, issue: '대형마트 영업규제와 전통시장·자영업자 생존권 보호' },
+                        { cat: '교육·청년', title: `대학생 등록금 부담 완화 및 취업 후 학자금 상환 특별법 개정안`, issue: '청년 세대 교육비 부담 경감과 장학금 지원 확대' },
+                        { cat: '에너지·환경', title: `신재생에너지 보급 확대 및 온실가스 배출권 거래제 보완법`, issue: '기후변화 대응과 산업계 에너지 전환 지원' }
+                    ],
+                    rulingTalk: '성장과 복지의 선순환을 이루고 현장 체감형 민생 정책을 집행하기 위해 여야 합의로 통과시켜 주시기 바랍니다.',
+                    oppTalk: '재원 조달 방안이 불투명한 선심성 대책이 되지 않도록 예산 검증을 강화하고, 실효성 있는 민생 보호 조항을 보완해야 합니다.'
+                };
+            } else {
+                eraContext = {
+                    themes: [
+                        { cat: '인구·저출생', title: `${year}년 저출생·고령사회 대응 육아휴직 급여 현실화 및 돌봄 국가책임법`, issue: '초저출생 위기 극복을 위한 일·가정 양립 및 주거 지원' },
+                        { cat: '첨단산업·AI', title: `반도체·배터리·AI 국가전략기술 세액공제 및 전력망 확충 특별법`, issue: '글로벌 첨단산업 공급망 경쟁력 확보 및 R&D 지원' },
+                        { cat: '기후·재난', title: `기후위기 적응 및 극한호우·폭염 대비 도시방재 인프라 정비법`, issue: '이상기후 재난 예방과 취약계층 에너지 복지 강화' },
+                        { cat: '민생·플랫폼', title: `온라인 플랫폼 독과점 방지 및 소상공인 수수료 상한제 도입법`, issue: '디지털 플랫폼 공정거래 확립과 자영업자 보호' }
+                    ],
+                    rulingTalk: '대한민국의 미래 먹거리와 민생 경제 회복을 위해 한시가 급한 법안입니다. 정쟁을 멈추고 본회의에서 처리합시다.',
+                    oppTalk: '민생과 미래 산업 육성에는 동의하지만, 시장 자율성을 해치는 독소조항을 제거하고 여야정 협의체를 통해 보완해야 합니다.'
+                };
+            }
+
+            const chosen = pick(eraContext.themes);
+            return {
+                category: chosen.cat,
+                title: chosen.title,
+                summary: `${year}년 ${month}월 당시 대한민국 사회의 핵심 현안인 '${chosen.issue}' 문제를 해결하기 위해 상임위원회 심사를 거쳐 본회의에 부의된 법률안입니다.`,
+                rulingSpeech: eraContext.rulingTalk,
+                oppSpeech: eraContext.oppTalk,
+                crisisTitle: `'${chosen.cat}' 핵심 조항과 예산 규모를 두고 여야 격론!`,
+                crisisDesc: `법안의 실효성과 부작용을 두고 양당 의원들이 의석에서 일어나 고성을 주고받으며 장내가 소란스러워집니다.`,
+                rulingSupport: 0.88,
+                oppSupport: 0.45
+            };
+        }
+
+        // 특정 날짜의 3개 안건 가져오기 (고정 역사 안건 우선 + 부족 시 시대별 풀/자동 생성)
+        function getDailyAgendas(dateStr) {
+            if (FIXED_DAILY_AGENDAS[dateStr]) {
+                return FIXED_DAILY_AGENDAS[dateStr];
+            }
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const decade = Math.floor(y / 10) * 10;
+            const pool = HISTORICAL_POOL_BY_DECADE[decade] || HISTORICAL_POOL_BY_DECADE[2020];
+
+            // 날짜 기반으로 시대 역사 안건 풀에서 1~2개 뽑고 나머지는 시대 맞춤형 생성기로 3개 채움
+            const dayHash = y * 372 + m * 31 + d;
+            const a1 = pool[dayHash % pool.length];
+            const a2 = generateContextualAgenda(y, m, d, 2);
+            const a3 = generateContextualAgenda(y, m, d, 3);
+            return [a1, a2, a3];
+        }
+
+        // ==========================================
+        // 5. 날짜 유틸리티 (1970-01-01 ~ 2026-12-15)
+        // ==========================================
+        const START_DATE_STR = '1970-01-01';
+        const END_DATE_STR = '2026-12-15';
+        const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+        function parseDateUTC(str) {
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(Date.UTC(y, m - 1, d));
+        }
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getUTCFullYear();
+            const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatKoreanDate(str) {
+            const dt = parseDateUTC(str);
+            const y = dt.getUTCFullYear();
+            const m = dt.getUTCMonth() + 1;
+            const d = dt.getUTCDate();
+            const w = WEEKDAYS[dt.getUTCDay()];
+            return `${y}년 ${m}월 ${d}일 (${w})`;
+        }
+
+        function getDayNumber(str) {
+            const start = parseDateUTC(START_DATE_STR);
+            const curr = parseDateUTC(str);
+            return Math.floor((curr - start) / (1000 * 60 * 60 * 24)) + 1;
+        }
+
+        function addOneDay(str) {
+            const dt = parseDateUTC(str);
+            dt.setUTCDate(dt.getUTCDate() + 1);
+            return formatDateISO(dt);
+        }
+
+        // ==========================================
+        // 6. 게임 상태 관리
+        // ==========================================
+        let gameState = {
+            currentDate: '1970-01-01',
+            currentEra: null,
+            dailyAgendas: [],
+            agendaIndexInDay: 0, // 0, 1, 2 (하루 3안건)
+            phase: 'IDLE',
+            gavelHits: 0,
+            order: 85,
+            trust: 50,
+            publicApproval: 60,
+            totalPassedCount: 0,
+            totalProcessedCount: 0,
+            daysCompleted: 0,
+            dailyHistory: [],
+            seatsData: []
+        };
+
+        // ==========================================
+        // 7. 시대별 본회의장 반원형 좌석 SVG 생성
+        // ==========================================
+        function buildHemicycleForEra(era) {
+            const svg = document.getElementById('hemicycle-svg');
+            svg.innerHTML = '';
+
+            // 정당별 의석 리스트 구성
+            let seatList = [];
+            era.parties.forEach(p => {
+                for (let i = 0; i < p.seats; i++) {
+                    seatList.push({
+                        partyId: p.id,
+                        partyName: p.name,
+                        color: p.color,
+                        role: p.role
+                    });
+                }
+            });
+
+            const totalSeats = seatList.length;
+
+            // 총 의석수(175석 ~ 299석)에 맞춘 반원 열 배분
+            let rowCounts = [];
+            if (totalSeats <= 185) {
+                rowCounts = [16, 20, 24, 28, 32, 36, totalSeats - 156];
+            } else if (totalSeats <= 240) {
+                rowCounts = [20, 24, 28, 32, 36, 40, totalSeats - 180];
+            } else {
+                const base = [25, 29, 33, 37, 41, 43, 45];
+                const sumBase = base.reduce((a, b) => a + b, 0);
+                rowCounts = [...base, totalSeats - sumBase];
+            }
+            rowCounts = rowCounts.filter(c => c > 0);
+
+            const cx = 300;
+            const cy = 315;
+            const minRadius = 115;
+            const radiusStep = rowCounts.length <= 7 ? 26 : 23;
+
+            let generatedSeats = [];
+            rowCounts.forEach((count, rIdx) => {
+                const radius = minRadius + rIdx * radiusStep;
+                const startAngle = (174 * Math.PI) / 180;
+                const endAngle = (6 * Math.PI) / 180;
+
+                for (let i = 0; i < count; i++) {
+                    const ratio = count === 1 ? 0.5 : i / (count - 1);
+                    const angle = startAngle - ratio * (startAngle - endAngle);
+                    const x = cx + radius * Math.cos(angle);
+                    const y = cy - radius * Math.sin(angle);
+                    generatedSeats.push({ x, y, angle });
+                }
+            });
+
+            // 좌측에서 우측으로 부채꼴 블록 정렬
+            generatedSeats.sort((a, b) => b.angle - a.angle);
+
+            const dotRadius = totalSeats <= 200 ? '5.2' : '4.3';
+
+            gameState.seatsData = generatedSeats.map((pos, idx) => {
+                const pInfo = seatList[idx];
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', pos.x.toFixed(1));
+                circle.setAttribute('cy', pos.y.toFixed(1));
+                circle.setAttribute('r', dotRadius);
+                circle.setAttribute('fill', pInfo.color);
+                circle.setAttribute('stroke', '#080d1a');
+                circle.setAttribute('stroke-width', '0.8');
+                circle.classList.add('seat-dot');
+
+                const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                title.textContent = `${pInfo.partyName} (${idx + 1}번 의석)`;
+                circle.appendChild(title);
+
+                svg.appendChild(circle);
+                return { ...pos, ...pInfo, dotRadius, el: circle };
+            });
+
+            // 중앙 하단 국회의장석 단상
+            const podiumGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            const podiumRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            podiumRect.setAttribute('x', '240');
+            podiumRect.setAttribute('y', '298');
+            podiumRect.setAttribute('width', '120');
+            podiumRect.setAttribute('height', '36');
+            podiumRect.setAttribute('rx', '8');
+            podiumRect.setAttribute('fill', '#451a03');
+            podiumRect.setAttribute('stroke', '#f59e0b');
+            podiumRect.setAttribute('stroke-width', '1.5');
+
+            const podiumText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            podiumText.setAttribute('x', '300');
+            podiumText.setAttribute('y', '320');
+            podiumText.setAttribute('text-anchor', 'middle');
+            podiumText.setAttribute('fill', '#fcd34d');
+            podiumText.setAttribute('font-size', '11');
+            podiumText.setAttribute('font-weight', 'bold');
+            podiumText.textContent = '국회의장석';
+
+            podiumGroup.appendChild(podiumRect);
+            podiumGroup.appendChild(podiumText);
+            svg.appendChild(podiumGroup);
+
+            // 상단 라벨 및 하단 정당 범례 업데이트
+            document.getElementById('chamber-title-label').textContent = `🏛️ ${era.term} 본회의장 의석 분포도 (총 ${totalSeats}석)`;
+            document.getElementById('chamber-speaker-info').textContent = era.speaker;
+            document.getElementById('board-total-seats').textContent = totalSeats;
+            document.getElementById('board-vote-method').textContent = era.voteMethod;
+
+            const legendGrid = document.getElementById('party-legend-grid');
+            legendGrid.innerHTML = era.parties.map(p => `
+                <div class="flex items-center gap-1.5 bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
+                    <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${p.color}"></span>
+                    <span class="text-slate-300 truncate">${p.name}</span>
+                    <strong class="text-white ml-auto">${p.seats}</strong>
+                </div>
+            `).join('');
+        }
+
+        function resetSeatsVisual() {
+            gameState.seatsData.forEach(seat => {
+                seat.el.setAttribute('fill', seat.color);
+                seat.el.setAttribute('r', seat.dotRadius);
+                seat.el.classList.remove('seat-protest');
+            });
+            const badge = document.getElementById('chamber-status-badge');
+            badge.textContent = '정숙 유지';
+            badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600';
+        }
+
+        function highlightProtestSeats() {
+            gameState.seatsData.forEach(seat => {
+                if (seat.role === 'opp' || seat.role === 'rul') {
+                    if (Math.random() < 0.65) {
+                        seat.el.classList.add('seat-protest');
+                    }
+                }
+            });
+            const badge = document.getElementById('chamber-status-badge');
+            badge.textContent = '⚠️ 장내 소란 발생';
+            badge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-500 animate-pulse';
+        }
+
+        // ==========================================
+        // 8. UI 업데이트 및 속기록 헬퍼
+        // ==========================================
+        function updateHeaderAndStats(dOrder = 0, dTrust = 0, dPublic = 0) {
+            gameState.order = Math.max(0, Math.min(100, gameState.order + dOrder));
+            gameState.trust = Math.max(0, Math.min(100, gameState.trust + dTrust));
+            gameState.publicApproval = Math.max(0, Math.min(100, gameState.publicApproval + dPublic));
+
+            const era = gameState.currentEra;
+            document.getElementById('header-assembly-term').textContent = era.term;
+            document.getElementById('header-date-display').textContent = formatKoreanDate(gameState.currentDate);
+            document.getElementById('header-day-count').textContent = `${getDayNumber(gameState.currentDate).toLocaleString()}일차`;
+
+            // 금일 3안건 진행 점 표시
+            const idx = gameState.agendaIndexInDay;
+            const dotsEl = document.getElementById('daily-agenda-dots');
+            dotsEl.innerHTML = [0, 1, 2].map(i => {
+                if (i < idx) return `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400" title="완료"></span>`;
+                if (i === idx) return `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" title="진행중"></span>`;
+                return `<span class="w-2.5 h-2.5 rounded-full bg-slate-700" title="대기"></span>`;
+            }).join('');
+            document.getElementById('daily-agenda-text').textContent = `${Math.min(3, idx + 1)} / 3`;
+
+            // 게이지 업데이트
+            document.getElementById('stat-order-text').textContent = `${gameState.order}%`;
+            document.getElementById('stat-order-bar').style.width = `${gameState.order}%`;
+            document.getElementById('stat-order-bar').className = `h-full transition-all duration-500 ${
+                gameState.order > 50 ? 'bg-emerald-500' : gameState.order > 25 ? 'bg-amber-500' : 'bg-rose-500'
+            }`;
+
+            document.getElementById('stat-trust-text').textContent = `${gameState.trust}%`;
+            document.getElementById('stat-trust-bar').style.width = `${gameState.trust}%`;
+
+            document.getElementById('stat-public-text').textContent = `${gameState.publicApproval}%`;
+            document.getElementById('stat-public-bar').style.width = `${gameState.publicApproval}%`;
+        }
+
+        function addTranscript(speaker, text, badgeColor = '#d97706', isSpeakerRole = false) {
+            const feed = document.getElementById('transcript-feed');
+            const card = document.createElement('div');
+            card.className = isSpeakerRole
+                ? 'bg-amber-950/35 border border-amber-500/45 rounded-xl p-3.5 transition-all'
+                : 'bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 transition-all';
+
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded text-white" style="background-color: ${badgeColor}">
+                        ${speaker}
+                    </span>
+                    <span class="text-[11px] text-slate-400">${gameState.currentDate}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${text}</p>
+            `;
+            feed.appendChild(card);
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        // ==========================================
+        // 9. 게임 시작 및 날짜·안건 진행 루프
+        // ==========================================
+        function startGame() {
+            initAudio();
+            document.getElementById('modal-overlay').classList.add('hidden');
+            gameState = {
+                currentDate: '1970-01-01',
+                currentEra: getEraForDate('1970-01-01'),
+                dailyAgendas: [],
+                agendaIndexInDay: 0,
+                phase: 'OPENING',
+                gavelHits: 0,
+                order: 85,
+                trust: 50,
+                publicApproval: 60,
+                totalPassedCount: 0,
+                totalProcessedCount: 0,
+                daysCompleted: 0,
+                dailyHistory: [],
+                seatsData: []
+            };
+            setupDay('1970-01-01', true);
+        }
+
+        // 시대 점프 드롭다운 핸들러
+        function jumpToEra(targetDate) {
+            if (!targetDate) return;
+            initAudio();
+            playGavelSound();
+            document.getElementById('era-jump-select').value = '';
+            setupDay(targetDate, true);
+        }
+
+        // 특정 날짜의 본회의 세팅 (하루 3안건 로드)
+        function setupDay(dateStr, clearFeed = false) {
+            const prevEraId = gameState.currentEra ? gameState.currentEra.id : null;
+            const newEra = getEraForDate(dateStr);
+
+            gameState.currentDate = dateStr;
+            gameState.currentEra = newEra;
+            gameState.dailyAgendas = getDailyAgendas(dateStr);
+            gameState.agendaIndexInDay = 0;
+            gameState.dailyHistory = [];
+
+            // 대수가 바뀌었거나 초기화 시 반원형 의석 재배치
+            if (prevEraId !== newEra.id || gameState.seatsData.length === 0) {
+                buildHemicycleForEra(newEra);
+            }
+
+            if (clearFeed) {
+                document.getElementById('transcript-feed').innerHTML = '';
+            }
+
+            addTranscript(
+                `🏛️ ${formatKoreanDate(dateStr)} 본회의 개회`,
+                `<strong>${newEra.term}</strong> (${newEra.speaker}) 본회의가 개의되었습니다. 오늘 심의할 의안은 총 <strong>3건</strong>입니다.`,
+                '#b45309',
+                true
+            );
+
+            prepareCurrentAgenda();
+        }
+
+        function prepareCurrentAgenda() {
+            const agenda = gameState.dailyAgendas[gameState.agendaIndexInDay];
+            const slotNum = gameState.agendaIndexInDay + 1;
+            const era = gameState.currentEra;
+
+            gameState.phase = 'OPENING';
+            gameState.gavelHits = 0;
+            resetSeatsVisual();
+            updateHeaderAndStats(0, 0, 0);
+
+            document.getElementById('vote-scoreboard').classList.add('hidden');
+            document.getElementById('intervention-panel').classList.add('hidden');
+
+            document.getElementById('board-era-badge').textContent = `${gameState.currentDate.slice(0, 4)}년 ${era.term}`;
+            document.getElementById('agenda-counter').textContent = `금일 제${slotNum}안건 / 총 3안건 [${agenda.category}]`;
+            document.getElementById('board-title').textContent = agenda.title;
+            document.getElementById('board-desc').textContent = agenda.summary;
+            document.getElementById('phase-badge').textContent = `제${slotNum}안건 상정 대기`;
+            document.getElementById('podium-hint').textContent = `의사봉을 3회 두드려 금일 제${slotNum}안건을 상정하십시오 (0/3)`;
+
+            renderGavelButton();
+        }
+
+        function renderGavelButton() {
+            const slotNum = gameState.agendaIndexInDay + 1;
+            document.getElementById('action-area').innerHTML = `
+                <button onclick="strikeGavelForOpening()" class="px-5 py-3 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg transition flex items-center gap-2 text-sm">
+                    🔨 제${slotNum}안건 상정 타봉 (${gameState.gavelHits}/3)
+                </button>
+            `;
+        }
+
+        function strikeGavelForOpening() {
+            playGavelSound();
+            const gavelEl = document.getElementById('gavel-visual');
+            gavelEl.classList.remove('gavel-hit');
+            void gavelEl.offsetWidth;
+            gavelEl.classList.add('gavel-hit');
+
+            gameState.gavelHits++;
+            const slotNum = gameState.agendaIndexInDay + 1;
+            document.getElementById('podium-hint').textContent = `의사봉 타격 중... (${gameState.gavelHits}/3)`;
+
+            if (gameState.gavelHits < 3) {
+                renderGavelButton();
+            } else {
+                const agenda = gameState.dailyAgendas[gameState.agendaIndexInDay];
+                addTranscript(
+                    '국회의장 (플레이어)',
+                    `"의사일정 제${slotNum}항, 「${agenda.title}」을 상정합니다." (탕! 탕! 탕!)`,
+                    '#b45309',
+                    true
+                );
+                startDebatePhase();
+            }
+        }
+
+        // 여야 토론 진행
+        function startDebatePhase() {
+            gameState.phase = 'DEBATE';
+            const era = gameState.currentEra;
+            const agenda = gameState.dailyAgendas[gameState.agendaIndexInDay];
+
+            const rulingParty = era.parties.find(p => p.role === 'rul') || era.parties[era.parties.length - 1];
+            const oppParty = era.parties.find(p => p.role === 'opp') || era.parties[0];
+
+            document.getElementById('phase-badge').textContent = '여야 찬반 토론 중';
+            document.getElementById('podium-hint').textContent = `${rulingParty.name}과 ${oppParty.name} 의원의 토론 발언이 진행 중입니다.`;
+            document.getElementById('action-area').innerHTML = `
+                <span class="px-4 py-2.5 bg-slate-800/90 border border-slate-600 text-slate-300 rounded-xl text-xs">
+                    🎙️ 의원 발언 청취 중...
+                </span>
+            `;
+
+            // 1. 여당 발언
+            setTimeout(() => {
+                addTranscript(`${rulingParty.name} 정책위의장`, agenda.rulingSpeech, rulingParty.color, false);
+            }, 900);
+
+            // 2. 야당 발언
+            setTimeout(() => {
+                addTranscript(`${oppParty.name} 원내대표`, agenda.oppSpeech, oppParty.color, false);
+            }, 2100);
+
+            // 3. 장내 소란 및 의장 개입 단계
+            setTimeout(() => {
+                triggerCrisisPhase();
+            }, 3300);
+        }
+
+        function triggerCrisisPhase() {
+            const agenda = gameState.dailyAgendas[gameState.agendaIndexInDay];
+            gameState.phase = 'CRISIS';
+
+            playAlertSound();
+            updateHeaderAndStats(-18, 0, -2);
+            highlightProtestSeats();
+
+            document.getElementById('phase-badge').textContent = '⚠️ 장내 소란 / 의장 중재 필요';
+            document.getElementById('podium-hint').textContent = '우측 패널에서 국회의장의 중재 조치를 선택하십시오!';
+
+            addTranscript(
+                '⚠️ 본회의장 상황실',
+                `<strong>${agenda.crisisTitle}</strong> - ${agenda.crisisDesc}`,
+                '#be123c',
+                false
+            );
+
+            // 질서가 0%가 되면 해당 일차 본회의 정회 및 질서 회복 후 강제 표결
+            if (gameState.order <= 0) {
+                gameState.order = 20;
+                updateHeaderAndStats(0, -10, -8);
+                addTranscript(
+                    '🚨 의장 직권 정회 선포',
+                    '장내 소란이 극에 달해 30분간 정회를 선포한 뒤 속개하였습니다. (여야 협치·국민 신뢰 하락)',
+                    '#991b1b',
+                    true
+                );
+            }
+
+            const panel = document.getElementById('intervention-panel');
+            const btnContainer = document.getElementById('intervention-buttons');
+            panel.classList.remove('hidden');
+
+            const choices = [
+                {
+                    label: '1. [의사봉 3타 & 정숙 명령] 국회법에 따른 질서유지 선언',
+                    desc: '회의장 질서 +18%, 여야 협치 -2%, 국민 신뢰 +3%',
+                    action: () => resolveCrisis(
+                        '"의원 여러분, 의석으로 돌아가 정숙해 주십시오! 국회법에 따라 발언권을 얻어 말씀하십시오." (탕! 탕! 탕!)',
+                        { order: 18, trust: -2, public: 3, oppShift: 0.02 }
+                    )
+                },
+                {
+                    label: '2. [여야 원내총무(원내대표) 합의 권고] 대화와 타협 중재',
+                    desc: '회의장 질서 +10%, 여야 협치 +14%, 국민 신뢰 +6% (야당 찬성률 상승)',
+                    action: () => resolveCrisis(
+                        '"양당 원내대표께서는 의장석 앞으로 나와 주십시오. 시대의 요구 앞에 여야가 한 걸음씩 양보합시다."',
+                        { order: 10, trust: 14, public: 6, oppShift: 0.22 }
+                    )
+                },
+                {
+                    label: '3. [수정안 및 부대의견 절충 제시] 소수 의견 반영',
+                    desc: '회의장 질서 +12%, 여야 협치 +8%, 국민 신뢰 +10%',
+                    action: () => resolveCrisis(
+                        '"야당과 소수정당이 제기한 우려 사항을 부대의견으로 명시하여 본회의 수정안으로 처리할 것을 제안합니다."',
+                        { order: 12, trust: 8, public: 10, oppShift: 0.16 }
+                    )
+                },
+                {
+                    label: '4. [직권상정 및 강행 표결 선포] 다수결 원칙 강행',
+                    desc: '회의장 질서 +22%, 여야 협치 -12%, 국민 신뢰 -5%',
+                    action: () => resolveCrisis(
+                        '"더 이상 의사진행을 지연시킬 수 없습니다! 의장 직권으로 토론을 종결하고 즉시 표결에 부치겠습니다!" (탕! 탕! 탕!)',
+                        { order: 22, trust: -12, public: -5, oppShift: -0.15 }
+                    )
+                }
+            ];
+
+            btnContainer.innerHTML = '';
+            choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400 transition flex flex-col gap-0.5';
+                btn.innerHTML = `
+                    <span class="text-xs sm:text-sm font-bold text-amber-300">${c.label}</span>
+                    <span class="text-[11px] text-slate-400">${c.desc}</span>
+                `;
+                btn.onclick = c.action;
+                btnContainer.appendChild(btn);
+            });
+        }
+
+        function resolveCrisis(speechText, effect) {
+            playGavelSound();
+            const gavelEl = document.getElementById('gavel-visual');
+            gavelEl.classList.remove('gavel-hit');
+            void gavelEl.offsetWidth;
+            gavelEl.classList.add('gavel-hit');
+
+            document.getElementById('intervention-panel').classList.add('hidden');
+            resetSeatsVisual();
+            updateHeaderAndStats(effect.order, effect.trust, effect.public);
+
+            addTranscript('국회의장 (플레이어)', speechText, '#b45309', true);
+
+            gameState.phase = 'READY_TO_VOTE';
+            document.getElementById('phase-badge').textContent = '토론 종결 / 표결 대기';
+            document.getElementById('podium-hint').textContent = '토론을 종결하고 표결을 선포하십시오.';
+            document.getElementById('action-area').innerHTML = `
+                <button onclick="startVotePhase(${effect.oppShift})" class="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg transition flex items-center gap-2 text-sm">
+                    🗳️ 토론 종결 및 표결 선포
+                </button>
+            `;
+        }
+
+        // 표결 진행 (찬성=파랑, 반대=빨강, 기권=노랑 점등)
+        function startVotePhase(oppShift) {
+            playGavelSound();
+            gameState.phase = 'VOTING';
+            const agenda = gameState.dailyAgendas[gameState.agendaIndexInDay];
+
+            addTranscript(
+                '국회의장 (플레이어)',
+                `"토론을 종결하고, 「${agenda.title}」에 대한 표결을 선포합니다. 투표해 주시기 바랍니다." (탕! 탕! 탕!)`,
+                '#b45309',
+                true
+            );
+
+            document.getElementById('phase-badge').textContent = '🗳️ 표결 집계 중';
+            document.getElementById('podium-hint').textContent = '본회의장 전광판에서 표결이 진행되고 있습니다...';
+            document.getElementById('action-area').innerHTML = `
+                <span class="px-4 py-2.5 bg-blue-950 border border-blue-500 text-blue-200 rounded-xl text-xs animate-pulse">
+                    📡 재석의원 표결 집계 중...
+                </span>
+            `;
+
+            const scoreboard = document.getElementById('vote-scoreboard');
+            scoreboard.classList.remove('hidden');
+
+            let present = 0;
+            let yes = 0;
+            let no = 0;
+            let abstain = 0;
+
+            const trustBonus = (gameState.trust - 50) * 0.002;
+            const totalSeats = gameState.seatsData.length;
+            const stepDelay = Math.max(4, Math.floor(1500 / totalSeats));
+
+            const shuffledIndices = [...Array(totalSeats).keys()].sort(() => Math.random() - 0.5);
+
+            shuffledIndices.forEach((seatIdx, step) => {
+                setTimeout(() => {
+                    const seat = gameState.seatsData[seatIdx];
+                    const absentProb = Math.max(0.02, (100 - gameState.order) * 0.0012);
+
+                    if (Math.random() < absentProb) {
+                        seat.el.setAttribute('fill', '#334155'); // 불참
+                    } else {
+                        present++;
+                        let baseProb = 0.65;
+                        if (seat.role === 'rul') baseProb = agenda.rulingSupport;
+                        else if (seat.role === 'opp') baseProb = agenda.oppSupport + oppShift;
+                        else baseProb = (agenda.rulingSupport + agenda.oppSupport) * 0.5 + oppShift * 0.5;
+
+                        const supportProb = Math.max(0.05, Math.min(0.98, baseProb + trustBonus));
+                        const r = Math.random();
+
+                        if (r < supportProb) {
+                            yes++;
+                            seat.el.setAttribute('fill', '#3b82f6'); // 찬성 (파랑)
+                        } else if (r < supportProb + 0.07) {
+                            abstain++;
+                            seat.el.setAttribute('fill', '#eab308'); // 기권 (노랑)
+                        } else {
+                            no++;
+                            seat.el.setAttribute('fill', '#ef4444'); // 반대 (빨강)
+                        }
+                    }
+
+                    document.getElementById('vote-present').textContent = present;
+                    document.getElementById('vote-yes').textContent = yes;
+                    document.getElementById('vote-no').textContent = no;
+                    document.getElementById('vote-abstain').textContent = abstain;
+
+                    if (step === shuffledIndices.length - 1) {
+                        finalizeVoteResult(agenda, present, yes, no, abstain);
+                    }
+                }, step * stepDelay);
+            });
+        }
+
+        function finalizeVoteResult(agenda, present, yes, no, abstain) {
+            const passed = yes > present / 2;
+            playChimeSound(passed);
+
+            gameState.totalProcessedCount++;
+            if (passed) {
+                gameState.totalPassedCount++;
+                updateHeaderAndStats(3, 3, 4);
+            } else {
+                updateHeaderAndStats(-2, -4, -3);
+            }
+
+            gameState.dailyHistory.push({
+                title: agenda.title,
+                present,
+                yes,
+                no,
+                abstain,
+                passed
+            });
+
+            const slotNum = gameState.agendaIndexInDay + 1;
+            const resultText = passed
+                ? `투표 결과를 말씀드리겠습니다. 재석 ${present}인 중 찬성 ${yes}인, 반대 ${no}인, 기권 ${abstain}인으로서 금일 제${slotNum}안건 「${agenda.title}」은 <strong>가결</strong>되었음을 선포합니다! (탕! 탕! 탕!)`
+                : `투표 결과를 말씀드리겠습니다. 재석 ${present}인 중 찬성 ${yes}인, 반대 ${no}인, 기권 ${abstain}인으로서 과반수에 미달하여 「${agenda.title}」은 <strong>부결</strong>되었음을 선포합니다. (탕! 탕! 탕!)`;
+
+            addTranscript(`국회의장 표결 선포 (${slotNum}/3)`, resultText, passed ? '#2563eb' : '#dc2626', true);
+
+            // 하루 3안건 중 몇 번째인지에 따라 다음 버튼 분기
+            if (gameState.agendaIndexInDay < 2) {
+                const nextSlot = slotNum + 1;
+                document.getElementById('phase-badge').textContent = `제${slotNum}안건 의결 완료`;
+                document.getElementById('podium-hint').textContent = `금일 제${nextSlot}안건(총 3건 중 ${nextSlot}번째)을 상정하십시오.`;
+                document.getElementById('action-area').innerHTML = `
+                    <button onclick="advanceToNextDailyAgenda()" class="px-5 py-3 bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg transition flex items-center gap-2 text-sm">
+                        다음 안건 상정 (${nextSlot}/3) ➡️
+                    </button>
+                `;
+            } else {
+                // 3안건 모두 완료 -> 산회 및 다음 날 이동 버튼 활성화
+                const isFinalDay = gameState.currentDate >= END_DATE_STR;
+                document.getElementById('phase-badge').textContent = '✅ 금일 3안건 심의 완료';
+                document.getElementById('podium-hint').textContent = isFinalDay
+                    ? '2026년 12월 15일까지의 모든 역사적 의사일정이 완료되었습니다!'
+                    : '금일 3개의 안건을 모두 처리했습니다. 산회를 선포하고 다음 날로 이동하십시오.';
+
+                document.getElementById('action-area').innerHTML = isFinalDay
+                    ? `<button onclick="showFinalEnding()" class="px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-xl shadow-lg transition text-sm">
+                        👑 1970~2026 역사 대장정 최종 결산 보기
+                       </button>`
+                    : `<button onclick="adjournAndNextDay()" class="px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-extrabold rounded-xl shadow-lg transition flex items-center gap-2 text-sm">
+                        🔔 오늘의 본회의 산회 (다음 날로 이동)
+                       </button>`;
+            }
+        }
+
+        function advanceToNextDailyAgenda() {
+            gameState.agendaIndexInDay++;
+            prepareCurrentAgenda();
+        }
+
+        // 산회 후 일일 의정 결산 모달 표시 & 다음 날(+1일) 전환
+        function adjournAndNextDay() {
+            playGavelSound();
+            playAdjournBell();
+            gameState.daysCompleted++;
+
+            const nextDateStr = addOneDay(gameState.currentDate);
+            const currentFormatted = formatKoreanDate(gameState.currentDate);
+            const nextFormatted = formatKoreanDate(nextDateStr);
+
+            addTranscript(
+                '국회의장 산회 선포',
+                `"이상으로 ${currentFormatted} 본회의 의사일정 3건을 모두 마쳤으므로 산회를 선포합니다." (탕! 탕! 탕!)`,
+                '#b45309',
+                true
+            );
+
+            const modal = document.getElementById('modal-overlay');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+
+            const summaryListHtml = gameState.dailyHistory.map((item, idx) => `
+                <div class="flex items-center justify-between text-xs py-2 border-b border-slate-800 last:border-0 gap-2">
+                    <span class="text-slate-200 truncate"><strong>[제${idx + 1}안]</strong> ${item.title}</span>
+                    <span class="shrink-0 font-bold px-2 py-0.5 rounded ${item.passed ? 'bg-blue-950 text-blue-300 border border-blue-500/40' : 'bg-rose-950 text-rose-300 border border-rose-500/40'}">
+                        ${item.passed ? `가결 (${item.yes}표)` : `부결 (${item.yes}표)`}
+                    </span>
+                </div>
+            `).join('');
+
+            content.innerHTML = `
+                <div class="text-center mb-5">
+                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-3xl mb-2">
+                        📜
+                    </div>
+                    <div class="text-xs text-amber-400 font-bold tracking-wider uppercase">${currentFormatted} · ${gameState.currentEra.term}</div>
+                    <h2 class="font-serif-kr text-xl sm:text-2xl font-bold text-white mt-1">본회의 산회 및 일일 의정 일지</h2>
+                </div>
+
+                <div class="bg-slate-950/80 rounded-xl p-3.5 mb-5 border border-slate-800">
+                    <div class="text-xs font-bold text-slate-400 mb-2">금일 처리된 3대 의안 결과</div>
+                    ${summaryListHtml}
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center mb-6 text-xs">
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                        <div class="text-slate-400">누적 처리 의안</div>
+                        <div class="text-base font-black text-white mt-0.5">${gameState.totalProcessedCount}건</div>
+                    </div>
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                        <div class="text-slate-400">여야 협치 지수</div>
+                        <div class="text-base font-black text-sky-400 mt-0.5">${gameState.trust}%</div>
+                    </div>
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                        <div class="text-slate-400">국민 신뢰도</div>
+                        <div class="text-base font-black text-amber-400 mt-0.5">${gameState.publicApproval}%</div>
+                    </div>
+                </div>
+
+                <button onclick="proceedToNextDay('${nextDateStr}')" class="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-sm sm:text-base shadow-lg transition">
+                    📅 다음 날 본회의 개회: ${nextFormatted} ➡️
+                </button>
+            `;
+        }
+
+        function proceedToNextDay(nextDateStr) {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            setupDay(nextDateStr, false);
+        }
+
+        // 2026년 12월 15일 도달 시 최종 엔딩
+        function showFinalEnding() {
+            playChimeSound(true);
+            const modal = document.getElementById('modal-overlay');
+            const content = document.getElementById('modal-content');
+            modal.classList.remove('hidden');
+
+            content.innerHTML = `
+                <div class="text-center mb-6">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-4xl mb-3">
+                        👑
+                    </div>
+                    <div class="text-xs text-amber-400 font-bold tracking-widest uppercase">1970.01.01 ~ 2026.12.15 완주</div>
+                    <h2 class="font-serif-kr text-2xl sm:text-3xl font-bold text-white mt-1 mb-2">대한민국 헌정사의 산증인</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        1970년 제7대 국회에서 시작해 2026년 제22대 국회에 이르기까지, 산업화와 민주화, 그리고 디지털 전환의 격랑 속에서 대한민국 국회의 의사봉을 지켜내셨습니다.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center mb-6 text-xs">
+                    <div class="bg-slate-800/90 p-3 rounded-xl border border-slate-700">
+                        <div class="text-slate-400">총 의결 안건</div>
+                        <div class="text-lg font-black text-white mt-1">${gameState.totalPassedCount} / ${gameState.totalProcessedCount}</div>
+                    </div>
+                    <div class="bg-slate-800/90 p-3 rounded-xl border border-slate-700">
+                        <div class="text-slate-400">최종 여야 협치</div>
+                        <div class="text-lg font-black text-sky-400 mt-1">${gameState.trust}%</div>
+                    </div>
+                    <div class="bg-slate-800/90 p-3 rounded-xl border border-slate-700">
+                        <div class="text-slate-400">최종 국민 신뢰</div>
+                        <div class="text-lg font-black text-amber-400 mt-1">${gameState.publicApproval}%</div>
+                    </div>
+                </div>
+
+                <button onclick="startGame()" class="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-base shadow-lg transition">
+                    1970년 1월 1일부터 다시 역사 주재하기
+                </button>
+            `;
+        }
+
+        // 초기 렌더링: 1970년 제7대 국회(175석) 반원형 의석 미리보기 구성
+        window.addEventListener('DOMContentLoaded', () => {
+            const initialEra = getEraForDate('1970-01-01');
+            gameState.currentEra = initialEra;
+            buildHemicycleForEra(initialEra);
+        });
+    </script>
+</body>
+</html>

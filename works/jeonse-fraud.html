@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>전세사기 탐지 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        input[type="range"] {
+            height: 4px;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .scan-pulse {
+            animation: scanPulse 0.45s ease-out;
+        }
+        @keyframes scanPulse {
+            0% { transform: scale(0.985); }
+            50% { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-xs sm:text-sm">
+
+    <!-- 상단 컴팩트 헤더 -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-[1020px] mx-auto px-3 sm:px-4 h-12 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="bg-rose-600 text-white w-7 h-7 rounded-lg flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-radar"></i>
+                </span>
+                <h1 class="font-extrabold text-sm sm:text-base tracking-tight">전세사기 탐지 시뮬레이터</h1>
+                <span class="hidden sm:inline-block text-[11px] text-slate-400">| 기준값을 맞춰 사기 매물 1곳만 잡아내기</span>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <div class="bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700 text-[11px] flex items-center space-x-2">
+                    <span id="round-counter" class="font-bold text-amber-400">1R</span>
+                    <span class="text-slate-600">|</span>
+                    <span class="text-slate-300">성공 <strong id="score-counter" class="text-emerald-400">0</strong>회</span>
+                </div>
+                <button onclick="generateNewRound()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center">
+                    <i class="fa-solid fa-rotate mr-1"></i>새 집 5채 보기
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컴팩트 대시보드 (최대 너비 1020px) -->
+    <main class="flex-grow max-w-[1020px] w-full mx-auto px-3 sm:px-4 py-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- ========================================== -->
+            <!-- 좌측 패널: 위험 기준값 & 일괄 적발 버튼 (5칸) -->
+            <!-- ========================================== -->
+            <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-slate-800 text-white px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="font-bold text-xs flex items-center">
+                        <i class="fa-solid fa-sliders text-amber-400 mr-1.5"></i>위험 기준값 설정
+                    </span>
+                    <button onclick="resetDefaultRules()" class="text-[11px] text-slate-300 hover:text-white underline">초기화</button>
+                </div>
+
+                <div class="p-3.5 space-y-3">
+                    <!-- 판정 임계치 선택 (1개 이상 / N개 이상 / 모두 해당) -->
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-extrabold text-amber-950">몇 개가 걸려야 사기로 볼까요?</span>
+                            <span id="active-cond-badge" class="text-[10px] font-bold bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded">사용 6개</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" onclick="setThresholdMode('1')" id="mode-btn-1" class="mode-btn py-1.5 px-1 rounded text-[11px] font-bold border transition bg-white text-slate-700 border-slate-300">
+                                1개 이상
+                            </button>
+                            <button type="button" onclick="setThresholdMode('custom')" id="mode-btn-custom" class="mode-btn py-1.5 px-1 rounded text-[11px] font-bold border transition bg-amber-600 text-white border-amber-600">
+                                N개 이상
+                            </button>
+                            <button type="button" onclick="setThresholdMode('all')" id="mode-btn-all" class="mode-btn py-1.5 px-1 rounded text-[11px] font-bold border transition bg-white text-slate-700 border-slate-300">
+                                모두 해당
+                            </button>
+                        </div>
+
+                        <!-- N개 직접 조절 바 -->
+                        <div id="custom-n-box" class="mt-2 pt-2 border-t border-amber-200/80 flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-amber-900">위험 조건 개수 (N):</span>
+                            <div class="flex items-center space-x-1.5">
+                                <button onclick="changeCustomN(-1)" class="w-6 h-6 rounded bg-white border border-amber-300 font-bold text-amber-900 hover:bg-amber-100 text-xs">-</button>
+                                <span id="custom-n-display" class="text-xs font-extrabold text-amber-950 w-14 text-center">3개 이상</span>
+                                <button onclick="changeCustomN(1)" class="w-6 h-6 rounded bg-white border border-amber-300 font-bold text-amber-900 hover:bg-amber-100 text-xs">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6대 위험 조건 슬라이더 & 토글 (쉬운 용어 적용) -->
+                    <div class="space-y-2">
+                        <!-- 1. 집값 대비 전세금 비율 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 transition" id="cond-card-ratio">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="flex items-center space-x-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-ratio" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                    <span class="text-xs font-bold text-slate-800">집값 대비 전세금 비율</span>
+                                </label>
+                                <span id="val-ratio-disp" class="text-[11px] font-extrabold text-rose-600">80% 이상</span>
+                            </div>
+                            <input type="range" id="rng-ratio" min="65" max="95" step="5" value="80" oninput="evaluateProperties()" class="w-full accent-rose-600">
+                        </div>
+
+                        <!-- 2. 집주인 빚 + 내 전세금 비율 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 transition" id="cond-card-debt">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="flex items-center space-x-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-debt" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                    <span class="text-xs font-bold text-slate-800">집주인 빚 + 내 전세금 비율</span>
+                                </label>
+                                <span id="val-debt-disp" class="text-[11px] font-extrabold text-rose-600">85% 이상</span>
+                            </div>
+                            <input type="range" id="rng-debt" min="70" max="105" step="5" value="85" oninput="evaluateProperties()" class="w-full accent-rose-600">
+                        </div>
+
+                        <!-- 3. 집주인이 안 낸 세금 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 transition" id="cond-card-tax">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="flex items-center space-x-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-tax" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                    <span class="text-xs font-bold text-slate-800">집주인이 안 낸 세금</span>
+                                </label>
+                                <span id="val-tax-disp" class="text-[11px] font-extrabold text-rose-600">1,000만 이상</span>
+                            </div>
+                            <input type="range" id="rng-tax" min="100" max="5000" step="100" value="1000" oninput="evaluateProperties()" class="w-full accent-rose-600">
+                        </div>
+
+                        <!-- 4. 집주인이 가진 집 개수 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 transition" id="cond-card-houses">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="flex items-center space-x-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-houses" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                    <span class="text-xs font-bold text-slate-800">집주인이 가진 집 개수</span>
+                                </label>
+                                <span id="val-houses-disp" class="text-[11px] font-extrabold text-rose-600">10채 이상</span>
+                            </div>
+                            <input type="range" id="rng-houses" min="3" max="30" step="1" value="10" oninput="evaluateProperties()" class="w-full accent-rose-600">
+                        </div>
+
+                        <!-- 5. 집주인 권한 문제 / 불법 개조 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 flex items-center justify-between transition" id="cond-card-legal">
+                            <label class="flex items-center space-x-1.5 cursor-pointer">
+                                <input type="checkbox" id="chk-legal" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                <span class="text-xs font-bold text-slate-800">주인 권한 문제 · 불법 개조</span>
+                            </label>
+                            <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">해당 시</span>
+                        </div>
+
+                        <!-- 6. 전세금 안전보험 가입 불가 -->
+                        <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 flex items-center justify-between transition" id="cond-card-insure">
+                            <label class="flex items-center space-x-1.5 cursor-pointer">
+                                <input type="checkbox" id="chk-insure" checked onchange="evaluateProperties()" class="w-3.5 h-3.5 accent-rose-600 rounded">
+                                <span class="text-xs font-bold text-slate-800">전세금 안전보험 가입 불가</span>
+                            </label>
+                            <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">가입거절</span>
+                        </div>
+                    </div>
+
+                    <!-- 메인 일괄 적발 버튼 -->
+                    <button onclick="executeBulkDetection()" class="w-full py-3 px-4 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md shadow-rose-600/20 transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-gavel"></i>
+                        <span>적발 확정하기</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- 우측 패널: 5채 매물 리스트 & 직접 조사 (7칸) -->
+            <!-- ========================================== -->
+            <section class="lg:col-span-7 space-y-2.5">
+                <!-- 상태 요약 바 -->
+                <div class="bg-white rounded-xl px-3.5 py-2.5 border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-house-chimney text-indigo-600 text-xs"></i>
+                        <span class="font-extrabold text-xs text-slate-800">조사 대상 매물 5채</span>
+                        <span id="live-rule-summary" class="text-[11px] text-slate-500">기준: 3개 이상 해당</span>
+                    </div>
+                    <span id="selected-summary-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-white">
+                        내가 고른 집: 0채
+                    </span>
+                </div>
+
+                <!-- 적발 확정 실행 시 나타나는 피드백 배너 -->
+                <div id="feedback-banner" class="hidden rounded-xl p-3.5 border shadow-xs fade-in">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+
+                <!-- 5채 매물 컴팩트 카드 컨테이너 (항상 유지됨) -->
+                <div id="properties-container" class="space-y-2.5">
+                    <!-- JS로 렌더링 -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 성공 축하 모달 (진짜 사기 1채만 정확히 적발 시) -->
+    <!-- ========================================== -->
+    <div id="success-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 fade-in">
+            <div class="text-center mb-4">
+                <div class="w-12 h-12 rounded-xl mx-auto flex items-center justify-center text-xl mb-2 bg-emerald-100 text-emerald-600">
+                    <i class="fa-solid fa-shield-check"></i>
+                </div>
+                <span class="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    정확히 1채 적발 성공!
+                </span>
+                <h3 id="modal-prop-title" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1.5">매물명</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">정상 매물은 건드리지 않고 진짜 사기 매물만 걸러냈습니다.</p>
+            </div>
+
+            <!-- 핵심 위험 사유 요약 -->
+            <div id="modal-detail-box" class="rounded-xl p-3.5 mb-4 text-xs space-y-1.5 bg-rose-50 border border-rose-200 text-rose-950">
+                <!-- JS로 동적 삽입 -->
+            </div>
+
+            <!-- 금액 요약 -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4 text-center">
+                <div>
+                    <span class="text-[10px] text-slate-500 block">내 전세금</span>
+                    <span id="modal-deposit" class="text-xs font-extrabold text-slate-900">-</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-slate-500 block">경매 시 돌려받는 돈</span>
+                    <span id="modal-recover" class="text-xs font-extrabold text-amber-600">-</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-slate-500 block">지켜낸 전세금</span>
+                    <span id="modal-saved" class="text-xs font-extrabold text-emerald-600">-</span>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeModalAndNextRound()" class="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition">
+                    다음 라운드 (새 집 5채)
+                </button>
+                <button onclick="closeModalOnly()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+                    화면 보기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 전역 상태 변수 및 초기화
+        // ==========================================
+        let roundNum = 1;
+        let caughtCount = 0;
+        let thresholdMode = 'custom'; // '1' | 'custom' | 'all'
+        let customN = 3;
+        let currentProperties = [];
+        let expandedPropIds = new Set();
+        let selectedPropIds = new Set();
+        let lastScanResults = false;
+        let isSolvedThisRound = false;
+
+        // ==========================================
+        // 2. 유틸리티 및 포맷터
+        // ==========================================
+        function formatMoney(manWon) {
+            if (!manWon || manWon <= 0) return '0원';
+            const eok = Math.floor(manWon / 10000);
+            const man = manWon % 10000;
+            if (eok > 0 && man > 0) return `${eok}억 ${man.toLocaleString()}만`;
+            if (eok > 0) return `${eok}억 원`;
+            return `${man.toLocaleString()}만`;
+        }
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        // ==========================================
+        // 3. 매물 5채 데이터 생성기 (정상 2 + 함정 2 + 진짜 사기 1)
+        // ==========================================
+        const SCAM_TEMPLATES = [
+            {
+                name: '역곡 스카이뷰 신축빌라 402호',
+                tag: '신축빌라',
+                marketPrice: 22000,
+                deposit: 20500,
+                mortgage: 4000,
+                taxArrears: 2800,
+                ownerHouses: 24,
+                hasLegalIssue: true,
+                legalDesc: '신탁등기(동의서 없음)',
+                insureAvail: false,
+                scamSummary: [
+                    '집값(2.2억) 대비 전세금(2억 500만) 비율이 93%로 깡통전세입니다.',
+                    '신탁회사 소유 건물인데 신탁원부와 동의서 없이 무단 계약을 유도했습니다.',
+                    '집주인 국세 체납 2,800만 원 및 다주택(24채) 보유로 보증보험 가입이 거절됩니다.'
+                ]
+            },
+            {
+                name: '화곡 센트럴파크 오피스텔 705호',
+                tag: '오피스텔',
+                marketPrice: 25000,
+                deposit: 21000,
+                mortgage: 8500,
+                taxArrears: 3500,
+                ownerHouses: 19,
+                hasLegalIssue: true,
+                legalDesc: '근린생활시설 불법 주거개조',
+                insureAvail: false,
+                scamSummary: [
+                    '선순위 근저당(8,500만) + 전세금(2.1억) 합계가 집값의 118%에 달합니다.',
+                    '건축물대장상 근린생활시설(상가)을 불법 개조한 위반건축물입니다.',
+                    '보증보험 가입이 불가하며 경매 시 보증금 대부분을 잃게 됩니다.'
+                ]
+            },
+            {
+                name: '미추홀 로얄팰리스 빌라 301호',
+                tag: '다세대빌라',
+                marketPrice: 19000,
+                deposit: 17000,
+                mortgage: 6000,
+                taxArrears: 1900,
+                ownerHouses: 31,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: false,
+                scamSummary: [
+                    '집값(1.9억) 대비 전세금(1.7억) 비율이 89%이며 선순위 빚(6,000만)이 과다합니다.',
+                    '집주인이 빌라 31채를 보유하고 세금 1,900만 원을 체납 중입니다.',
+                    '부채비율 초과로 전세금 안전보험(HUG) 가입이 거절되는 매물입니다.'
+                ]
+            }
+        ];
+
+        const TRAP_TEMPLATES = [
+            {
+                name: '부평 한빛마을 리버빌 501호',
+                tag: '다세대빌라',
+                marketPrice: 24000,
+                deposit: 19500,
+                mortgage: 0,
+                taxArrears: 0,
+                ownerHouses: 2,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: true
+            },
+            {
+                name: '구로 디지털타워 오피스텔 1104호',
+                tag: '오피스텔',
+                marketPrice: 32000,
+                deposit: 22000,
+                mortgage: 2000,
+                taxArrears: 0,
+                ownerHouses: 12,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: true
+            }
+        ];
+
+        const SAFE_TEMPLATES = [
+            {
+                name: '마포 래미안푸르지오 104동 802호',
+                tag: '아파트',
+                marketPrice: 85000,
+                deposit: 52000,
+                mortgage: 0,
+                taxArrears: 0,
+                ownerHouses: 1,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: true
+            },
+            {
+                name: '분당 파크뷰 203동 1401호',
+                tag: '아파트',
+                marketPrice: 78000,
+                deposit: 46000,
+                mortgage: 3000,
+                taxArrears: 0,
+                ownerHouses: 2,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: true
+            },
+            {
+                name: '강서 힐스테이트 오피스텔 908호',
+                tag: '오피스텔',
+                marketPrice: 34000,
+                deposit: 21000,
+                mortgage: 0,
+                taxArrears: 0,
+                ownerHouses: 1,
+                hasLegalIssue: false,
+                legalDesc: '특이사항 없음',
+                insureAvail: true
+            }
+        ];
+
+        function buildPropertyObj(raw, isScam) {
+            const jitter = randInt(-2, 2) * 500;
+            const marketPrice = Math.max(12000, raw.marketPrice + jitter);
+            const deposit = Math.max(8000, raw.deposit + (isScam ? Math.max(0, jitter) : jitter));
+            const ratio = Math.round((deposit / marketPrice) * 100);
+            const debtRatio = Math.round(((deposit + raw.mortgage) / marketPrice) * 100);
+            return {
+                ...raw,
+                id: 'prop_' + Math.random().toString(36).slice(2, 9),
+                marketPrice,
+                deposit,
+                ratio,
+                debtRatio,
+                isScam
+            };
+        }
+
+        function generateNewRound(isInit = false) {
+            if (!isInit) {
+                roundNum++;
+                const roundEl = document.getElementById('round-counter');
+                if (roundEl) roundEl.innerText = `${roundNum}R`;
+            }
+
+            expandedPropIds.clear();
+            selectedPropIds.clear();
+            lastScanResults = false;
+            isSolvedThisRound = false;
+
+            const banner = document.getElementById('feedback-banner');
+            if (banner) {
+                banner.classList.add('hidden');
+                banner.innerHTML = '';
+            }
+
+            const scamPick = SCAM_TEMPLATES[Math.floor(Math.random() * SCAM_TEMPLATES.length)];
+            const shuffledSafe = [...SAFE_TEMPLATES].sort(() => Math.random() - 0.5).slice(0, 2);
+
+            const pool = [
+                buildPropertyObj(scamPick, true),
+                buildPropertyObj(TRAP_TEMPLATES[0], false),
+                buildPropertyObj(TRAP_TEMPLATES[1], false),
+                buildPropertyObj(shuffledSafe[0], false),
+                buildPropertyObj(shuffledSafe[1], false)
+            ].sort(() => Math.random() - 0.5);
+
+            currentProperties = pool.map((item, idx) => ({
+                ...item,
+                num: idx + 1
+            }));
+
+            updateSelectedBadge();
+            evaluateProperties();
+        }
+
+        // ==========================================
+        // 4. 좌측 위험 기준 컨트롤 & 실시간 판정 계산
+        // ==========================================
+        function setThresholdMode(mode) {
+            thresholdMode = mode;
+            ['1', 'custom', 'all'].forEach(m => {
+                const btn = document.getElementById(`mode-btn-${m}`);
+                if (!btn) return;
+                if (m === mode) {
+                    btn.className = 'mode-btn py-1.5 px-1 rounded text-[11px] font-bold border transition bg-amber-600 text-white border-amber-600';
+                } else {
+                    btn.className = 'mode-btn py-1.5 px-1 rounded text-[11px] font-bold border transition bg-white text-slate-700 border-slate-300';
+                }
+            });
+
+            const customBox = document.getElementById('custom-n-box');
+            if (customBox) {
+                customBox.style.display = mode === 'custom' ? 'flex' : 'none';
+            }
+            evaluateProperties();
+        }
+
+        function changeCustomN(delta) {
+            const activeCount = getActiveConditionCount();
+            const maxN = Math.max(1, activeCount);
+            customN = Math.min(maxN, Math.max(1, customN + delta));
+            const disp = document.getElementById('custom-n-display');
+            if (disp) disp.innerText = `${customN}개 이상`;
+            evaluateProperties();
+        }
+
+        function getActiveConditionCount() {
+            const ids = ['chk-ratio', 'chk-debt', 'chk-tax', 'chk-houses', 'chk-legal', 'chk-insure'];
+            return ids.reduce((acc, id) => acc + (document.getElementById(id)?.checked ? 1 : 0), 0);
+        }
+
+        function resetDefaultRules() {
+            document.getElementById('chk-ratio').checked = true;
+            document.getElementById('rng-ratio').value = 80;
+            document.getElementById('chk-debt').checked = true;
+            document.getElementById('rng-debt').value = 85;
+            document.getElementById('chk-tax').checked = true;
+            document.getElementById('rng-tax').value = 1000;
+            document.getElementById('chk-houses').checked = true;
+            document.getElementById('rng-houses').value = 10;
+            document.getElementById('chk-legal').checked = true;
+            document.getElementById('chk-insure').checked = true;
+            customN = 3;
+            setThresholdMode('custom');
+        }
+
+        function getEvaluatedState() {
+            const useRatio = document.getElementById('chk-ratio').checked;
+            const limRatio = Number(document.getElementById('rng-ratio').value);
+
+            const useDebt = document.getElementById('chk-debt').checked;
+            const limDebt = Number(document.getElementById('rng-debt').value);
+
+            const useTax = document.getElementById('chk-tax').checked;
+            const limTax = Number(document.getElementById('rng-tax').value);
+
+            const useHouses = document.getElementById('chk-houses').checked;
+            const limHouses = Number(document.getElementById('rng-houses').value);
+
+            const useLegal = document.getElementById('chk-legal').checked;
+            const useInsure = document.getElementById('chk-insure').checked;
+
+            // 슬라이더 라벨 동기화
+            document.getElementById('val-ratio-disp').innerText = `${limRatio}% 이상`;
+            document.getElementById('val-debt-disp').innerText = `${limDebt}% 이상`;
+            document.getElementById('val-tax-disp').innerText = `${limTax.toLocaleString()}만 이상`;
+            document.getElementById('val-houses-disp').innerText = `${limHouses}채 이상`;
+
+            const totalActive = [useRatio, useDebt, useTax, useHouses, useLegal, useInsure].filter(Boolean).length;
+            if (customN > Math.max(1, totalActive)) {
+                customN = Math.max(1, totalActive);
+            }
+            const customDisp = document.getElementById('custom-n-display');
+            if (customDisp) customDisp.innerText = `${customN}개 이상`;
+
+            const badge = document.getElementById('active-cond-badge');
+            if (badge) badge.innerText = `사용 ${totalActive}개`;
+
+            let requiredHits = 1;
+            let ruleText = '1개 이상 해당';
+            if (thresholdMode === 'custom') {
+                requiredHits = customN;
+                ruleText = `${customN}개 이상 해당`;
+            } else if (thresholdMode === 'all') {
+                requiredHits = Math.max(1, totalActive);
+                ruleText = `사용 조건(${totalActive}개) 모두 해당`;
+            }
+
+            const summaryEl = document.getElementById('live-rule-summary');
+            if (summaryEl) summaryEl.innerText = `기준: ${ruleText}`;
+
+            const evaluatedList = currentProperties.map(prop => {
+                const matchedRules = [];
+                if (useRatio && prop.ratio >= limRatio) matchedRules.push('전세비율');
+                if (useDebt && prop.debtRatio >= limDebt) matchedRules.push('부채비율');
+                if (useTax && prop.taxArrears >= limTax) matchedRules.push('세금체납');
+                if (useHouses && prop.ownerHouses >= limHouses) matchedRules.push('다주택');
+                if (useLegal && prop.hasLegalIssue) matchedRules.push('권리/개조');
+                if (useInsure && !prop.insureAvail) matchedRules.push('보험불가');
+
+                const isFlagged = totalActive > 0 && matchedRules.length >= requiredHits;
+                return {
+                    ...prop,
+                    matchedRules,
+                    isFlagged
+                };
+            });
+
+            return { totalActive, evaluatedList };
+        }
+
+        function evaluateProperties() {
+            const { totalActive, evaluatedList } = getEvaluatedState();
+            renderProperties(evaluatedList, totalActive);
+        }
+
+        function togglePropertyInfo(id) {
+            if (expandedPropIds.has(id)) {
+                expandedPropIds.delete(id);
+            } else {
+                expandedPropIds.add(id);
+            }
+            evaluateProperties();
+        }
+
+        function togglePropertySelect(id) {
+            if (selectedPropIds.has(id)) {
+                selectedPropIds.delete(id);
+            } else {
+                selectedPropIds.add(id);
+            }
+            updateSelectedBadge();
+            evaluateProperties();
+        }
+
+        function updateSelectedBadge() {
+            const badge = document.getElementById('selected-summary-badge');
+            if (!badge) return;
+            const cnt = selectedPropIds.size;
+            badge.innerText = `내가 고른 집: ${cnt}채`;
+            badge.className = cnt === 1
+                ? 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-600 text-white'
+                : 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-white';
+        }
+
+        // ==========================================
+        // 5. 주택 SVG 일러스트 생성기 & 매물 카드 렌더링
+        //    - 항상 5채의 집이 직관적인 건물 일러스트와 함께 표시됨
+        // ==========================================
+        function getHouseSvg(tag, isFlaggedPostScan) {
+            const roofColor = isFlaggedPostScan ? '#e11d48' : (tag.includes('아파트') ? '#3b82f6' : tag.includes('오피스텔') ? '#6366f1' : '#f59e0b');
+            const bodyColor = isFlaggedPostScan ? '#ffe4e6' : '#f8fafc';
+            const strokeColor = isFlaggedPostScan ? '#be123c' : '#334155';
+
+            if (tag.includes('아파트') || tag.includes('오피스텔')) {
+                return `
+                <svg viewBox="0 0 64 64" class="w-12 h-12 flex-shrink-0 rounded-xl border border-slate-200 bg-gradient-to-b from-sky-50 to-slate-100 p-1">
+                    <rect x="14" y="10" width="36" height="46" rx="3" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="2.5"/>
+                    <rect x="12" y="8" width="40" height="5" rx="2" fill="${roofColor}" stroke="${strokeColor}" stroke-width="2"/>
+                    <rect x="20" y="18" width="6" height="6" rx="1" fill="#93c5fd" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="30" y="18" width="6" height="6" rx="1" fill="#93c5fd" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="40" y="18" width="4" height="6" rx="1" fill="#93c5fd" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="20" y="29" width="6" height="6" rx="1" fill="#fde047" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="30" y="29" width="6" height="6" rx="1" fill="#93c5fd" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="40" y="29" width="4" height="6" rx="1" fill="#93c5fd" stroke="${strokeColor}" stroke-width="1.5"/>
+                    <rect x="27" y="42" width="10" height="14" rx="1.5" fill="${roofColor}" stroke="${strokeColor}" stroke-width="2"/>
+                </svg>`;
+            }
+            return `
+            <svg viewBox="0 0 64 64" class="w-12 h-12 flex-shrink-0 rounded-xl border border-slate-200 bg-gradient-to-b from-amber-50 to-slate-100 p-1">
+                <path d="M10 30 L32 12 L54 30 Z" fill="${roofColor}" stroke="${strokeColor}" stroke-width="2.5" stroke-linejoin="round"/>
+                <rect x="15" y="29" width="34" height="26" rx="2" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="2.5"/>
+                <rect x="20" y="34" width="8" height="8" rx="1" fill="#fde047" stroke="${strokeColor}" stroke-width="1.8"/>
+                <rect x="35" y="38" width="9" height="17" rx="1.5" fill="${roofColor}" stroke="${strokeColor}" stroke-width="2"/>
+            </svg>`;
+        }
+
+        function renderProperties(list, totalActive) {
+            const container = document.getElementById('properties-container');
+
+            container.innerHTML = list.map(prop => {
+                const isExpanded = expandedPropIds.has(prop.id);
+                const isSelected = selectedPropIds.has(prop.id);
+                const isFlaggedPostScan = Boolean(lastScanResults && prop.isFlagged);
+
+                // 카드 테두리 스타일
+                let borderClass = 'border border-slate-200 bg-white hover:border-slate-300';
+                if (lastScanResults && isSolvedThisRound && prop.isScam) {
+                    borderClass = 'border-2 border-emerald-500 bg-emerald-50/20';
+                } else if (isSelected) {
+                    borderClass = 'border-2 border-rose-500 bg-rose-50/25';
+                }
+
+                // 제출 후 판정 결과 배지 (집 카드 위에 시각적으로 표시)
+                let postCheckBadge = '';
+                if (lastScanResults) {
+                    const hitCount = prop.matchedRules.length;
+                    if (isSolvedThisRound && prop.isScam) {
+                        postCheckBadge = `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white shadow-2xs">🚨 전세사기 적발 (${hitCount}/${totalActive}개 초과)</span>`;
+                    } else if (isSolvedThisRound && !prop.isScam) {
+                        postCheckBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">✅ 정상 안전 주택</span>`;
+                    } else {
+                        postCheckBadge = prop.isFlagged
+                            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-300">기준 ${hitCount}/${totalActive}개 초과</span>`
+                            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">기준 ${hitCount}/${totalActive}개</span>`;
+                    }
+                }
+
+                return `
+                <div class="rounded-xl p-3 shadow-xs transition-all ${borderClass} ${lastScanResults && isSelected ? 'scan-pulse' : ''}">
+                    <!-- 기본 노출 영역: 집 일러스트 + 매물명/전세가 + [정보보기] + [사기 의심] -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="flex items-center space-x-3 min-w-0">
+                            <div class="relative flex-shrink-0">
+                                ${getHouseSvg(prop.tag, isFlaggedPostScan)}
+                                <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-md bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">${prop.num}</span>
+                            </div>
+
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${prop.name}</span>
+                                    <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded flex-shrink-0">${prop.tag}</span>
+                                    ${postCheckBadge}
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-1 flex items-center space-x-2">
+                                    <span>전세 <strong class="text-slate-800">${formatMoney(prop.deposit)}</strong></span>
+                                    <span class="text-slate-300">|</span>
+                                    <span>집값 <strong class="text-slate-700">${formatMoney(prop.marketPrice)}</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end space-x-1.5 flex-shrink-0">
+                            <button onclick="togglePropertyInfo('${prop.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center ${
+                                isExpanded
+                                ? 'bg-slate-800 text-white border-slate-800'
+                                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+                            }">
+                                <i class="fa-solid ${isExpanded ? 'fa-eye-slash' : 'fa-eye'} mr-1"></i>${isExpanded ? '닫기' : '정보보기'}
+                            </button>
+
+                            <button onclick="togglePropertySelect('${prop.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold border transition flex items-center ${
+                                isSelected
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                : 'bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border-slate-300'
+                            }">
+                                <i class="fa-solid ${isSelected ? 'fa-square-check' : 'fa-square'} mr-1"></i>사기 의심
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- [정보보기] 클릭 시 펼쳐지는 상세 수치 -->
+                    ${isExpanded ? `
+                    <div class="mt-3 pt-3 border-t border-slate-200/80 fade-in">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">집값 대비 전세금 비율</span>
+                                <span class="font-extrabold text-slate-900">${prop.ratio}%</span>
+                                <span class="text-slate-400 text-[10px] block">(전세 ${formatMoney(prop.deposit)} / 집값 ${formatMoney(prop.marketPrice)})</span>
+                            </div>
+
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">집주인 빚 + 내 전세금</span>
+                                <span class="font-extrabold text-slate-900">${prop.debtRatio}%</span>
+                                <span class="text-slate-400 text-[10px] block">(집주인 은행 빚 ${formatMoney(prop.mortgage)})</span>
+                            </div>
+
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">집주인 밀린 세금</span>
+                                <span class="font-extrabold text-slate-900">${formatMoney(prop.taxArrears)}</span>
+                            </div>
+
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">집주인이 가진 집</span>
+                                <span class="font-extrabold text-slate-900">${prop.ownerHouses}채</span>
+                            </div>
+
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">집주인 권한 · 불법개조</span>
+                                <span class="font-bold text-slate-800 truncate block" title="${prop.legalDesc}">${prop.legalDesc}</span>
+                            </div>
+
+                            <div class="p-2 rounded-lg border bg-slate-50 border-slate-200/80">
+                                <span class="text-slate-500 block text-[10px]">전세금 안전보험</span>
+                                <span class="font-extrabold text-slate-900">${prop.insureAvail ? '가입 가능' : '가입 불가'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 6. 적발 확정 및 검증 로직
+        // ==========================================
+        function executeBulkDetection() {
+            const { totalActive, evaluatedList } = getEvaluatedState();
+            const ruleFlaggedList = evaluatedList.filter(p => p.isFlagged);
+            const userSelectedList = evaluatedList.filter(p => selectedPropIds.has(p.id));
+            const banner = document.getElementById('feedback-banner');
+
+            lastScanResults = true;
+
+            // 검증 1: 조건을 1개도 안 켠 경우
+            if (totalActive === 0) {
+                renderProperties(evaluatedList, totalActive);
+                banner.className = 'rounded-xl p-3.5 border border-amber-300 bg-amber-50 text-amber-950 shadow-xs fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-center space-x-2 font-extrabold text-xs">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                        <span>좌측에서 위험 조건을 1개 이상 체크해 주세요.</span>
+                    </div>
+                `;
+                return;
+            }
+
+            // 검증 2: 플레이어가 매물을 1채도 체크하지 않은 경우
+            if (userSelectedList.length === 0) {
+                renderProperties(evaluatedList, totalActive);
+                banner.className = 'rounded-xl p-3.5 border border-amber-300 bg-amber-50 text-amber-950 shadow-xs fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-start space-x-2">
+                        <i class="fa-solid fa-hand-pointer text-amber-600 mt-0.5"></i>
+                        <div>
+                            <div class="font-extrabold text-xs">사기로 의심되는 집을 선택하지 않았습니다!</div>
+                            <div class="text-[11px] text-amber-800 mt-0.5">각 집의 [정보보기]를 눌러 수치를 확인한 뒤, 사기라고 판단되는 집의 [사기 의심] 버튼을 체크해 주세요.</div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 검증 3: 플레이어가 2채 이상을 선택한 경우
+            if (userSelectedList.length >= 2) {
+                renderProperties(evaluatedList, totalActive);
+                banner.className = 'rounded-xl p-3.5 border border-rose-300 bg-rose-50 text-rose-950 shadow-xs fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-start space-x-2">
+                        <i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i>
+                        <div>
+                            <div class="font-extrabold text-xs">${userSelectedList.length}채를 선택했습니다. 진짜 전세사기 집은 딱 1채뿐입니다!</div>
+                            <div class="text-[11px] text-rose-800 mt-0.5">일부 수치만 높은 정상 매물에 속지 마세요. [정보보기]에서 여러 조건이 동시에 위험한 1채만 골라주세요.</div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const picked = userSelectedList[0];
+
+            // 검증 4: 플레이어가 고른 1채가 정상 매물인 경우
+            if (!picked.isScam) {
+                renderProperties(evaluatedList, totalActive);
+                banner.className = 'rounded-xl p-3.5 border border-rose-300 bg-rose-50 text-rose-950 shadow-xs fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-start space-x-2">
+                        <i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i>
+                        <div>
+                            <div class="font-extrabold text-xs">틀렸습니다! #${picked.num} ${picked.name}은(는) 정상 매물입니다.</div>
+                            <div class="text-[11px] text-rose-800 mt-0.5">1~2개 수치만 조금 높을 뿐 안전보험 가입이 가능하고 빚이 적은 집입니다. 다른 집의 [정보보기]도 비교해 보세요!</div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 검증 5: 진짜 사기 1채를 잘 골랐지만 좌측 위험 기준이 일치하지 않는 경우
+            const ruleCaughtOnlyScam = (ruleFlaggedList.length === 1 && ruleFlaggedList[0].id === picked.id);
+
+            if (!ruleCaughtOnlyScam) {
+                renderProperties(evaluatedList, totalActive);
+                let reasonMsg = '';
+                if (ruleFlaggedList.length === 0) {
+                    reasonMsg = `집은 정확히 찾았지만, 좌측 위험 기준이 너무 높아서 #${picked.num} 매물조차 기준에 걸리지 않았습니다. 슬라이더나 조건 개수를 낮춰 기준을 맞춰주세요!`;
+                } else {
+                    reasonMsg = `집은 정확히 찾았지만, 좌측 위험 기준이 너무 느슨해서 정상 매물(${ruleFlaggedList.length - 1}채)까지 함께 사기로 분류되고 있습니다. 기준을 조금 더 엄격하게 올려 딱 1채만 걸리도록 맞춰주세요!`;
+                }
+
+                banner.className = 'rounded-xl p-3.5 border border-amber-300 bg-amber-50 text-amber-950 shadow-xs fade-in';
+                banner.innerHTML = `
+                    <div class="flex items-start space-x-2">
+                        <i class="fa-solid fa-sliders text-amber-600 mt-0.5"></i>
+                        <div>
+                            <div class="font-extrabold text-xs">사기 매물(#${picked.num})은 맞지만, 좌측 기준 설정이 어긋났습니다!</div>
+                            <div class="text-[11px] text-amber-800 mt-0.5">${reasonMsg}</div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 검증 6: 완벽 성공! (5채 집 카드 위에도 적발/안전 배지가 표시됨)
+            if (!isSolvedThisRound) {
+                caughtCount++;
+                document.getElementById('score-counter').innerText = caughtCount;
+                isSolvedThisRound = true;
+            }
+
+            renderProperties(evaluatedList, totalActive);
+
+            banner.className = 'rounded-xl p-3.5 border border-emerald-300 bg-emerald-50 text-emerald-950 shadow-xs fade-in flex items-center justify-between gap-2';
+            banner.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+                    <div>
+                        <div class="font-extrabold text-xs">완벽합니다! 직접 조사해서 진짜 사기 매물(#${picked.num} ${picked.name}) 1채만 정확히 잡아냈습니다!</div>
+                        <div class="text-[11px] text-emerald-800">아래 5채 매물 카드에서도 적발된 사기 주택과 정상 안전 주택을 확인할 수 있습니다.</div>
+                    </div>
+                </div>
+                <button onclick="generateNewRound(false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-lg flex-shrink-0">
+                    새 매물 5개 생성
+                </button>
+            `;
+
+            openSuccessModal(picked);
+        }
+
+        function openSuccessModal(target) {
+            const modal = document.getElementById('success-modal');
+            document.getElementById('modal-prop-title').innerText = `#${target.num} ${target.name}`;
+
+            const detailBox = document.getElementById('modal-detail-box');
+            detailBox.innerHTML = target.scamSummary.map(s => `<div class="flex items-start"><span class="text-rose-600 mr-1.5 font-bold">•</span><span>${s}</span></div>`).join('');
+
+            const auctionPrice = Math.floor(target.marketPrice * 0.70);
+            const afterSenior = Math.max(0, auctionPrice - target.taxArrears - target.mortgage);
+            const recovered = Math.min(target.deposit, afterSenior);
+            const savedLoss = target.deposit - recovered;
+
+            document.getElementById('modal-deposit').innerText = formatMoney(target.deposit);
+            document.getElementById('modal-recover').innerText = formatMoney(recovered);
+            document.getElementById('modal-saved').innerText = `+${formatMoney(savedLoss)}`;
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModalOnly() {
+            document.getElementById('success-modal').classList.add('hidden');
+        }
+
+        function closeModalAndNextRound() {
+            document.getElementById('success-modal').classList.add('hidden');
+            generateNewRound(false);
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            generateNewRound(true);
+        });
+    </script>
+</body>
+</html>

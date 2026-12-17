@@ -1,0 +1,2593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>천체 관측 3D 시뮬레이터 - 사천 5901 캠핑장</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Noto Sans KR -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #030612;
+      color: #f8fafc;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    /* 접안렌즈(Eyepiece) 시점 오버레이 */
+    #eyepiece-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 32vmin, rgba(1, 3, 9, 0.97) 34vmin, #000000 100%);
+      display: none;
+    }
+    #eyepiece-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 64vmin;
+      height: 64vmin;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(56, 189, 248, 0.5);
+      border-radius: 50%;
+      box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.95);
+    }
+    #eyepiece-reticle::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 8%;
+      right: 8%;
+      height: 1px;
+      background: rgba(248, 113, 113, 0.5);
+    }
+    #eyepiece-reticle::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 8%;
+      bottom: 8%;
+      width: 1px;
+      background: rgba(248, 113, 113, 0.5);
+    }
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: rgba(12, 19, 36, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .glass-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      transition: all 0.15s ease;
+    }
+    .glass-btn:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .glass-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .glass-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 3px; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 0 26px rgba(56, 189, 248, 0.9); }
+    }
+    .target-locked {
+      animation: pulseGlow 1.4s infinite;
+      border-color: #38bdf8 !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D 렌더링 캔버스 -->
+  <div id="canvas-container"></div>
+
+  <!-- 별자리 및 천체 이름 2D 라벨 레이어 -->
+  <div id="sky-labels-layer" class="fixed inset-0 pointer-events-none z-[5] overflow-hidden"></div>
+
+  <!-- 접안렌즈(Eyepiece) 시점 오버레이 -->
+  <div id="eyepiece-overlay">
+    <div id="eyepiece-reticle"></div>
+    <!-- 중앙 고해상도 천체 렌더링 캔버스 (접안렌즈 시야 내 심우주 천체 정밀 묘사) -->
+    <canvas id="eyepiece-detail-canvas" width="420" height="420" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[62vmin] h-[62vmin] rounded-full pointer-events-none"></canvas>
+    <div class="absolute top-24 left-1/2 -translate-x-1/2 text-center w-full px-4">
+      <span id="eyepiece-status-badge" class="px-3.5 py-1 rounded-full bg-red-950/85 border border-red-500/50 text-red-200 text-xs sm:text-sm font-bold tracking-wide shadow-lg">
+        🔭 접안렌즈 시야 (도립상: 상하좌우 반전됨)
+      </span>
+    </div>
+  </div>
+
+  <!-- ==================== 1. 시작 화면 (Start Screen) ==================== -->
+  <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-[#030611] via-[#091228] to-[#101c38]">
+    <div class="max-w-2xl w-full glass-panel rounded-3xl p-6 sm:p-9 text-center shadow-2xl border border-sky-500/30">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs sm:text-sm font-semibold mb-3">
+        <span>✨ 중학교 1학년 과학 · 천체 관측 탐구 시뮬레이터</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-snug mb-3">
+        천체 관측 3D 시뮬레이터<br/>
+        <span class="text-sky-400">(사천 5901 캠핑장)</span>
+      </h1>
+      <p class="text-slate-300 text-xs sm:text-base leading-relaxed mb-5">
+        집에서 <strong>오아시스 보그 65</strong>부터 <strong>셀레스트론 80AZ · 102AZ · 돕소니안</strong>까지<br class="hidden sm:inline"/>
+        4단계 망원경을 구매·조립하고, <strong>1월 한반도(북위 35°)의 실제 밤하늘</strong>에서<br class="hidden sm:inline"/>
+        파인더로 별을 찾아 천체 사진을 촬영해 보세요!
+      </p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-xs">
+        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-slate-700/60">
+          <div class="text-base mb-1">1️⃣ 보그 65</div>
+          <div class="font-bold text-sky-300">3,000 코인</div>
+          <div class="text-slate-400 text-[11px] mt-0.5">겨울철 주요 별 관측</div>
+        </div>
+        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-slate-700/60">
+          <div class="text-base mb-1">2️⃣ 셀레스트론 80AZ</div>
+          <div class="font-bold text-emerald-300">12,000 코인</div>
+          <div class="text-slate-400 text-[11px] mt-0.5">오리온 대성운·좀생이별</div>
+        </div>
+        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-slate-700/60">
+          <div class="text-base mb-1">3️⃣ 셀레스트론 102AZ</div>
+          <div class="font-bold text-amber-300">16,000 코인</div>
+          <div class="text-slate-400 text-[11px] mt-0.5">안드로메다·장미·게성운</div>
+        </div>
+        <div class="bg-slate-900/75 rounded-2xl p-2.5 border border-slate-700/60">
+          <div class="text-base mb-1">4️⃣ 돕소니안 8"</div>
+          <div class="font-bold text-purple-300">22,000 코인</div>
+          <div class="text-slate-400 text-[11px] mt-0.5">솜브레로 은하·말머리성운</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="startGame()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-sky-500/30 transition transform active:scale-95">
+          🚀 관측 시작하기
+        </button>
+        <button onclick="openPrincipleModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl glass-btn text-sky-300 font-bold text-base sm:text-lg">
+          🔬 망원경의 원리 (굴절 vs 반사)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 상단 공통 HUD ==================== -->
+  <div id="main-hud" class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none hidden">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      
+      <!-- 좌측: 현재 장소, 장착 망원경, 코인, PC/모바일 전환 -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2">
+          <span id="location-badge" class="text-xs sm:text-sm font-bold text-sky-300">🏠 우리 집</span>
+          <button id="btn-switch-location" onclick="toggleLocation()" class="px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+            ⛺ 캠핑장으로 이동
+          </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-1.5">
+          <span class="text-amber-400 text-sm">🪙</span>
+          <span id="coin-display" class="font-black text-amber-300 text-xs sm:text-sm">10,000</span>
+          <span class="text-[11px] text-slate-400">코인</span>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-2.5 py-1.5 hidden md:flex items-center gap-1.5 text-xs">
+          <span class="text-slate-400">장착:</span>
+          <span id="equipped-scope-badge" class="font-bold text-emerald-300">미장착</span>
+        </div>
+
+        <button id="btn-device-mode" onclick="toggleDeviceMode()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-slate-200 flex items-center gap-1">
+          <span id="device-mode-icon">💻</span>
+          <span id="device-mode-text">PC</span>
+        </button>
+      </div>
+
+      <!-- 우측: 천체 도감/좌표 가이드, 망원경 원리, 사진첩 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <button onclick="openGuideModal()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-300">
+          🧭 관측 가이드
+        </button>
+        <button onclick="openPrincipleModal()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-sky-300">
+          🔬 망원경 원리
+        </button>
+        <button onclick="openAlbumModal()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-emerald-300 flex items-center gap-1">
+          <span>🖼️ 사진첩</span>
+          <span id="album-count" class="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px]">0/18</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 캠핑장 전용 상단 서브 바: 1월 날짜, 낮/밤 조절, 자전 각도(180도 리셋) -->
+    <div id="camping-sub-hud" class="max-w-7xl mx-auto mt-2 flex flex-wrap items-center justify-between gap-2 hidden">
+      <div class="glass-panel rounded-2xl px-3 py-1.5 flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-auto text-xs">
+        <span class="font-bold text-indigo-300">📅 1월 15일 21:30 (사천 35.0°N)</span>
+        <div class="h-3.5 w-[1px] bg-slate-600"></div>
+        <div class="flex items-center gap-1">
+          <button id="btn-set-day" onclick="setTimeOfDay('day')" class="px-2.5 py-0.5 rounded-lg font-bold transition bg-slate-800 text-slate-300">
+            ☀️ 낮
+          </button>
+          <button id="btn-set-night" onclick="setTimeOfDay('night')" class="px-2.5 py-0.5 rounded-lg font-bold transition bg-indigo-600 text-white">
+            🌙 밤
+          </button>
+        </div>
+        <div class="text-slate-300">
+          일주 자전: <span id="rotation-deg-display" class="font-mono font-bold text-sky-300">0.0°</span> / 180°
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-2.5 py-1 flex items-center gap-1.5 pointer-events-auto text-xs">
+        <button id="btn-toggle-labels" onclick="toggleConstellationLabels()" class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold">
+          ✨ 별자리 선/이름: ON
+        </button>
+        <button onclick="fastForwardRotation(30)" title="자전 30도 빨리감기" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          ⏩ +30°
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 파인더 스코프 (Finder Scope 6x30 HUD - 캠핑장 전용) ==================== -->
+  <div id="finder-scope-hud" class="fixed top-28 sm:top-28 right-3 sm:right-5 z-20 hidden pointer-events-auto">
+    <div class="glass-panel rounded-3xl p-2.5 shadow-2xl border border-sky-400/40 flex flex-col items-center">
+      <div class="flex items-center justify-between w-full px-1 mb-1">
+        <span class="text-[11px] font-black text-sky-300">🎯 파인더 스코프 (6×30)</span>
+        <span class="text-[10px] text-slate-400">광시야 10°</span>
+      </div>
+      <div class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full overflow-hidden border-2 border-sky-400/70 bg-[#020510] shadow-inner">
+        <canvas id="finder-canvas" width="200" height="200" class="w-full h-full"></canvas>
+      </div>
+      <div id="finder-hint-text" class="text-[10px] text-amber-300 font-bold mt-1 text-center max-w-[155px] truncate">
+        십자선에 천체를 맞추세요
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 집(Home) 장면 전용 상점 & 조립 패널 ==================== -->
+  <div id="home-ui-panel" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-4xl hidden">
+    <div class="glass-panel rounded-3xl p-3.5 sm:p-4 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-700/70">
+        <div>
+          <span class="text-xs font-black text-sky-400">🏠 우리 집 - 망원경 상점 & 조립 작업대</span>
+          <h2 id="home-status-msg" class="text-sm sm:text-base font-bold text-white">
+            화살표 키로 방 안을 이동하거나 아래에서 망원경을 구매·조립 후 캠핑장으로 출발하세요!
+          </h2>
+        </div>
+        <div class="text-xs text-slate-300 shrink-0">
+          현재 장착됨: <strong id="home-equipped-name" class="text-emerald-300">없음</strong>
+        </div>
+      </div>
+
+      <!-- 4단계 망원경 카드 리스트 -->
+      <div id="telescope-shop-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
+        <!-- JS로 동적 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 캠핑장(Camping) 장면 전용 관측 컨트롤 패널 ==================== -->
+  <div id="camping-ui-panel" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-4xl hidden">
+    <div id="telescope-hud-box" class="glass-panel rounded-3xl p-3 sm:p-4 shadow-xl transition-all">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        
+        <!-- 망원경 조준 정보 및 포착 천체 알림 -->
+        <div class="text-center sm:text-left w-full sm:w-auto">
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-xs text-slate-300 mb-1">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-bold" id="camping-scope-label">보그 65</span>
+            <span>방위각: <strong id="az-display" class="text-sky-300 font-mono">180° (남)</strong></span>
+            <span>|</span>
+            <span>고도: <strong id="alt-display" class="text-sky-300 font-mono">35°</strong></span>
+            <span>|</span>
+            <span>배율: <strong id="zoom-display" class="text-amber-300 font-mono">1x</strong></span>
+          </div>
+          <div id="target-lock-banner" class="text-xs sm:text-sm font-bold text-slate-200">
+            🔭 화살표 키로 망원경을 움직여 파인더 십자선에 천체를 맞춰보세요!
+          </div>
+        </div>
+
+        <!-- 관측 버튼 그룹 -->
+        <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-speed-toggle" onclick="toggleSlewSpeed()" class="px-2.5 py-2 rounded-xl glass-btn text-slate-200 font-bold text-xs">
+            🐢 미세조절: OFF
+          </button>
+          <button id="btn-toggle-eyepiece" onclick="toggleEyepieceMode()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow transition">
+            👁️ 접안렌즈 (반전)
+          </button>
+          <button id="btn-cycle-zoom" onclick="cycleZoom()" class="px-2.5 py-2 rounded-xl glass-btn text-sky-300 font-bold text-xs sm:text-sm">
+            🔍 배율
+          </button>
+          <button id="btn-capture-photo" onclick="captureAstroPhoto()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-1">
+            <span>📷 촬영 (+1000)</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모바일 모드 가상 방향키 (D-Pad) ==================== -->
+  <div id="mobile-dpad" class="fixed bottom-32 sm:bottom-28 left-4 z-30 hidden">
+    <div class="glass-panel p-2 rounded-3xl shadow-2xl border border-sky-400/30">
+      <div class="text-[10px] text-center text-sky-300 font-bold mb-1" id="dpad-label">방향 조절</div>
+      <div class="grid grid-cols-3 gap-1 w-28 h-28">
+        <div></div>
+        <button onpointerdown="setVirtualKey('ArrowUp', true)" onpointerup="setVirtualKey('ArrowUp', false)" onpointerleave="setVirtualKey('ArrowUp', false)" class="glass-btn rounded-xl flex items-center justify-center text-base font-bold active:bg-sky-500 active:text-slate-950">▲</button>
+        <div></div>
+        <button onpointerdown="setVirtualKey('ArrowLeft', true)" onpointerup="setVirtualKey('ArrowLeft', false)" onpointerleave="setVirtualKey('ArrowLeft', false)" class="glass-btn rounded-xl flex items-center justify-center text-base font-bold active:bg-sky-500 active:text-slate-950">◀</button>
+        <div class="rounded-xl bg-slate-900/60 flex items-center justify-center text-[9px] text-slate-400">조작</div>
+        <button onpointerdown="setVirtualKey('ArrowRight', true)" onpointerup="setVirtualKey('ArrowRight', false)" onpointerleave="setVirtualKey('ArrowRight', false)" class="glass-btn rounded-xl flex items-center justify-center text-base font-bold active:bg-sky-500 active:text-slate-950">▶</button>
+        <div></div>
+        <button onpointerdown="setVirtualKey('ArrowDown', true)" onpointerup="setVirtualKey('ArrowDown', false)" onpointerleave="setVirtualKey('ArrowDown', false)" class="glass-btn rounded-xl flex items-center justify-center text-base font-bold active:bg-sky-500 active:text-slate-950">▼</button>
+        <div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 1: 망원경의 원리 (굴절식 vs 반사식 광학 시뮬레이터) ==================== -->
+  <div id="principle-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg sm:text-2xl font-black text-sky-400">🔬 망원경의 원리: 굴절식 vs 반사식</h2>
+        <button onclick="closePrincipleModal()" class="w-9 h-9 rounded-full glass-btn flex items-center justify-center text-slate-300 hover:text-white font-bold">✕</button>
+      </div>
+
+      <div class="flex gap-2 mb-3">
+        <button id="tab-refractor" onclick="setOpticsType('refractor')" class="px-3.5 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs sm:text-sm">
+          1. 굴절망원경 (보그 65 · 셀레스트론 80AZ/102AZ)
+        </button>
+        <button id="tab-reflector" onclick="setOpticsType('reflector')" class="px-3.5 py-1.5 rounded-xl glass-btn text-slate-200 font-bold text-xs sm:text-sm">
+          2. 반사망원경 (돕소니안 8인치)
+        </button>
+      </div>
+
+      <p id="optics-explanation" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-3">
+        <strong>굴절망원경</strong>은 볼록렌즈(대물렌즈)로 별빛을 굴절시켜 한 점(초점)에 모은 뒤, 접안렌즈로 확대합니다. 빛이 초점을 지나 교차하기 때문에 <strong>상하좌우가 반전(도립상)</strong>되어 보입니다.
+      </p>
+
+      <div class="bg-slate-950 rounded-2xl p-3 border border-slate-700 mb-4">
+        <canvas id="optics-canvas" width="600" height="230" class="w-full h-auto rounded-xl"></canvas>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1">
+          <label class="text-xs text-slate-300 flex items-center gap-2">
+            <span>접안렌즈 초점거리 조절:</span>
+            <input id="eyepiece-focal-slider" type="range" min="25" max="70" value="40" oninput="drawOpticsDiagram()" class="accent-sky-400">
+          </label>
+          <span id="optics-mag-text" class="text-xs font-bold text-amber-300">배율 = 대물초점거리 ÷ 접안초점거리</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs mb-4">
+        <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/70">
+          <div class="font-bold text-sky-300 mb-1">💡 구경(렌즈/거울 지름)이 클수록 좋은 이유</div>
+          <div class="text-slate-300">구경이 클수록 빛을 모으는 능력(집광력)이 커져서, 어두운 성운(말머리 성운)이나 먼 은하(솜브레로 은하)까지 선명하게 볼 수 있습니다.</div>
+        </div>
+        <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/70">
+          <div class="font-bold text-amber-300 mb-1">🎯 파인더 스코프의 역할</div>
+          <div class="text-slate-300">주망원경은 배율이 높아 시야가 매우 좁습니다. 먼저 배율이 낮고 시야가 넓은 보조 망원경(파인더)의 십자선에 천체를 맞춘 뒤 관측합니다.</div>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <button onclick="closePrincipleModal()" class="px-6 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 망원경 3단계 조립 ==================== -->
+  <div id="assembly-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel max-w-lg w-full rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="assembly-modal-title" class="text-lg sm:text-xl font-black text-sky-400">🔧 망원경 조립</h2>
+        <button onclick="closeAssemblyModal()" class="w-8 h-8 rounded-full glass-btn flex items-center justify-center text-slate-300">✕</button>
+      </div>
+
+      <p id="assembly-modal-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">
+        구매한 망원경 부품을 순서대로 조립하고 광축을 정렬해 주세요.
+      </p>
+
+      <div class="space-y-2.5 mb-5">
+        <button id="step-btn-1" onclick="assemblePart(1)" class="w-full p-3.5 rounded-2xl glass-btn text-left flex items-center justify-between">
+          <div>
+            <div id="step-title-1" class="font-bold text-sm text-white">1단계: 삼각대 & 가대 설치</div>
+            <div id="step-desc-1" class="text-xs text-slate-400">망원경이 흔들리지 않도록 바닥에 단단히 고정합니다.</div>
+          </div>
+          <span id="step-status-1" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">조립하기</span>
+        </button>
+
+        <button id="step-btn-2" onclick="assemblePart(2)" disabled class="w-full p-3.5 rounded-2xl glass-btn text-left flex items-center justify-between">
+          <div>
+            <div id="step-title-2" class="font-bold text-sm text-white">2단계: 주경통 장착</div>
+            <div id="step-desc-2" class="text-xs text-slate-400">대물렌즈/주거울이 들어있는 경통을 가대에 결합합니다.</div>
+          </div>
+          <span id="step-status-2" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-400">대기 중</span>
+        </button>
+
+        <button id="step-btn-3" onclick="assemblePart(3)" disabled class="w-full p-3.5 rounded-2xl glass-btn text-left flex items-center justify-between">
+          <div>
+            <div id="step-title-3" class="font-bold text-sm text-white">3단계: 파인더 및 접안렌즈 정렬</div>
+            <div id="step-desc-3" class="text-xs text-slate-400">파인더 스코프와 접안렌즈의 시야 중심을 일치시킵니다.</div>
+          </div>
+          <span id="step-status-3" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-400">대기 중</span>
+        </button>
+      </div>
+
+      <div id="assembly-complete-box" class="hidden p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-center mb-4">
+        <div class="font-black text-emerald-300 text-sm sm:text-base">🎉 조립 및 파인더 정렬 완료!</div>
+        <div class="text-xs text-emerald-100 mt-1">해당 망원경이 자동 장착되었습니다. 이제 캠핑장으로 출발할 수 있습니다!</div>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="closeAssemblyModal()" class="px-5 py-2 rounded-2xl glass-btn text-sm font-bold">닫기</button>
+        <button id="btn-go-camping-from-modal" onclick="closeAssemblyModal(); toggleLocation();" class="hidden px-5 py-2 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm">
+          ⛺ 지금 캠핑장으로 출발!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 천체 사진 촬영 결과 & 코인 획득 ==================== -->
+  <div id="photo-result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 text-center shadow-2xl border border-emerald-400/40">
+      <div class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-black mb-2">
+        📸 천체 사진 촬영 성공!
+      </div>
+      <h3 id="photo-title" class="text-xl font-black text-white mb-2">천체 이름</h3>
+      
+      <div class="relative w-48 h-48 mx-auto my-3 rounded-full overflow-hidden border-4 border-sky-400/50 bg-black shadow-inner">
+        <img id="photo-preview-img" src="" alt="천체 사진" class="w-full h-full object-cover" />
+        <div id="photo-scope-caption" class="absolute bottom-2 left-0 right-0 text-[10px] text-sky-200/90 bg-black/65 py-0.5">
+          도립상 촬영본
+        </div>
+      </div>
+
+      <div id="photo-reward-badge" class="my-3 py-2 px-4 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-base">
+        🪙 +1,000 코인 획득!
+      </div>
+
+      <p id="photo-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
+        천체 설명 텍스트
+      </p>
+
+      <button onclick="closePhotoModal()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base">
+        확인 및 계속 관측하기
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: 천체 사진첩 (도감) ==================== -->
+  <div id="album-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel max-w-3xl w-full rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg sm:text-2xl font-black text-emerald-300">🖼️ 나의 겨울철 천체 사진첩 (18종)</h2>
+        <button onclick="closeAlbumModal()" class="w-9 h-9 rounded-full glass-btn flex items-center justify-center text-slate-300 font-bold">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-300 mb-4">
+        새로운 천체를 망원경 등급에 맞게 관측하고 촬영할 때마다 <strong>+1,000 코인</strong>을 획득하여 더 큰 구경의 망원경을 구매할 수 있습니다!
+      </p>
+      <div id="album-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- JS로 동적 생성 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 5: 실시간 관측 가이드 (현재 방위각/고도 좌표표) ==================== -->
+  <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="glass-panel max-w-3xl w-full rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg sm:text-2xl font-black text-amber-300">🧭 실시간 천체 좌표 & 망원경 등급 가이드</h2>
+        <button onclick="closeGuideModal()" class="w-9 h-9 rounded-full glass-btn flex items-center justify-center text-slate-300 font-bold">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-300 mb-4">
+        현재 사천 5901 캠핑장 하늘(자전각 <span id="guide-rot-text" class="text-sky-300 font-bold">0°</span>) 기준 각 천체의 <strong>실시간 방위각 · 고도</strong>와 <strong>필요 망원경</strong>입니다. 지평선(고도 0°) 위에 떠 있는 천체를 찾아보세요!
+      </p>
+      <div id="guide-list" class="space-y-2">
+        <!-- JS로 동적 생성 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 메시지 -->
+  <div id="toast-box" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-opacity duration-300 opacity-0">
+    <div id="toast-msg" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-sky-400/50 text-white text-xs sm:text-sm font-bold shadow-xl text-center">
+      알림 메시지
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 4단계 망원경 스펙 데이터 (보그 65 -> 셀레스트론 80AZ -> 102AZ -> 돕소니안)
+    // =========================================================================
+    const TELESCOPES = [
+      {
+        id: 'borg65',
+        tier: 1,
+        name: '오아시스 보그 65',
+        shortName: '보그 65 (65mm)',
+        type: 'refractor',
+        aperture: '65mm 굴절식',
+        price: 3000,
+        maxZoom: 3.5,
+        colorHex: 0xf8fafc,
+        accentHex: 0x0284c7,
+        unlockSummary: '겨울철 주요 1등성 및 밝은 별자리 관측 가능 (성운·은하 관측 불가)',
+        steps: [
+          ['1단계: 경량 알루미늄 삼각대 설치', '소형 굴절경통을 지지할 삼각대를 수평으로 설치합니다.'],
+          ['2단계: 보그 65mm 아크로매틱 경통 장착', '구경 65mm 흰색 굴절 경통을 가대에 체결합니다.'],
+          ['3단계: 6×30 파인더 및 접안렌즈 정렬', '파인더 십자선과 접안렌즈의 시야 중심을 일치시킵니다.']
+        ]
+      },
+      {
+        id: 'celestron80',
+        tier: 2,
+        name: '셀레스트론 80AZ',
+        shortName: '셀레스트론 80AZ (80mm)',
+        type: 'refractor',
+        aperture: '80mm 굴절식',
+        price: 12000,
+        maxZoom: 5.0,
+        colorHex: 0x1e293b,
+        accentHex: 0xf97316,
+        unlockSummary: '해금: 오리온 대성운(M42), 플레이아데스 성단(M45), 히아데스 성단 + 하위 천체',
+        steps: [
+          ['1단계: 아스트로마스터 경위대 삼각대 설치', '미세 조정이 가능한 경위대 가대를 조립합니다.'],
+          ['2단계: 80mm 대물렌즈 경통 장착', '보그 65보다 빛을 1.5배 더 모으는 80mm 경통을 장착합니다.'],
+          ['3단계: 파인더 및 정밀 아이피스 정렬', '성운과 성단 관측을 위해 파인더 광축을 정렬합니다.']
+        ]
+      },
+      {
+        id: 'celestron102',
+        tier: 3,
+        name: '셀레스트론 102AZ',
+        shortName: '셀레스트론 102AZ (102mm)',
+        type: 'refractor',
+        aperture: '102mm 대구경 굴절식',
+        price: 16000,
+        maxZoom: 6.5,
+        colorHex: 0x0f172a,
+        accentHex: 0x38bdf8,
+        unlockSummary: '해금: 안드로메다 은하(M31), 장미 성운(NGC 2237), 게 성운(M1) + 하위 천체',
+        steps: [
+          ['1단계: 고하중 스테인리스 삼각대 설치', '102mm 대구경 경통을 안정적으로 받치는 삼각대를 세웁니다.'],
+          ['2단계: 102mm 멀티코팅 굴절 경통 장착', '집광력이 크게 향상된 102mm 경통을 도브테일에 고정합니다.'],
+          ['3단계: 파인더 스코프 및 2인치 접안부 정렬', '은하의 희미한 나선팔을 보기 위해 초점과 파인더를 정렬합니다.']
+        ]
+      },
+      {
+        id: 'dobsonian',
+        tier: 4,
+        name: '돕소니안 8인치 반사망원경',
+        shortName: '돕소니안 203mm',
+        type: 'reflector',
+        aperture: '203mm 뉴턴식 반사',
+        price: 22000,
+        maxZoom: 8.5,
+        colorHex: 0xe2e8f0,
+        accentHex: 0xa855f7,
+        unlockSummary: '해금: 솜브레로 은하(M104), 말머리 성운(IC 434), 삼각형자리 은하(M33) 등 모든 천체!',
+        steps: [
+          ['1단계: 돕소니안 로커박스(회전 목재 가대) 설치', '대구경 반사경통을 부드럽게 회전시키는 전용 가대를 놓습니다.'],
+          ['2단계: 203mm(8인치) 뉴턴식 반사경통 장착', '오목 반사경으로 압도적인 빛을 모으는 거대 경통을 올립니다.'],
+          ['3단계: 반사경 광축(콜리메이션) 및 파인더 정렬', '주경과 사경의 반사 각도 및 파인더 십자선을 정밀 정렬합니다.']
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. 전역 상태 관리
+    // =========================================================================
+    const state = {
+      started: false,
+      scene: 'home', // 'home' | 'camping'
+      coins: 10000,
+
+      // 망원경 소유/조립/장착 상태
+      purchased: { borg65: false, celestron80: false, celestron102: false, dobsonian: false },
+      assemblyProgress: { borg65: 0, celestron80: 0, celestron102: 0, dobsonian: 0 }, // 0~3
+      equippedId: null,
+      assemblingId: null,
+
+      isMobileMode: window.innerWidth < 768,
+      playerPos: { x: 0, z: 2.5 },
+      playerYaw: 0,
+
+      // 캠핑장 천체 및 관측 상태
+      timeOfDay: 'night',
+      rotationDeg: 0,     // 0 ~ 180도 (1시간=360도 -> 초당 0.1도 회전, 180도 도달 시 0도로 복귀)
+      showLabels: true,
+
+      telAzimuth: 180,
+      telAltitude: 35,
+      fineSlew: false,
+      eyepieceMode: false,
+      zoomLevel: 1,
+
+      capturedPhotos: {},
+      opticsTab: 'refractor'
+    };
+
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+    // =========================================================================
+    // 3. 실제 1월 한반도(북위 35°N) 천체 데이터베이스 (18개 촬영 가능 천체 + 배경 별자리)
+    //    requiredTier: 1(보그65), 2(80AZ), 3(102AZ), 4(돕소니안)
+    // =========================================================================
+    const OBSERVABLE_TARGETS = [
+      // --- Tier 1: 오아시스 보그 65 (3,000 코인) 관측 가능 주요 별 (8개 = 최대 8,000 코인 획득 가능 -> 80AZ 구매 가능) ---
+      {
+        id: 'Sirius', name: '시리우스 (큰개자리 α)', constellation: '큰개자리', category: '항성 (-1.46등급)',
+        requiredTier: 1, raHours: 6.75, decDeg: -16.72, color: '#e0f2fe', visualType: 'star',
+        desc: '밤하늘에서 가장 밝게 빛나는 항성(-1.46등급)입니다. 겨울철 대삼각형의 한 꼭짓점을 이루며 청백색으로 강렬하게 반짝입니다.'
+      },
+      {
+        id: 'Betelgeuse', name: '베텔게우스 (오리온자리 α)', constellation: '오리온자리', category: '적색 초거성',
+        requiredTier: 1, raHours: 5.92, decDeg: 7.41, color: '#fb923c', visualType: 'star',
+        desc: '오리온자리의 왼쪽 어깨에 위치한 붉은색 초거성입니다. 표면 온도가 약 3,500K로 낮아 붉은빛을 띠며, 겨울철 대삼각형을 이룹니다.'
+      },
+      {
+        id: 'Rigel', name: '리겔 (오리온자리 β)', constellation: '오리온자리', category: '청색 초거성',
+        requiredTier: 1, raHours: 5.24, decDeg: -8.20, color: '#7dd3fc', visualType: 'star',
+        desc: '오리온자리의 오른쪽 발에 위치한 매우 뜨겁고 밝은 청백색 초거성입니다. 겨울철 다이아몬드의 한 축을 담당합니다.'
+      },
+      {
+        id: 'Aldebaran', name: '알데바란 (황소자리 α)', constellation: '황소자리', category: '적색 거성',
+        requiredTier: 1, raHours: 4.60, decDeg: 16.51, color: '#fdba74', visualType: 'star',
+        desc: '황소자리의 붉은 눈동자에 해당하는 주황색 거성입니다. 오리온자리 삼태성을 오른쪽 위로 연장하면 만날 수 있습니다.'
+      },
+      {
+        id: 'Capella', name: '카펠라 (마차부자리 α)', constellation: '마차부자리', category: '황색 거성계',
+        requiredTier: 1, raHours: 5.28, decDeg: 46.00, color: '#fef08a', visualType: 'star',
+        desc: '겨울밤 천정(머리 위) 부근에서 노란빛으로 빛나는 0등성입니다. 태양과 비슷한 색깔의 거성들이 쌍성을 이루고 있습니다.'
+      },
+      {
+        id: 'Procyon', name: '프로키온 (작은개자리 α)', constellation: '작은개자리', category: '황백색 주계열성',
+        requiredTier: 1, raHours: 7.65, decDeg: 5.22, color: '#fef9c3', visualType: 'star',
+        desc: '시리우스, 베텔게우스와 함께 정삼각형 모양의 "겨울철 대삼각형"을 이루는 밝은 0등성입니다.'
+      },
+      {
+        id: 'Pollux', name: '폴룩스 & 카스토르 (쌍둥이자리)', constellation: '쌍둥이자리', category: '쌍둥이 별',
+        requiredTier: 1, raHours: 7.76, decDeg: 28.03, color: '#fed7aa', visualType: 'double_star',
+        desc: '겨울철 동남쪽 높은 하늘에 나란히 빛나는 쌍둥이자리의 두 머리 별입니다. 주황빛 폴룩스와 백색 카스토르의 색 대비가 뚜렷합니다.'
+      },
+      {
+        id: 'Polaris', name: '북극성 (폴라리스)', constellation: '작은곰자리', category: '천구의 북극',
+        requiredTier: 1, raHours: 2.53, decDeg: 89.26, color: '#fff7ed', visualType: 'star',
+        desc: '사천(북위 35°)의 정북쪽 하늘 고도 35° 위치에 고정되어 있는 별입니다. 지구의 자전축 연장선에 있어 다른 별들이 북극성을 중심으로 일주운동을 합니다.'
+      },
+
+      // --- Tier 2: 셀레스트론 80AZ (12,000 코인) 해금 심우주 천체 (3개) ---
+      {
+        id: 'M42', name: '오리온 대성운 (M42)', constellation: '오리온자리', category: '발광 성운',
+        requiredTier: 2, raHours: 5.58, decDeg: -5.39, color: '#f472b6', visualType: 'M42',
+        desc: '오리온자리 삼태성 아래에 위치한 거대한 별 탄생 구역입니다. 셀레스트론 80AZ 이상의 구경으로 보면 날개를 펼친 새 모양의 가스 구름과 중심부 사다리꼴 별(트라페지움)이 상하좌우 반전되어 보입니다.'
+      },
+      {
+        id: 'M45', name: '플레이아데스 성단 (M45)', constellation: '황소자리', category: '산개 성단',
+        requiredTier: 2, raHours: 3.78, decDeg: 24.11, color: '#38bdf8', visualType: 'M45',
+        desc: '우리나라에서 "좀생이별"로 불리는 대표 산개 성단입니다. 태어난 지 약 1억 년 된 젊고 푸른 별들이 푸른 반사 성운에 둘러싸여 보석처럼 빛납니다.'
+      },
+      {
+        id: 'Hyades', name: '히아데스 성단 (Melotte 25)', constellation: '황소자리', category: '산개 성단',
+        requiredTier: 2, raHours: 4.45, decDeg: 15.87, color: '#fde68a', visualType: 'Hyades',
+        desc: '알데바란 주변에 V자 모양으로 모여 있는 지구에서 가장 가까운 산개 성단입니다. 파인더와 저배율 접안렌즈로 보면 수십 개의 별이 V자를 이룹니다.'
+      },
+
+      // --- Tier 3: 셀레스트론 102AZ (16,000 코인) 해금 심우주 천체 (3개) ---
+      {
+        id: 'M31', name: '안드로메다 은하 (M31)', constellation: '안드로메다자리', category: '나선 은하',
+        requiredTier: 3, raHours: 0.71, decDeg: 41.26, color: '#fde68a', visualType: 'M31',
+        desc: '우리 은하에서 약 250만 광년 떨어진 거대 나선 은하입니다. 1월 초저녁 북서쪽 하늘에서 관측되며, 102mm 대구경 굴절망원경으로 밝은 은하핵과 타원형 원반을 확인할 수 있습니다.'
+      },
+      {
+        id: 'Rosette', name: '장미 성운 (NGC 2237)', constellation: '외뿔소자리', category: '발광 성운',
+        requiredTier: 3, raHours: 6.53, decDeg: 4.95, color: '#fb7185', visualType: 'Rosette',
+        desc: '오리온자리 베텔게우스 동쪽 옆 외뿔소자리에 피어난 붉은 장미꽃 모양의 성운입니다. 중심부의 어린 산개성단(NGC 2244) 별빛이 주변 수소 가스를 붉게 비춥니다.'
+      },
+      {
+        id: 'M1', name: '게 성운 (M1)', constellation: '황소자리', category: '초신성 잔해',
+        requiredTier: 3, raHours: 5.58, decDeg: 22.01, color: '#67e8f9', visualType: 'M1',
+        desc: '1054년 고려 시대 천문학자들도 관측했던 초신성 폭발의 잔해입니다. 황소자리 뿔 끝 부근에 위치하며 필라멘트 구조의 성운 가스가 퍼져 있습니다.'
+      },
+
+      // --- Tier 4: 돕소니안 8인치 반사망원경 (22,000 코인) 해금 심우주 천체 (4개 - 모든 천체 관측!) ---
+      {
+        id: 'M104', name: '솜브레로 은하 (M104)', constellation: '처녀자리 경계', category: '나선 은하',
+        requiredTier: 4, raHours: 12.66, decDeg: -11.62, color: '#fcd34d', visualType: 'M104',
+        desc: '멕시코 전통 모자(솜브레로)를 닮은 은하입니다. 8인치(203mm) 돕소니안 반사망원경의 강력한 집광력으로 밝은 은하 중심부와 원반을 가로지르는 어두운 먼지 띠를 선명히 볼 수 있습니다. (1월 밤 자전 진행 후 동남쪽 지평선 위로 떠오릅니다)'
+      },
+      {
+        id: 'IC434', name: '말머리 성운 (IC 434 / B33)', constellation: '오리온자리', category: '암흑 성운',
+        requiredTier: 4, raHours: 5.68, decDeg: -2.46, color: '#f43f5e', visualType: 'IC434',
+        desc: '오리온자리 삼태성 왼쪽 끝별(알니탁) 바로 아래에 위치한 암흑 성운입니다. 붉은 발광 성운을 배경으로 검은 말머리 실루엣이 떠오르며, 대구경 돕소니안 망원경으로만 관측 가능합니다.'
+      },
+      {
+        id: 'M33', name: '삼각형자리 은하 (M33)', constellation: '삼각형자리', category: '나선 은하',
+        requiredTier: 4, raHours: 1.56, decDeg: 30.66, color: '#93c5fd', visualType: 'M33',
+        desc: '안드로메다 은하 남쪽에 위치한 국부은하군의 나선 은하입니다. 표면 밝기가 낮아 대구경 반사망원경(돕소니안)을 사용해야 나선팔 구조를 포착할 수 있습니다.'
+      },
+      {
+        id: 'M43', name: '드 모이란 성운 (M43)', constellation: '오리온자리', category: '발광/암흑 성운',
+        requiredTier: 4, raHours: 5.59, decDeg: -5.27, color: '#fda4af', visualType: 'M43',
+        desc: '오리온 대성운(M42) 바로 북쪽에 암흑 띠로 분리되어 있는 쉼표 모양의 성운입니다. 고배율 대구경 돕소니안으로 분리 관측할 수 있습니다.'
+      }
+    ];
+
+    // 별자리 연결선용 보조 항성 좌표 (사천 35°N 1월 21:30 기준 실제 위치 반영)
+    const EXTRA_CONSTELLATION_STARS = [
+      { id: 'Bellatrix', name: '벨라트릭스', ra: 5.42, dec: 6.35, mag: 1.6, color: '#e0f2fe' },
+      { id: 'Saiph', name: '사이프', ra: 5.80, dec: -9.67, mag: 2.1, color: '#e0f2fe' },
+      { id: 'Alnitak', name: '알니탁', ra: 5.68, dec: -1.94, mag: 1.7, color: '#bae6fd' },
+      { id: 'Alnilam', name: '알닐람', ra: 5.60, dec: -1.20, mag: 1.7, color: '#bae6fd' },
+      { id: 'Mintaka', name: '민타카', ra: 5.53, dec: -0.30, mag: 2.2, color: '#bae6fd' },
+      { id: 'Mirzam', name: '미르잠', ra: 6.38, dec: -17.95, mag: 2.0, color: '#bae6fd' },
+      { id: 'Wezen', name: '웨젠', ra: 7.14, dec: -26.39, mag: 1.8, color: '#fef08a' },
+      { id: 'Adhara', name: '아다라', ra: 6.98, dec: -28.97, mag: 1.5, color: '#bae6fd' },
+      { id: 'Gomeisa', name: '고메이사', ra: 7.45, dec: 8.29, mag: 2.9, color: '#e0f2fe' },
+      { id: 'Elnath', name: '엘나트', ra: 5.44, dec: 28.61, mag: 1.65, color: '#e0f2fe' },
+      { id: 'Tianguan', name: '제타 타우리', ra: 5.63, dec: 21.14, mag: 3.0, color: '#e0f2fe' },
+      { id: 'Castor', name: '카스토르', ra: 7.58, dec: 31.89, mag: 1.58, color: '#f8fafc' },
+      { id: 'Alhena', name: '알헤나', ra: 6.63, dec: 16.40, mag: 1.9, color: '#f8fafc' },
+      { id: 'Tejat', name: '테자트', ra: 6.38, dec: 22.51, mag: 2.9, color: '#fed7aa' },
+      { id: 'Menkalinan', name: '멘칼리난', ra: 5.99, dec: 44.95, mag: 1.9, color: '#f8fafc' },
+      { id: 'Mahasim', name: '마하심', ra: 5.99, dec: 37.21, mag: 2.6, color: '#f8fafc' },
+      { id: 'Hassaleh', name: '하살레', ra: 4.95, dec: 33.17, mag: 2.7, color: '#fed7aa' },
+      { id: 'Alpheratz', name: '알페라츠', ra: 0.14, dec: 29.09, mag: 2.06, color: '#e0f2fe' },
+      { id: 'Mirach', name: '미라크', ra: 1.16, dec: 35.62, mag: 2.05, color: '#fed7aa' },
+      { id: 'Almach', name: '알마크', ra: 2.06, dec: 42.33, mag: 2.1, color: '#fde68a' },
+      // 북두칠성 (큰곰자리)
+      { id: 'Dubhe', name: '두베', ra: 11.06, dec: 61.75, mag: 1.8, color: '#fde68a' },
+      { id: 'Merak', name: '메라크', ra: 11.03, dec: 56.38, mag: 2.4, color: '#f8fafc' },
+      { id: 'Phecda', name: '페크다', ra: 11.90, dec: 53.69, mag: 2.4, color: '#f8fafc' },
+      { id: 'Megrez', name: '메그레즈', ra: 12.26, dec: 57.03, mag: 3.3, color: '#f8fafc' },
+      { id: 'Alioth', name: '알리오트', ra: 12.90, dec: 55.96, mag: 1.8, color: '#f8fafc' },
+      { id: 'Mizar', name: '미자르', ra: 13.40, dec: 54.93, mag: 2.2, color: '#f8fafc' },
+      { id: 'Alkaid', name: '알카이드', ra: 13.79, dec: 49.31, mag: 1.9, color: '#bae6fd' },
+      // 처녀자리 스피카
+      { id: 'Spica', name: '스피카', ra: 13.42, dec: -11.16, mag: 0.97, color: '#bae6fd' }
+    ];
+
+    const CONSTELLATION_LINES = [
+      // 오리온자리
+      ['Betelgeuse', 'Bellatrix'], ['Bellatrix', 'Mintaka'], ['Mintaka', 'Rigel'],
+      ['Rigel', 'Saiph'], ['Saiph', 'Alnitak'], ['Alnitak', 'Betelgeuse'],
+      ['Alnitak', 'Alnilam'], ['Alnilam', 'Mintaka'],
+      // 큰개자리
+      ['Sirius', 'Mirzam'], ['Sirius', 'Wezen'], ['Wezen', 'Adhara'],
+      // 작은개자리
+      ['Procyon', 'Gomeisa'],
+      // 황소자리
+      ['Aldebaran', 'Tianguan'], ['Aldebaran', 'Elnath'],
+      // 쌍둥이자리
+      ['Castor', 'Pollux'], ['Castor', 'Tejat'], ['Pollux', 'Alhena'],
+      // 마차부자리
+      ['Capella', 'Menkalinan'], ['Menkalinan', 'Mahasim'], ['Mahasim', 'Elnath'],
+      ['Elnath', 'Hassaleh'], ['Hassaleh', 'Capella'],
+      // 안드로메다자리
+      ['Alpheratz', 'Mirach'], ['Mirach', 'Almach'],
+      // 북두칠성
+      ['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'],
+      ['Megrez', 'Dubhe'], ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid']
+    ];
+
+    // =========================================================================
+    // 4. Three.js 3D 씬 초기화
+    // =========================================================================
+    let renderer, camera;
+    let homeScene, campingScene;
+    let homePlayerGroup, homeWorkbenchScopeContainer, campingDeckScopeContainer;
+    let celestialSphereGroup, sunMesh, skyDomeMesh, campingLight, ambientCampingLight;
+    let targetMeshes = [];
+    let starLabelObjects = [];
+    let currentHoveredTarget = null;
+
+    // 1월 15일 밤 21:30 KST 기준 사천(경도 128.09°E, 북위 35.00°N) 지방항성시(LST) ≈ 6.0h
+    // -> 오리온자리(RA 5.5h)가 남중(방위각 180° 남쪽 하늘)에 정확히 위치!
+    const JAN_INITIAL_LST_HOURS = 6.0;
+    const LATITUDE_RAD = THREE.MathUtils.degToRad(35.0);
+    const SKY_RADIUS = 450;
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1200);
+
+      buildHomeScene();
+      buildCampingScene();
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-1. 집 (Home) 3D 장면 구성
+    // -------------------------------------------------------------------------
+    function buildHomeScene() {
+      homeScene = new THREE.Scene();
+      homeScene.background = new THREE.Color(0x1e293b);
+
+      const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x334155, 0.95);
+      homeScene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+      dirLight.position.set(5, 10, 6);
+      dirLight.castShadow = true;
+      homeScene.add(dirLight);
+
+      // 바닥
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x855e3c, roughness: 0.75 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      homeScene.add(floor);
+
+      // 벽면
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 0.2), wallMat);
+      backWall.position.set(0, 2.25, -6);
+      homeScene.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.5, 12), wallMat);
+      leftWall.position.set(-6, 2.25, 0);
+      homeScene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.5, 12), wallMat);
+      rightWall.position.set(6, 2.25, 0);
+      homeScene.add(rightWall);
+
+      // 창문
+      const windowFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 1.8, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x334155 })
+      );
+      windowFrame.position.set(0, 2.3, -5.95);
+      homeScene.add(windowFrame);
+
+      const windowGlass = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.9, 1.5),
+        new THREE.MeshBasicMaterial({ color: 0x091326 })
+      );
+      windowGlass.position.set(0, 2.3, -5.81);
+      homeScene.add(windowGlass);
+
+      // 좌측: 망원경 온라인 상점 책상
+      const shopDesk = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.85, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x475569 })
+      );
+      shopDesk.position.set(-3.2, 0.425, -4.2);
+      shopDesk.castShadow = true;
+      homeScene.add(shopDesk);
+
+      const monitor = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.7, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.5 })
+      );
+      monitor.position.set(-3.2, 1.3, -4.3);
+      homeScene.add(monitor);
+
+      // 우측: 조립 작업대
+      const workbench = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 0.85, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      workbench.position.set(3.0, 0.425, -3.8);
+      workbench.castShadow = true;
+      homeScene.add(workbench);
+
+      homeWorkbenchScopeContainer = new THREE.Group();
+      homeWorkbenchScopeContainer.position.set(3.0, 0.85, -3.8);
+      homeWorkbenchScopeContainer.scale.set(0.65, 0.65, 0.65);
+      homeScene.add(homeWorkbenchScopeContainer);
+
+      // 중앙 러그
+      const rug = new THREE.Mesh(
+        new THREE.CircleGeometry(2.2, 32),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.9 })
+      );
+      rug.rotation.x = -Math.PI / 2;
+      rug.position.y = 0.01;
+      homeScene.add(rug);
+
+      // 플레이어 캐릭터
+      homePlayerGroup = new THREE.Group();
+      const bodyMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.35, 1.0, 16),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
+      );
+      bodyMesh.position.y = 0.5;
+      homePlayerGroup.add(bodyMesh);
+
+      const headMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a })
+      );
+      headMesh.position.y = 1.2;
+      homePlayerGroup.add(headMesh);
+
+      homePlayerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+      homeScene.add(homePlayerGroup);
+    }
+
+    // 등급별 3D 망원경 모델 생성기 (굴절식 3종 vs 돕소니안 8인치 반사식)
+    function createTelescope3DModel(scopeId, stepCompleted = 3) {
+      const spec = TELESCOPES.find(t => t.id === scopeId) || TELESCOPES[0];
+      const group = new THREE.Group();
+
+      if (spec.type === 'reflector') {
+        // === 돕소니안 8인치 반사망원경 3D 모델 ===
+        const mountGroup = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+        const baseDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.08, 24), woodMat);
+        baseDisk.position.y = 0.04;
+        mountGroup.add(baseDisk);
+
+        const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.55), woodMat);
+        leftSide.position.set(-0.24, 0.46, 0);
+        mountGroup.add(leftSide);
+
+        const rightSide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.55), woodMat);
+        rightSide.position.set(0.24, 0.46, 0);
+        mountGroup.add(rightSide);
+        if (stepCompleted >= 1) group.add(mountGroup);
+
+        // 203mm 대구경 반사경통
+        const tubeGroup = new THREE.Group();
+        tubeGroup.position.set(0, 0.72, 0);
+        tubeGroup.rotation.x = -Math.PI / 4;
+
+        const tubeMat = new THREE.MeshStandardMaterial({ color: spec.colorHex, roughness: 0.25, metalness: 0.2 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: spec.accentHex, metalness: 0.4 });
+        const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.45, 24), tubeMat);
+        mainTube.rotation.x = Math.PI / 2;
+        tubeGroup.add(mainTube);
+
+        const frontRing = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 24), accentMat);
+        frontRing.rotation.x = Math.PI / 2;
+        frontRing.position.z = 0.71;
+        tubeGroup.add(frontRing);
+
+        const rearMirrorCell = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.185, 0.185, 0.1, 24),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b })
+        );
+        rearMirrorCell.rotation.x = Math.PI / 2;
+        rearMirrorCell.position.z = -0.72;
+        tubeGroup.add(rearMirrorCell);
+
+        // 뉴턴식 측면 접안부 & 파인더
+        const eyeGroup = new THREE.Group();
+        const sideEyepiece = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 0.16, 12),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        sideEyepiece.rotation.z = Math.PI / 2;
+        sideEyepiece.position.set(0.22, 0.05, 0.55);
+        eyeGroup.add(sideEyepiece);
+
+        const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 12), accentMat);
+        finder.rotation.x = Math.PI / 2;
+        finder.position.set(0.16, 0.18, 0.48);
+        eyeGroup.add(finder);
+
+        if (stepCompleted >= 3) tubeGroup.add(eyeGroup);
+        if (stepCompleted >= 2) group.add(tubeGroup);
+      } else {
+        // === 굴절망원경 3종 (보그 65 / 셀레스트론 80AZ / 102AZ) ===
+        const radiusScale = spec.tier === 1 ? 0.075 : (spec.tier === 2 ? 0.092 : 0.115);
+        const lengthScale = spec.tier === 1 ? 0.88 : (spec.tier === 2 ? 1.05 : 1.22);
+
+        const tripodGroup = new THREE.Group();
+        const legMat = new THREE.MeshStandardMaterial({
+          color: spec.tier === 3 ? 0x94a3b8 : 0x1e293b,
+          metalness: 0.65,
+          roughness: 0.3
+        });
+        for (let i = 0; i < 3; i++) {
+          const angle = (i * Math.PI * 2) / 3;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.35, 8), legMat);
+          leg.position.set(Math.sin(angle) * 0.34, 0.62, Math.cos(angle) * 0.34);
+          leg.rotation.z = -Math.sin(angle) * 0.42;
+          leg.rotation.x = Math.cos(angle) * 0.42;
+          tripodGroup.add(leg);
+        }
+        const mountHead = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.18, 16), legMat);
+        mountHead.position.y = 1.25;
+        tripodGroup.add(mountHead);
+        if (stepCompleted >= 1) group.add(tripodGroup);
+
+        const tubeGroup = new THREE.Group();
+        tubeGroup.position.set(0, 1.42, 0);
+        tubeGroup.rotation.x = -Math.PI / 6;
+
+        const tubeMat = new THREE.MeshStandardMaterial({ color: spec.colorHex, roughness: 0.25, metalness: 0.25 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: spec.accentHex, metalness: 0.5 });
+
+        const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(radiusScale, radiusScale, lengthScale, 20), tubeMat);
+        mainTube.rotation.x = Math.PI / 2;
+        tubeGroup.add(mainTube);
+
+        const dewShield = new THREE.Mesh(new THREE.CylinderGeometry(radiusScale * 1.1, radiusScale * 1.1, 0.22, 20), tubeMat);
+        dewShield.rotation.x = Math.PI / 2;
+        dewShield.position.z = lengthScale * 0.52;
+        tubeGroup.add(dewShield);
+
+        const accentRing = new THREE.Mesh(new THREE.CylinderGeometry(radiusScale * 1.12, radiusScale * 1.12, 0.04, 20), accentMat);
+        accentRing.rotation.x = Math.PI / 2;
+        accentRing.position.z = lengthScale * 0.41;
+        tubeGroup.add(accentRing);
+
+        const lensGlass = new THREE.Mesh(
+          new THREE.CircleGeometry(radiusScale * 0.95, 20),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.45 })
+        );
+        lensGlass.position.z = lengthScale * 0.62;
+        tubeGroup.add(lensGlass);
+
+        // 파인더 & 접안렌즈
+        const eyeGroup = new THREE.Group();
+        const eyepiece = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 0.14, 16),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        eyepiece.rotation.x = Math.PI / 2;
+        eyepiece.position.z = -lengthScale * 0.58;
+        eyeGroup.add(eyepiece);
+
+        const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 12), accentMat);
+        finder.rotation.x = Math.PI / 2;
+        finder.position.set(radiusScale + 0.04, radiusScale + 0.04, -lengthScale * 0.28);
+        eyeGroup.add(finder);
+
+        if (stepCompleted >= 3) tubeGroup.add(eyeGroup);
+        if (stepCompleted >= 2) group.add(tubeGroup);
+      }
+
+      return group;
+    }
+
+    function refresh3DTelescopeModels() {
+      // 집 작업대 모델 갱신
+      while (homeWorkbenchScopeContainer.children.length > 0) {
+        homeWorkbenchScopeContainer.remove(homeWorkbenchScopeContainer.children[0]);
+      }
+      const previewId = state.assemblingId || state.equippedId;
+      if (previewId && state.assemblyProgress[previewId] > 0) {
+        homeWorkbenchScopeContainer.add(
+          createTelescope3DModel(previewId, state.assemblyProgress[previewId])
+        );
+      }
+
+      // 캠핑장 데크 모델 갱신
+      if (campingDeckScopeContainer) {
+        while (campingDeckScopeContainer.children.length > 0) {
+          campingDeckScopeContainer.remove(campingDeckScopeContainer.children[0]);
+        }
+        if (state.equippedId) {
+          campingDeckScopeContainer.add(createTelescope3DModel(state.equippedId, 3));
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-2. 사천 5901 캠핑장 3D 장면 구성
+    // -------------------------------------------------------------------------
+    function buildCampingScene() {
+      campingScene = new THREE.Scene();
+
+      const skyGeo = new THREE.SphereGeometry(600, 32, 24);
+      const skyMat = new THREE.MeshBasicMaterial({ color: 0x030714, side: THREE.BackSide });
+      skyDomeMesh = new THREE.Mesh(skyGeo, skyMat);
+      campingScene.add(skyDomeMesh);
+
+      ambientCampingLight = new THREE.AmbientLight(0x334155, 0.45);
+      campingScene.add(ambientCampingLight);
+
+      campingLight = new THREE.DirectionalLight(0x93c5fd, 0.4);
+      campingLight.position.set(40, 80, 30);
+      campingScene.add(campingLight);
+
+      // 캠핑장 잔디 지형
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(140, 48),
+        new THREE.MeshStandardMaterial({ color: 0x112218, roughness: 0.95 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      campingScene.add(ground);
+
+      // 관측 나무 데크
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(6, 0.15, 6),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 })
+      );
+      deck.position.set(0, 0.075, 0);
+      campingScene.add(deck);
+
+      campingDeckScopeContainer = new THREE.Group();
+      campingDeckScopeContainer.position.set(0, 0.15, -1.6);
+      campingScene.add(campingDeckScopeContainer);
+
+      // 사천 5901 캠핑장 텐트 & 캠프파이어 불빛
+      const tentBody = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 2.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 })
+      );
+      tentBody.position.set(-7.5, 1.1, -6.5);
+      tentBody.rotation.y = Math.PI / 4;
+      campingScene.add(tentBody);
+
+      const lanternLight = new THREE.PointLight(0xfbbf24, 1.3, 14);
+      lanternLight.position.set(-5.2, 0.6, -5.0);
+      campingScene.add(lanternLight);
+
+      // 주변 소나무 숲
+      const treeMat = new THREE.MeshStandardMaterial({ color: 0x0a1c12 });
+      for (let i = 0; i < 30; i++) {
+        const angle = (i / 30) * Math.PI * 2;
+        if (Math.abs(Math.sin(angle)) < 0.22 && Math.cos(angle) > 0) continue; // 남쪽 정면 개방
+        const dist = 30 + (i % 5) * 9;
+        const tree = new THREE.Mesh(new THREE.ConeGeometry(2.2, 7.2, 7), treeMat);
+        tree.position.set(Math.sin(angle) * dist, 3.6, Math.cos(angle) * dist);
+        campingScene.add(tree);
+      }
+
+      // 먼 산 능선 실루엣
+      const mountains = new THREE.Mesh(
+        new THREE.CylinderGeometry(135, 145, 12, 48, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x070e1a, side: THREE.BackSide })
+      );
+      mountains.position.y = 4.5;
+      campingScene.add(mountains);
+
+      // 방위 표지판 (N, E, S, W) - 지평선 기준점
+      addCardinalMarker('북 (N · 0°)', 0, 1.4, -24);
+      addCardinalMarker('동 (E · 90°)', 24, 1.4, 0);
+      addCardinalMarker('남 (S · 180°)', 0, 1.4, 24);
+      addCardinalMarker('서 (W · 270°)', -24, 1.4, 0);
+
+      buildCelestialSphere();
+    }
+
+    function addCardinalMarker(text, x, y, z) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 280;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(12, 19, 36, 0.85)';
+      ctx.roundRect(8, 8, 264, 80, 20);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 140, 50);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+      sprite.position.set(x, y, z);
+      sprite.scale.set(4.6, 1.6, 1);
+      campingScene.add(sprite);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-3. 실제 적경/적위(RA/Dec) -> 북위 35°N 사천 천구 좌표계 구축
+    // -------------------------------------------------------------------------
+    function buildCelestialSphere() {
+      // Three.js 월드 좌표: -Z = 북(0°), +X = 동(90°), +Z = 남(180°), -X = 서(270°), +Y = 천정(90°)
+      // 천구의 북극은 북쪽(-Z) 지평선 위 35° 고도에 위치
+      const polePivot = new THREE.Group();
+      polePivot.rotation.x = -(Math.PI / 2 - LATITUDE_RAD);
+      campingScene.add(polePivot);
+
+      celestialSphereGroup = new THREE.Group();
+      polePivot.add(celestialSphereGroup);
+
+      // 배경 미세 별 1,500개
+      const bgStarGeo = new THREE.BufferGeometry();
+      const bgPositions = [];
+      const bgColors = [];
+      for (let i = 0; i < 1500; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2 * Math.PI * u;
+        const phi = Math.acos(2 * v - 1);
+        const r = SKY_RADIUS * 0.99;
+        bgPositions.push(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.sin(theta)
+        );
+        const b = 0.35 + Math.random() * 0.65;
+        bgColors.push(b, b, b * (0.9 + Math.random() * 0.1));
+      }
+      bgStarGeo.setAttribute('position', new THREE.Float32BufferAttribute(bgPositions, 3));
+      bgStarGeo.setAttribute('color', new THREE.Float32BufferAttribute(bgColors, 3));
+      celestialSphereGroup.add(
+        new THREE.Points(bgStarGeo, new THREE.PointsMaterial({ size: 1.7, vertexColors: true, transparent: true, opacity: 0.85 }))
+      );
+
+      // 별자리 선용 항성 좌표 맵
+      const starPosMap = {};
+      EXTRA_CONSTELLATION_STARS.forEach(star => {
+        const pos = equatorialToLocalSphere(star.ra, star.dec, SKY_RADIUS * 0.97);
+        starPosMap[star.id] = pos;
+
+        const size = Math.max(2.2, (4.0 - star.mag) * 1.7);
+        const tex = createCelestialVisualTexture(star.color, 'star');
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending })
+        );
+        sprite.position.copy(pos);
+        sprite.scale.set(size * 3.0, size * 3.0, 1);
+        celestialSphereGroup.add(sprite);
+      });
+
+      // 18개 촬영 가능 목표 천체 배치
+      targetMeshes = [];
+      starLabelObjects = [];
+
+      OBSERVABLE_TARGETS.forEach(target => {
+        const pos = equatorialToLocalSphere(target.raHours, target.decDeg, SKY_RADIUS * 0.96);
+        starPosMap[target.id] = pos;
+
+        const tex = createCelestialVisualTexture(target.color, target.visualType);
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending })
+        );
+        sprite.position.copy(pos);
+        const scaleVal = target.visualType === 'star' || target.visualType === 'double_star' ? 11 : 18;
+        sprite.scale.set(scaleVal, scaleVal, 1);
+        sprite.userData = target;
+        celestialSphereGroup.add(sprite);
+        targetMeshes.push(sprite);
+
+        starLabelObjects.push({
+          name: target.name.split(' (')[0],
+          localPos: pos,
+          tier: target.requiredTier
+        });
+      });
+
+      // 별자리 연결선
+      const linePoints = [];
+      CONSTELLATION_LINES.forEach(([idA, idB]) => {
+        if (starPosMap[idA] && starPosMap[idB]) {
+          linePoints.push(starPosMap[idA], starPosMap[idB]);
+        }
+      });
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
+      const linesMesh = new THREE.LineSegments(lineGeo, lineMat);
+      linesMesh.name = 'constellationLines';
+      celestialSphereGroup.add(linesMesh);
+
+      // 낮(Day) 태양 구체
+      const sunPos = equatorialToLocalSphere(18.0, -20.5, SKY_RADIUS * 0.94);
+      sunMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(18, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      sunMesh.position.copy(sunPos);
+      sunMesh.visible = false;
+      celestialSphereGroup.add(sunMesh);
+    }
+
+    function equatorialToLocalSphere(raHours, decDeg, radius) {
+      const decRad = THREE.MathUtils.degToRad(decDeg);
+      const hourAngleRad = THREE.MathUtils.degToRad((JAN_INITIAL_LST_HOURS - raHours) * 15);
+      const y = radius * Math.sin(decRad);
+      const rProj = radius * Math.cos(decRad);
+      const x = -rProj * Math.sin(hourAngleRad);
+      const z = -rProj * Math.cos(hourAngleRad);
+      return new THREE.Vector3(x, y, z);
+    }
+
+    // 천체별 고해상도 절차적 캔버스 텍스처 생성 (성운, 성단, 은하, 쌍성 등)
+    function createCelestialVisualTexture(hexColor, type) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      const cx = 128, cy = 128;
+
+      if (type === 'M42') {
+        // 오리온 대성운 + 트라페지움 4중성
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.35);
+        const g1 = ctx.createRadialGradient(0, 0, 5, 0, 0, 112);
+        g1.addColorStop(0, '#ffffff');
+        g1.addColorStop(0.22, '#f472b6');
+        g1.addColorStop(0.55, 'rgba(168, 85, 247, 0.45)');
+        g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g1;
+        ctx.scale(1.3, 0.85);
+        ctx.beginPath();
+        ctx.arc(0, 0, 112, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 중심 트라페지움 별 4개
+        [[-6, -4], [6, -5], [-4, 6], [7, 5]].forEach(([dx, dy]) => {
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy + dy, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'M45') {
+        // 플레이아데스 성단 (좀생이별)
+        const bgGrad = ctx.createRadialGradient(cx, cy, 5, cx, cy, 115);
+        bgGrad.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+        bgGrad.addColorStop(0.6, 'rgba(14, 165, 233, 0.18)');
+        bgGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        const sisters = [
+          [128, 128, 17], [92, 102, 14], [156, 108, 15],
+          [108, 156, 14], [150, 154, 13], [76, 134, 11], [172, 136, 12]
+        ];
+        sisters.forEach(([sx, sy, sr]) => {
+          const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr * 1.8);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.35, '#bae6fd');
+          g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'Hyades') {
+        // 히아데스 V자 산개성단
+        const vStars = [
+          [75, 85], [95, 115], [128, 155], [160, 115], [180, 82],
+          [110, 105], [145, 102], [128, 125]
+        ];
+        vStars.forEach(([sx, sy]) => {
+          const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, 18);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.35, '#fde68a');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'M31') {
+        // 안드로메다 은하
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(0.65);
+        ctx.scale(1.65, 0.52);
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 105);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.22, '#fef08a');
+        g.addColorStop(0.55, 'rgba(148, 163, 184, 0.42)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 105, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (type === 'Rosette') {
+        // 장미 성운 (중앙 빈 고리형 붉은 발광 성운)
+        const g = ctx.createRadialGradient(cx, cy, 24, cx, cy, 108);
+        g.addColorStop(0, 'rgba(15, 23, 42, 0.2)');
+        g.addColorStop(0.35, 'rgba(244, 63, 94, 0.72)');
+        g.addColorStop(0.75, 'rgba(225, 29, 72, 0.35)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 중앙 산개성단 NGC 2244 별들
+        [[-10, -8], [12, -6], [0, 10], [-8, 8], [10, 9]].forEach(([dx, dy]) => {
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy + dy, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'M1') {
+        // 게 성운 (필라멘트 초신성 잔해)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.5);
+        ctx.scale(1.35, 0.85);
+        const g = ctx.createRadialGradient(0, 0, 5, 0, 0, 92);
+        g.addColorStop(0, '#ecfeff');
+        g.addColorStop(0.35, '#22d3ee');
+        g.addColorStop(0.7, 'rgba(244, 114, 182, 0.35)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (type === 'M104') {
+        // 솜브레로 은하 (밝은 팽대부 + 어두운 적도 먼지 띠)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.18);
+        ctx.scale(1.55, 0.65);
+        const g = ctx.createRadialGradient(0, 0, 5, 0, 0, 102);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.32, '#fde047');
+        g.addColorStop(0.68, 'rgba(251, 191, 36, 0.35)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 102, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.85)';
+        ctx.fillRect(-98, 6, 196, 13);
+        ctx.restore();
+      } else if (type === 'IC434') {
+        // 말머리 성운 (붉은 방출성운 배경 위 검은 말머리 암흑성운)
+        const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 112);
+        g.addColorStop(0, 'rgba(244, 63, 94, 0.85)');
+        g.addColorStop(0.65, 'rgba(190, 18, 60, 0.42)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // 암흑 성운 말머리 실루엣
+        ctx.fillStyle = '#070913';
+        ctx.beginPath();
+        ctx.moveTo(105, 175);
+        ctx.lineTo(112, 115);
+        ctx.quadraticCurveTo(110, 88, 132, 85);
+        ctx.lineTo(156, 98);
+        ctx.lineTo(150, 114);
+        ctx.lineTo(134, 116);
+        ctx.lineTo(144, 175);
+        ctx.closePath();
+        ctx.fill();
+      } else if (type === 'M33') {
+        // 삼각형자리 은하 (나선팔)
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 102);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.28, '#93c5fd');
+        g.addColorStop(0.65, 'rgba(59, 130, 246, 0.3)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'M43') {
+        // M43 성운
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 85);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.35, '#fda4af');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 85, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'double_star') {
+        // 쌍둥이자리 폴룩스 & 카스토르
+        const g1 = ctx.createRadialGradient(104, 128, 2, 104, 128, 45);
+        g1.addColorStop(0, '#ffffff');
+        g1.addColorStop(0.3, '#fed7aa');
+        g1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g1;
+        ctx.beginPath();
+        ctx.arc(104, 128, 45, 0, Math.PI * 2);
+        ctx.fill();
+
+        const g2 = ctx.createRadialGradient(154, 118, 2, 154, 118, 40);
+        g2.addColorStop(0, '#ffffff');
+        g2.addColorStop(0.3, '#bae6fd');
+        g2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath();
+        ctx.arc(154, 118, 40, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 일반 항성
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 115);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.25, hexColor);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+      }
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // =========================================================================
+    // 5. 집(Home) 4단계 망원경 상점 & 조립 UI 제어
+    // =========================================================================
+    function startGame() {
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('main-hud').classList.remove('hidden');
+      state.started = true;
+      updateDeviceModeUI();
+      renderTelescopeShop();
+      enterHomeScene();
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-msg');
+      text.textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 3000);
+    }
+
+    function updateCoinsUI() {
+      document.getElementById('coin-display').textContent = state.coins.toLocaleString();
+      renderTelescopeShop();
+    }
+
+    function renderTelescopeShop() {
+      const grid = document.getElementById('telescope-shop-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      TELESCOPES.forEach((scope, idx) => {
+        const isPurchased = state.purchased[scope.id];
+        const step = state.assemblyProgress[scope.id];
+        const isEquipped = state.equippedId === scope.id;
+        // 이전 단계 망원경을 구매·조립했는지 확인
+        const prevScope = idx > 0 ? TELESCOPES[idx - 1] : null;
+        const prevUnlocked = !prevScope || (state.purchased[prevScope.id] && state.assemblyProgress[prevScope.id] === 3);
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-2.5 border flex flex-col justify-between transition ${
+          isEquipped
+            ? 'bg-sky-950/75 border-sky-400 shadow-lg shadow-sky-500/20'
+            : 'bg-slate-900/80 border-slate-700/70'
+        }`;
+
+        let actionBtnHtml = '';
+        if (!isPurchased) {
+          if (!prevUnlocked) {
+            actionBtnHtml = `<button disabled class="w-full py-1.5 rounded-xl bg-slate-800 text-slate-500 text-xs font-bold">🔒 이전 단계 필요</button>`;
+          } else {
+            const canAfford = state.coins >= scope.price;
+            actionBtnHtml = `<button onclick="buyTelescope('${scope.id}')" ${canAfford ? '' : 'disabled'} class="w-full py-1.5 rounded-xl ${
+              canAfford ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold'
+            } text-xs transition">🛒 구매 (${scope.price.toLocaleString()})</button>`;
+          }
+        } else if (step < 3) {
+          actionBtnHtml = `<button onclick="openAssemblyModal('${scope.id}')" class="w-full py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs animate-pulse">🔧 조립하기 (${step}/3)</button>`;
+        } else if (isEquipped) {
+          actionBtnHtml = `<button disabled class="w-full py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 font-black text-xs">✅ 현재 장착됨</button>`;
+        } else {
+          actionBtnHtml = `<button onclick="equipTelescope('${scope.id}')" class="w-full py-1.5 rounded-xl glass-btn text-sky-300 font-bold text-xs">🔭 이 망원경 장착</button>`;
+        }
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-0.5">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">${scope.tier}단계 · ${scope.aperture}</span>
+              ${isEquipped ? '<span class="text-[10px] text-emerald-400 font-bold">장착중</span>' : ''}
+            </div>
+            <div class="font-black text-xs sm:text-sm text-white truncate">${scope.name}</div>
+            <p class="text-[11px] text-slate-300 leading-snug mt-1 mb-2 line-clamp-2">${scope.unlockSummary}</p>
+          </div>
+          ${actionBtnHtml}
+        `;
+        grid.appendChild(card);
+      });
+
+      const equippedSpec = TELESCOPES.find(t => t.id === state.equippedId);
+      const eqName = equippedSpec ? equippedSpec.name : '없음';
+      document.getElementById('home-equipped-name').textContent = eqName;
+      document.getElementById('equipped-scope-badge').textContent = equippedSpec ? equippedSpec.shortName : '미장착';
+      document.getElementById('camping-scope-label').textContent = equippedSpec ? equippedSpec.shortName : '보그 65';
+    }
+
+    function buyTelescope(scopeId) {
+      const spec = TELESCOPES.find(t => t.id === scopeId);
+      if (!spec || state.purchased[scopeId]) return;
+      if (state.coins < spec.price) {
+        showToast('코인이 부족합니다! 캠핑장에서 천체 사진을 촬영해 코인을 모아보세요.');
+        return;
+      }
+      state.coins -= spec.price;
+      state.purchased[scopeId] = true;
+      updateCoinsUI();
+      showToast(`🛒 [${spec.name}] 구매 완료! (-${spec.price.toLocaleString()} 코인)`);
+      openAssemblyModal(scopeId);
+    }
+
+    function openAssemblyModal(scopeId) {
+      const spec = TELESCOPES.find(t => t.id === scopeId);
+      if (!spec) return;
+      state.assemblingId = scopeId;
+      const curStep = state.assemblyProgress[scopeId];
+
+      document.getElementById('assembly-modal-title').textContent = `🔧 ${spec.name} 조립 및 파인더 정렬`;
+      document.getElementById('assembly-modal-subtitle').textContent = `${spec.aperture} 망원경의 부품을 순서대로 조립하세요.`;
+
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById(`step-title-${i}`).textContent = spec.steps[i - 1][0];
+        document.getElementById(`step-desc-${i}`).textContent = spec.steps[i - 1][1];
+
+        const btn = document.getElementById(`step-btn-${i}`);
+        const status = document.getElementById(`step-status-${i}`);
+        if (i <= curStep) {
+          btn.disabled = true;
+          status.textContent = '완료 ✔';
+          status.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+        } else if (i === curStep + 1) {
+          btn.disabled = false;
+          status.textContent = '조립하기';
+          status.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300';
+        } else {
+          btn.disabled = true;
+          status.textContent = '대기 중';
+          status.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-400';
+        }
+      }
+
+      if (curStep === 3) {
+        document.getElementById('assembly-complete-box').classList.remove('hidden');
+        document.getElementById('btn-go-camping-from-modal').classList.remove('hidden');
+      } else {
+        document.getElementById('assembly-complete-box').classList.add('hidden');
+        document.getElementById('btn-go-camping-from-modal').classList.add('hidden');
+      }
+
+      refresh3DTelescopeModels();
+      document.getElementById('assembly-modal').classList.remove('hidden');
+      document.getElementById('assembly-modal').classList.add('flex');
+    }
+
+    function closeAssemblyModal() {
+      document.getElementById('assembly-modal').classList.add('hidden');
+      document.getElementById('assembly-modal').classList.remove('flex');
+    }
+
+    function assemblePart(step) {
+      const scopeId = state.assemblingId;
+      if (!scopeId || step !== state.assemblyProgress[scopeId] + 1) return;
+
+      state.assemblyProgress[scopeId] = step;
+      if (step === 3) {
+        state.equippedId = scopeId;
+      }
+      renderTelescopeShop();
+      openAssemblyModal(scopeId);
+    }
+
+    function equipTelescope(scopeId) {
+      if (state.assemblyProgress[scopeId] < 3) return;
+      state.equippedId = scopeId;
+      renderTelescopeShop();
+      refresh3DTelescopeModels();
+      const spec = TELESCOPES.find(t => t.id === scopeId);
+      showToast(`🔭 [${spec.name}] 망원경을 장착했습니다!`);
+    }
+
+    // =========================================================================
+    // 6. 장면 전환 (집 <-> 사천 5901 캠핑장) 및 관측 조작
+    // =========================================================================
+    function toggleDeviceMode() {
+      state.isMobileMode = !state.isMobileMode;
+      updateDeviceModeUI();
+      showToast(state.isMobileMode ? '📱 모바일 터치 모드로 전환되었습니다.' : '💻 PC 키보드 모드로 전환되었습니다.');
+    }
+
+    function updateDeviceModeUI() {
+      const icon = document.getElementById('device-mode-icon');
+      const text = document.getElementById('device-mode-text');
+      const dpad = document.getElementById('mobile-dpad');
+      const dpadLabel = document.getElementById('dpad-label');
+
+      if (state.isMobileMode) {
+        icon.textContent = '📱';
+        text.textContent = '모바일';
+        dpad.classList.remove('hidden');
+        dpadLabel.textContent = state.scene === 'home' ? '방 안 이동' : '망원경 방향';
+      } else {
+        icon.textContent = '💻';
+        text.textContent = 'PC';
+        dpad.classList.add('hidden');
+      }
+    }
+
+    function toggleLocation() {
+      if (state.scene === 'home') {
+        if (!state.equippedId) {
+          showToast('⚠️ 먼저 집에서 망원경을 구매하고 3단계 조립을 완료해야 캠핑장으로 갈 수 있습니다!');
+          return;
+        }
+        enterCampingScene();
+      } else {
+        enterHomeScene();
+      }
+    }
+
+    function enterHomeScene() {
+      state.scene = 'home';
+      state.eyepieceMode = false;
+      state.zoomLevel = 1;
+      camera.fov = 60;
+      camera.rotation.z = 0;
+      camera.updateProjectionMatrix();
+
+      document.getElementById('eyepiece-overlay').style.display = 'none';
+      document.getElementById('sky-labels-layer').innerHTML = '';
+      document.getElementById('location-badge').textContent = '🏠 우리 집';
+      document.getElementById('btn-switch-location').textContent = '⛺ 사천 5901 캠핑장';
+      document.getElementById('camping-sub-hud').classList.add('hidden');
+      document.getElementById('finder-scope-hud').classList.add('hidden');
+      document.getElementById('camping-ui-panel').classList.add('hidden');
+      document.getElementById('home-ui-panel').classList.remove('hidden');
+      updateDeviceModeUI();
+      renderTelescopeShop();
+      refresh3DTelescopeModels();
+    }
+
+    function enterCampingScene() {
+      state.scene = 'camping';
+      refresh3DTelescopeModels();
+      document.getElementById('location-badge').textContent = '⛺ 사천 5901 캠핑장';
+      document.getElementById('btn-switch-location').textContent = '🏠 집으로 (상점/업그레이드)';
+      document.getElementById('home-ui-panel').classList.add('hidden');
+      document.getElementById('camping-sub-hud').classList.remove('hidden');
+      document.getElementById('finder-scope-hud').classList.remove('hidden');
+      document.getElementById('camping-ui-panel').classList.remove('hidden');
+      updateDeviceModeUI();
+      setTimeOfDay(state.timeOfDay);
+      const spec = TELESCOPES.find(t => t.id === state.equippedId);
+      showToast(`⛺ [${spec.name}] 장착 완료! 우측 상단 파인더 스코프로 천체를 찾아보세요.`);
+    }
+
+    function setTimeOfDay(mode) {
+      state.timeOfDay = mode;
+      state.rotationDeg = 0;
+
+      const dayBtn = document.getElementById('btn-set-day');
+      const nightBtn = document.getElementById('btn-set-night');
+      const lines = celestialSphereGroup.getObjectByName('constellationLines');
+
+      if (mode === 'day') {
+        dayBtn.className = 'px-2.5 py-0.5 rounded-lg font-bold transition bg-amber-400 text-slate-950';
+        nightBtn.className = 'px-2.5 py-0.5 rounded-lg font-bold transition bg-slate-800 text-slate-300';
+        skyDomeMesh.material.color.setHex(0x38bdf8);
+        ambientCampingLight.intensity = 1.25;
+        campingLight.intensity = 1.15;
+        sunMesh.visible = true;
+        if (lines) lines.visible = false;
+        targetMeshes.forEach(m => m.visible = false);
+      } else {
+        nightBtn.className = 'px-2.5 py-0.5 rounded-lg font-bold transition bg-indigo-600 text-white';
+        dayBtn.className = 'px-2.5 py-0.5 rounded-lg font-bold transition bg-slate-800 text-slate-300';
+        skyDomeMesh.material.color.setHex(0x030714);
+        ambientCampingLight.intensity = 0.42;
+        campingLight.intensity = 0.35;
+        sunMesh.visible = false;
+        if (lines) lines.visible = state.showLabels;
+        targetMeshes.forEach(m => m.visible = true);
+      }
+    }
+
+    function fastForwardRotation(deg) {
+      state.rotationDeg += deg;
+      if (state.rotationDeg >= 180) {
+        state.rotationDeg = 0;
+        showToast(`🔄 자전이 180° 완료되어 ${state.timeOfDay === 'day' ? '낮' : '밤'}의 첫 상태로 돌아왔습니다!`);
+      }
+    }
+
+    function toggleConstellationLabels() {
+      state.showLabels = !state.showLabels;
+      document.getElementById('btn-toggle-labels').textContent = `✨ 별자리 선/이름: ${state.showLabels ? 'ON' : 'OFF'}`;
+      const lines = celestialSphereGroup.getObjectByName('constellationLines');
+      if (lines) lines.visible = state.showLabels && state.timeOfDay === 'night';
+    }
+
+    function toggleSlewSpeed() {
+      state.fineSlew = !state.fineSlew;
+      const btn = document.getElementById('btn-speed-toggle');
+      btn.textContent = state.fineSlew ? '🐢 미세조절: ON' : '🐢 미세조절: OFF';
+      if (state.fineSlew) btn.classList.add('border-sky-400', 'text-sky-300');
+      else btn.classList.remove('border-sky-400', 'text-sky-300');
+    }
+
+    function toggleEyepieceMode() {
+      state.eyepieceMode = !state.eyepieceMode;
+      const btn = document.getElementById('btn-toggle-eyepiece');
+      const overlay = document.getElementById('eyepiece-overlay');
+
+      if (state.eyepieceMode) {
+        if (state.zoomLevel === 1) state.zoomLevel = 2.5;
+        btn.classList.replace('bg-indigo-600', 'bg-rose-600');
+        btn.textContent = '👁️ 접안렌즈 해제';
+        overlay.style.display = 'block';
+      } else {
+        state.zoomLevel = 1;
+        btn.classList.replace('bg-rose-600', 'bg-indigo-600');
+        btn.textContent = '👁️ 접안렌즈 (반전)';
+        overlay.style.display = 'none';
+      }
+      updateCameraProjection();
+    }
+
+    function cycleZoom() {
+      const spec = TELESCOPES.find(t => t.id === state.equippedId) || TELESCOPES[0];
+      if (!state.eyepieceMode) {
+        state.zoomLevel = 2.5;
+        toggleEyepieceMode();
+      } else if (state.zoomLevel < spec.maxZoom) {
+        state.zoomLevel = spec.maxZoom;
+      } else {
+        state.zoomLevel = 2.5;
+      }
+      updateCameraProjection();
+      showToast(`🔍 배율 조절: ${Math.round(state.zoomLevel * 12)}배`);
+    }
+
+    function updateCameraProjection() {
+      camera.fov = 60 / state.zoomLevel;
+      camera.updateProjectionMatrix();
+      document.getElementById('zoom-display').textContent = state.zoomLevel === 1 ? '1x (육안)' : `${Math.round(state.zoomLevel * 12)}x`;
+    }
+
+    // =========================================================================
+    // 7. 파인더 스코프(6×30) 실시간 렌더링 & 접안렌즈 구경 등급별 정밀 뷰
+    // =========================================================================
+    function renderFinderScope(lookDir) {
+      const canvas = document.getElementById('finder-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.timeOfDay !== 'night') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(0, 0, w, h);
+        return;
+      }
+
+      // 파인더 광시야 (약 14도 반경 내 천체 투영)
+      const finderRadiusDeg = 14.0;
+      const worldUp = new THREE.Vector3(0, 1, 0);
+      const rightAxis = new THREE.Vector3().crossVectors(lookDir, worldUp).normalize();
+      if (rightAxis.lengthSq() < 0.001) rightAxis.set(1, 0, 0);
+      const upAxis = new THREE.Vector3().crossVectors(rightAxis, lookDir).normalize();
+
+      celestialSphereGroup.updateMatrixWorld();
+
+      // 보조 별 그리기
+      EXTRA_CONSTELLATION_STARS.forEach(star => {
+        const localPos = equatorialToLocalSphere(star.ra, star.dec, SKY_RADIUS * 0.97);
+        const worldPos = localPos.applyMatrix4(celestialSphereGroup.matrixWorld);
+        if (worldPos.y < 0) return;
+
+        const dir = worldPos.clone().sub(camera.position).normalize();
+        const angleDeg = THREE.MathUtils.radToDeg(lookDir.angleTo(dir));
+        if (angleDeg <= finderRadiusDeg) {
+          const dx = dir.dot(rightAxis);
+          const dy = dir.dot(upAxis);
+          const scale = (w * 0.48) / Math.sin(THREE.MathUtils.degToRad(finderRadiusDeg));
+          const px = cx + dx * scale;
+          const py = cy - dy * scale;
+
+          ctx.fillStyle = star.color;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.5, 3.8 - star.mag * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // 18개 목표 천체 파인더 표시 및 가장 가까운 목표 안내 화살표
+      let nearestInFinder = null;
+      let minAngle = 999;
+
+      targetMeshes.forEach(sprite => {
+        const worldPos = new THREE.Vector3();
+        sprite.getWorldPosition(worldPos);
+        if (worldPos.y < 0) return;
+
+        const dir = worldPos.clone().sub(camera.position).normalize();
+        const angleDeg = THREE.MathUtils.radToDeg(lookDir.angleTo(dir));
+
+        if (angleDeg < minAngle) {
+          minAngle = angleDeg;
+          nearestInFinder = { data: sprite.userData, angleDeg, dir };
+        }
+
+        if (angleDeg <= finderRadiusDeg) {
+          const dx = dir.dot(rightAxis);
+          const dy = dir.dot(upAxis);
+          const scale = (w * 0.48) / Math.sin(THREE.MathUtils.degToRad(finderRadiusDeg));
+          const px = cx + dx * scale;
+          const py = cy - dy * scale;
+
+          const t = sprite.userData;
+          ctx.fillStyle = t.color;
+          ctx.beginPath();
+          ctx.arc(px, py, t.visualType === 'star' ? 3.5 : 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 파인더 내 조준 링
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(px, py, 9, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(t.id, px + 11, py + 3);
+        }
+      });
+
+      // 파인더 십자선 (Reticle)
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, 8); ctx.lineTo(cx, h - 8);
+      ctx.moveTo(8, cy); ctx.lineTo(w - 8, cy);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 파인더 하단 힌트
+      const hintEl = document.getElementById('finder-hint-text');
+      if (nearestInFinder && nearestInFinder.angleDeg <= finderRadiusDeg) {
+        hintEl.textContent = `근접: ${nearestInFinder.data.name.split(' (')[0]} (${nearestInFinder.angleDeg.toFixed(1)}°)`;
+      } else if (nearestInFinder) {
+        hintEl.textContent = `가장 가까움: ${nearestInFinder.data.id} (${Math.round(nearestInFinder.angleDeg)}°)`;
+      }
+    }
+
+    // 접안렌즈 중앙 고해상도 캔버스 렌더링 (구경 부족 시 흐릿함 표현 + 상하좌우 반전)
+    function renderEyepieceDetail() {
+      const canvas = document.getElementById('eyepiece-detail-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!state.eyepieceMode || state.timeOfDay !== 'night' || !currentHoveredTarget) return;
+
+      const equippedSpec = TELESCOPES.find(t => t.id === state.equippedId) || TELESCOPES[0];
+      const canResolve = equippedSpec.tier >= currentHoveredTarget.requiredTier;
+
+      ctx.save();
+      ctx.translate(210, 210);
+      ctx.rotate(Math.PI); // 굴절식/반사식 모두 도립상(180도 상하좌우 반전) 적용!
+      ctx.translate(-210, -210);
+
+      if (canResolve) {
+        // 선명한 심우주 천체 묘사
+        const tex = createCelestialVisualTexture(currentHoveredTarget.color, currentHoveredTarget.visualType);
+        ctx.drawImage(tex.image, 55, 55, 310, 310);
+      } else {
+        // 구경 부족 시 희미한 얼룩만 보임
+        const g = ctx.createRadialGradient(210, 210, 4, 210, 210, 75);
+        g.addColorStop(0, 'rgba(148, 163, 184, 0.22)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(210, 210, 75, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 8. 천체 사진 촬영 (+1,000 코인) 및 도감/관측 가이드 모달
+    // =========================================================================
+    function captureAstroPhoto() {
+      if (state.timeOfDay !== 'night') {
+        showToast('☀️ 낮에는 천체를 촬영할 수 없습니다! 상단의 [🌙 밤] 버튼을 눌러주세요.');
+        return;
+      }
+
+      if (!currentHoveredTarget) {
+        showToast('🎯 파인더 십자선 중앙에 천체를 맞춘 뒤 촬영 버튼을 눌러주세요!');
+        return;
+      }
+
+      const target = currentHoveredTarget;
+      const equippedSpec = TELESCOPES.find(t => t.id === state.equippedId) || TELESCOPES[0];
+
+      // 망원경 등급(구경) 검증!
+      if (equippedSpec.tier < target.requiredTier) {
+        const reqSpec = TELESCOPES.find(t => t.tier === target.requiredTier);
+        showToast(`⚠️ 구경 부족! [${target.name}] 관측·촬영에는 [${reqSpec.name}] 이상이 필요합니다.`);
+        return;
+      }
+
+      const isFirstTime = !state.capturedPhotos[target.id];
+
+      // 도립상(180도 반전) 촬영본 이미지 생성
+      const snapCanvas = document.createElement('canvas');
+      snapCanvas.width = 256;
+      snapCanvas.height = 256;
+      const sctx = snapCanvas.getContext('2d');
+      sctx.fillStyle = '#030612';
+      sctx.fillRect(0, 0, 256, 256);
+
+      sctx.save();
+      sctx.translate(128, 128);
+      sctx.rotate(Math.PI);
+      sctx.translate(-128, -128);
+      const tex = createCelestialVisualTexture(target.color, target.visualType);
+      sctx.drawImage(tex.image, 18, 18, 220, 220);
+      sctx.restore();
+
+      const dataUrl = snapCanvas.toDataURL('image/png');
+
+      if (isFirstTime) {
+        state.coins += 1000;
+        updateCoinsUI();
+        state.capturedPhotos[target.id] = {
+          ...target,
+          image: dataUrl,
+          scopeName: equippedSpec.name
+        };
+        document.getElementById('photo-reward-badge').textContent = '🪙 +1,000 코인 획득!';
+        document.getElementById('photo-reward-badge').className = 'my-3 py-2 px-4 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-base';
+      } else {
+        document.getElementById('photo-reward-badge').textContent = '✅ 이미 도감에 등록된 천체입니다';
+        document.getElementById('photo-reward-badge').className = 'my-3 py-2 px-4 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold text-sm';
+      }
+
+      const count = Object.keys(state.capturedPhotos).length;
+      document.getElementById('album-count').textContent = `${count}/${OBSERVABLE_TARGETS.length}`;
+
+      document.getElementById('photo-title').textContent = `${target.name}`;
+      document.getElementById('photo-preview-img').src = dataUrl;
+      document.getElementById('photo-scope-caption').textContent = `${equippedSpec.name} 촬영 (도립상)`;
+      document.getElementById('photo-desc').textContent = target.desc;
+      document.getElementById('photo-result-modal').classList.remove('hidden');
+      document.getElementById('photo-result-modal').classList.add('flex');
+    }
+
+    function closePhotoModal() {
+      document.getElementById('photo-result-modal').classList.add('hidden');
+      document.getElementById('photo-result-modal').classList.remove('flex');
+    }
+
+    function openAlbumModal() {
+      const grid = document.getElementById('album-grid');
+      grid.innerHTML = '';
+
+      OBSERVABLE_TARGETS.forEach(item => {
+        const captured = state.capturedPhotos[item.id];
+        const reqScope = TELESCOPES.find(t => t.tier === item.requiredTier);
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border ${captured ? 'bg-slate-900/90 border-emerald-400/40' : 'bg-slate-900/45 border-slate-800'}`;
+
+        if (captured) {
+          card.innerHTML = `
+            <div class="flex items-center gap-3">
+              <img src="${captured.image}" class="w-16 h-16 rounded-full border-2 border-sky-400/50 bg-black shrink-0" />
+              <div>
+                <div class="text-[11px] text-emerald-400 font-bold">✔ 촬영 완료 (${captured.scopeName})</div>
+                <div class="font-black text-sm text-white">${item.name}</div>
+                <div class="text-xs text-slate-400">${item.constellation} · ${item.category}</div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">${item.desc}</p>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="flex items-center gap-3 opacity-70">
+              <div class="w-14 h-14 rounded-full border-2 border-dashed border-slate-600 flex items-center justify-center text-lg shrink-0">🔭</div>
+              <div>
+                <div class="text-[11px] text-amber-400 font-bold">미촬영 · 필요: ${reqScope.name}</div>
+                <div class="font-bold text-sm text-slate-200">${item.name}</div>
+                <div class="text-xs text-slate-400">${item.constellation} · ${item.category}</div>
+              </div>
+            </div>
+          `;
+        }
+        grid.appendChild(card);
+      });
+
+      document.getElementById('album-modal').classList.remove('hidden');
+      document.getElementById('album-modal').classList.add('flex');
+    }
+
+    function closeAlbumModal() {
+      document.getElementById('album-modal').classList.add('hidden');
+      document.getElementById('album-modal').classList.remove('flex');
+    }
+
+    // 실시간 좌표 가이드 모달 (각 천체의 현재 사천 하늘 방위각/고도 계산)
+    function openGuideModal() {
+      document.getElementById('guide-rot-text').textContent = `${state.rotationDeg.toFixed(1)}°`;
+      const list = document.getElementById('guide-list');
+      list.innerHTML = '';
+
+      celestialSphereGroup.updateMatrixWorld();
+
+      OBSERVABLE_TARGETS.forEach(target => {
+        const localPos = equatorialToLocalSphere(target.raHours, target.decDeg, SKY_RADIUS * 0.96);
+        const worldPos = localPos.applyMatrix4(celestialSphereGroup.matrixWorld);
+
+        const r = worldPos.length();
+        const altDeg = THREE.MathUtils.radToDeg(Math.asin(worldPos.y / r));
+        // 월드 좌표: -Z=북(0°), +X=동(90°), +Z=남(180°), -X=서(270°)
+        let azDeg = THREE.MathUtils.radToDeg(Math.atan2(worldPos.x, -worldPos.z));
+        if (azDeg < 0) azDeg += 360;
+
+        const reqScope = TELESCOPES.find(t => t.tier === target.requiredTier);
+        const isCaptured = !!state.capturedPhotos[target.id];
+        const isAboveHorizon = altDeg > 2;
+
+        const row = document.createElement('div');
+        row.className = `p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+          isAboveHorizon ? 'bg-slate-900/85 border-slate-700' : 'bg-slate-950/60 border-slate-800/60 opacity-60'
+        }`;
+
+        row.innerHTML = `
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">${reqScope.shortName}</span>
+              <strong class="text-sm text-white">${target.name}</strong>
+              ${isCaptured ? '<span class="text-emerald-400 font-bold">✅ 촬영완료</span>' : ''}
+            </div>
+            <div class="text-slate-400 mt-0.5">${target.constellation} · ${target.category}</div>
+          </div>
+          <div class="text-right font-mono">
+            ${
+              isAboveHorizon
+                ? `<div class="text-amber-300 font-bold">방위각 ${Math.round(azDeg)}° (${getCardinalDirectionName(azDeg)}) / 고도 ${Math.round(altDeg)}°</div>
+                   <div class="text-[11px] text-emerald-300">현재 관측 가능!</div>`
+                : `<div class="text-slate-400">지평선 아래 (고도 ${Math.round(altDeg)}°)</div>
+                   <div class="text-[11px] text-sky-400">자전(+30° 버튼 등) 후 떠오름</div>`
+            }
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      document.getElementById('guide-modal').classList.remove('hidden');
+      document.getElementById('guide-modal').classList.add('flex');
+    }
+
+    function closeGuideModal() {
+      document.getElementById('guide-modal').classList.add('hidden');
+      document.getElementById('guide-modal').classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. 망원경의 원리 (굴절식 vs 반사식 광학 다이어그램)
+    // =========================================================================
+    function openPrincipleModal() {
+      document.getElementById('principle-modal').classList.remove('hidden');
+      document.getElementById('principle-modal').classList.add('flex');
+      drawOpticsDiagram();
+    }
+
+    function closePrincipleModal() {
+      document.getElementById('principle-modal').classList.add('hidden');
+      document.getElementById('principle-modal').classList.remove('flex');
+    }
+
+    function setOpticsType(type) {
+      state.opticsTab = type;
+      const tRef = document.getElementById('tab-refractor');
+      const tFlc = document.getElementById('tab-reflector');
+      const exp = document.getElementById('optics-explanation');
+
+      if (type === 'refractor') {
+        tRef.className = 'px-3.5 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs sm:text-sm';
+        tFlc.className = 'px-3.5 py-1.5 rounded-xl glass-btn text-slate-200 font-bold text-xs sm:text-sm';
+        exp.innerHTML = '<strong>굴절망원경 (보그 65 · 셀레스트론 80AZ/102AZ)</strong>은 볼록렌즈(대물렌즈)로 별빛을 굴절시켜 초점에 모은 뒤, 접안렌즈로 확대합니다. 빛이 초점을 지나 교차하므로 <strong>상하좌우가 반전(도립상)</strong>됩니다.';
+      } else {
+        tFlc.className = 'px-3.5 py-1.5 rounded-xl bg-purple-500 text-slate-950 font-bold text-xs sm:text-sm';
+        tRef.className = 'px-3.5 py-1.5 rounded-xl glass-btn text-slate-200 font-bold text-xs sm:text-sm';
+        exp.innerHTML = '<strong>반사망원경 (돕소니안 8인치)</strong>은 경통 바닥의 <strong>오목 반사경(주경)</strong>이 별빛을 반사해 모으고, 사경이 빛을 옆쪽 접안렌즈로 꺾어 줍니다. 거울을 크게 만들기 쉬워 어두운 은하와 성운 관측에 최고입니다.';
+      }
+      drawOpticsDiagram();
+    }
+
+    function drawOpticsDiagram() {
+      const canvas = document.getElementById('optics-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cy = h / 2;
+
+      const fEyepiece = Number(document.getElementById('eyepiece-focal-slider').value);
+      const fObjective = 220;
+      const mag = (fObjective / fEyepiece).toFixed(1);
+      document.getElementById('optics-mag-text').textContent = `배율: 약 ${mag}배`;
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(10, cy);
+      ctx.lineTo(w - 10, cy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (state.opticsTab === 'refractor') {
+        const objX = 140;
+        const focalX = objX + fObjective;
+        const eyeX = focalX + fEyepiece;
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(objX, cy, 12, 70, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.strokeStyle = '#34d399';
+        ctx.beginPath();
+        ctx.ellipse(eyeX, cy, 8, 40, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(focalX, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('초점(F)', focalX - 18, cy + 20);
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(20, cy - 42);
+        ctx.lineTo(objX, cy - 42);
+        ctx.lineTo(focalX, cy);
+        ctx.lineTo(eyeX, cy + (42 * fEyepiece) / fObjective);
+        ctx.lineTo(w - 20, cy + 52);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(20, cy + 42);
+        ctx.lineTo(objX, cy + 42);
+        ctx.lineTo(focalX, cy);
+        ctx.lineTo(eyeX, cy - (42 * fEyepiece) / fObjective);
+        ctx.lineTo(w - 20, cy - 52);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText('대물렌즈 (볼록)', objX - 42, 22);
+        ctx.fillText('접안렌즈', eyeX - 24, 22);
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('▼ 상하좌우 반전 (도립상)', w - 148, h - 14);
+      } else {
+        // 뉴턴식 반사망원경 광선도
+        const mirrorX = 500;
+        const secMirrorX = 240;
+
+        // 오목 주경 (우측)
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(mirrorX - 25, cy, 85, -0.45 * Math.PI, 0.45 * Math.PI);
+        ctx.stroke();
+
+        // 평면 사경 (45도 기울어짐)
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(secMirrorX - 16, cy - 16);
+        ctx.lineTo(secMirrorX + 16, cy + 16);
+        ctx.stroke();
+
+        // 상단 접안렌즈
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(secMirrorX, 34, 34, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 입사 광선 -> 오목거울 반사 -> 사경 반사 -> 상단 접안렌즈
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(30, cy - 52);
+        ctx.lineTo(mirrorX + 52, cy - 52);
+        ctx.lineTo(secMirrorX, cy);
+        ctx.lineTo(secMirrorX - 10, 14);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(30, cy + 52);
+        ctx.lineTo(mirrorX + 52, cy + 52);
+        ctx.lineTo(secMirrorX, cy);
+        ctx.lineTo(secMirrorX + 10, 14);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('오목 주경 (203mm)', mirrorX - 10, h - 16);
+        ctx.fillText('평면 사경', secMirrorX - 26, cy + 36);
+        ctx.fillText('접안렌즈', secMirrorX + 42, 38);
+      }
+    }
+
+    // =========================================================================
+    // 10. 입력 처리 및 메인 애니메이션 루프
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+    });
+
+    function setVirtualKey(keyName, isPressed) {
+      if (keys.hasOwnProperty(keyName)) keys[keyName] = isPressed;
+    }
+
+    let isPointerDown = false;
+    let prevPointer = { x: 0, y: 0 };
+    document.getElementById('canvas-container').addEventListener('pointerdown', (e) => {
+      isPointerDown = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointerup', () => { isPointerDown = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isPointerDown || state.scene !== 'camping') return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+
+      const sensitivity = (state.fineSlew ? 0.06 : 0.18) / state.zoomLevel;
+      const invertSign = state.eyepieceMode ? -1 : 1;
+      state.telAzimuth = (state.telAzimuth - dx * sensitivity * invertSign + 360) % 360;
+      state.telAltitude = THREE.MathUtils.clamp(state.telAltitude + dy * sensitivity * invertSign, 2, 88);
+    });
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (state.scene === 'home') {
+        updateHomeLoop(dt);
+        renderer.render(homeScene, camera);
+      } else if (state.scene === 'camping') {
+        updateCampingLoop(dt);
+        renderer.render(campingScene, camera);
+      }
+    }
+
+    function updateHomeLoop(dt) {
+      const moveSpeed = 3.6 * dt;
+      let moved = false;
+
+      if (keys.ArrowUp) { state.playerPos.z -= moveSpeed; state.playerYaw = Math.PI; moved = true; }
+      if (keys.ArrowDown) { state.playerPos.z += moveSpeed; state.playerYaw = 0; moved = true; }
+      if (keys.ArrowLeft) { state.playerPos.x -= moveSpeed; state.playerYaw = -Math.PI / 2; moved = true; }
+      if (keys.ArrowRight) { state.playerPos.x += moveSpeed; state.playerYaw = Math.PI / 2; moved = true; }
+
+      state.playerPos.x = THREE.MathUtils.clamp(state.playerPos.x, -4.8, 4.8);
+      state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, -2.5, 4.8);
+
+      homePlayerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+      if (moved) homePlayerGroup.rotation.y = state.playerYaw;
+
+      camera.position.lerp(
+        new THREE.Vector3(state.playerPos.x * 0.6, 3.2, state.playerPos.z + 4.3),
+        0.1
+      );
+      camera.lookAt(state.playerPos.x * 0.7, 1.1, state.playerPos.z - 1.5);
+    }
+
+    function updateCampingLoop(dt) {
+      // 1. 지구의 자전(일주 운동): 1시간(3600초)에 360도 -> 초당 0.1도, 180도 도달 시 0도 리셋
+      state.rotationDeg += 0.1 * dt;
+      if (state.rotationDeg >= 180) {
+        state.rotationDeg = 0;
+        showToast(`🔄 자전이 180° 완료되어 ${state.timeOfDay === 'day' ? '낮' : '밤'}의 초기 상태로 돌아왔습니다!`);
+      }
+      document.getElementById('rotation-deg-display').textContent = `${state.rotationDeg.toFixed(1)}°`;
+      celestialSphereGroup.rotation.y = THREE.MathUtils.degToRad(state.rotationDeg);
+
+      // 2. 화살표 키로 고정된 망원경 지향 방향 조절
+      const baseSpeed = state.fineSlew ? 7.5 : 26.0;
+      const turnSpeed = (baseSpeed / state.zoomLevel) * dt;
+      const invertSign = state.eyepieceMode ? -1 : 1;
+
+      if (keys.ArrowLeft) state.telAzimuth = (state.telAzimuth - turnSpeed * invertSign + 360) % 360;
+      if (keys.ArrowRight) state.telAzimuth = (state.telAzimuth + turnSpeed * invertSign + 360) % 360;
+      if (keys.ArrowUp) state.telAltitude = THREE.MathUtils.clamp(state.telAltitude + turnSpeed * invertSign, 2, 88);
+      if (keys.ArrowDown) state.telAltitude = THREE.MathUtils.clamp(state.telAltitude - turnSpeed * invertSign, 2, 88);
+
+      camera.position.set(0, 1.65, 0);
+
+      const azRad = THREE.MathUtils.degToRad(state.telAzimuth);
+      const altRad = THREE.MathUtils.degToRad(state.telAltitude);
+
+      const lookDir = new THREE.Vector3(
+        Math.cos(altRad) * Math.sin(azRad),
+        Math.sin(altRad),
+        -Math.cos(altRad) * Math.cos(azRad)
+      );
+
+      camera.up.set(0, 1, 0);
+      camera.lookAt(camera.position.clone().add(lookDir));
+
+      if (state.eyepieceMode) {
+        camera.rotateZ(Math.PI); // 상하좌우 반전 (도립상)
+      }
+
+      const dirName = getCardinalDirectionName(state.telAzimuth);
+      document.getElementById('az-display').textContent = `${Math.round(state.telAzimuth)}° (${dirName})`;
+      document.getElementById('alt-display').textContent = `${Math.round(state.telAltitude)}°`;
+
+      checkTargetLock(lookDir);
+      renderFinderScope(lookDir);
+      renderEyepieceDetail();
+      updateSkyLabels();
+    }
+
+    function getCardinalDirectionName(az) {
+      if (az >= 337.5 || az < 22.5) return '북';
+      if (az < 67.5) return '북동';
+      if (az < 112.5) return '동';
+      if (az < 157.5) return '남동';
+      if (az < 202.5) return '남';
+      if (az < 247.5) return '남서';
+      if (az < 292.5) return '서';
+      return '북서';
+    }
+
+    function checkTargetLock(lookDir) {
+      const banner = document.getElementById('target-lock-banner');
+      const hudBox = document.getElementById('telescope-hud-box');
+      const epBadge = document.getElementById('eyepiece-status-badge');
+
+      if (state.timeOfDay !== 'night') {
+        currentHoveredTarget = null;
+        hudBox.classList.remove('target-locked');
+        banner.innerHTML = '☀️ 낮 하늘 관측 중 (밤하늘 관측은 상단 <strong>[🌙 밤]</strong> 클릭)';
+        return;
+      }
+
+      let bestTarget = null;
+      let minAngleDeg = 999;
+
+      celestialSphereGroup.updateMatrixWorld();
+
+      targetMeshes.forEach(sprite => {
+        const worldPos = new THREE.Vector3();
+        sprite.getWorldPosition(worldPos);
+        if (worldPos.y < 0) return;
+
+        const dirToStar = worldPos.clone().sub(camera.position).normalize();
+        const angleDeg = THREE.MathUtils.radToDeg(lookDir.angleTo(dirToStar));
+
+        const threshold = state.eyepieceMode ? 3.5 : 5.2;
+        if (angleDeg < threshold && angleDeg < minAngleDeg) {
+          minAngleDeg = angleDeg;
+          bestTarget = sprite.userData;
+        }
+      });
+
+      currentHoveredTarget = bestTarget;
+
+      if (bestTarget) {
+        const equippedSpec = TELESCOPES.find(t => t.id === state.equippedId) || TELESCOPES[0];
+        const canResolve = equippedSpec.tier >= bestTarget.requiredTier;
+        const reqSpec = TELESCOPES.find(t => t.tier === bestTarget.requiredTier);
+
+        hudBox.classList.add('target-locked');
+
+        if (canResolve) {
+          const capturedTag = state.capturedPhotos[bestTarget.id] ? '✅ 촬영됨' : '🪙 +1,000 코인!';
+          banner.innerHTML = `🎯 포착: <span class="text-sky-300">${bestTarget.name}</span> <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 ml-1">${capturedTag}</span>`;
+          epBadge.textContent = `🔭 ${bestTarget.name} (상하좌우 반전됨)`;
+          epBadge.className = 'px-3.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/60 text-emerald-200 text-xs sm:text-sm font-bold shadow-lg';
+        } else {
+          banner.innerHTML = `⚠️ 포착: <span class="text-slate-300">${bestTarget.name}</span> — <span class="text-rose-400">구경 부족! [${reqSpec.name}] 필요</span>`;
+          epBadge.textContent = `⚠️ 구경 부족! [${reqSpec.name}] 이상 필요`;
+          epBadge.className = 'px-3.5 py-1 rounded-full bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs sm:text-sm font-bold shadow-lg';
+        }
+      } else {
+        hudBox.classList.remove('target-locked');
+        banner.textContent = '🔭 파인더 스코프 십자선에 천체를 맞추고 [📷 촬영]을 눌러보세요!';
+        epBadge.textContent = '🔭 접안렌즈 시야 (도립상: 상하좌우 반전됨)';
+        epBadge.className = 'px-3.5 py-1 rounded-full bg-red-950/85 border border-red-500/50 text-red-200 text-xs sm:text-sm font-bold shadow-lg';
+      }
+    }
+
+    function updateSkyLabels() {
+      const layer = document.getElementById('sky-labels-layer');
+      if (!state.showLabels || state.timeOfDay !== 'night' || state.scene !== 'camping' || state.eyepieceMode) {
+        layer.innerHTML = '';
+        return;
+      }
+
+      let html = '';
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      starLabelObjects.forEach(item => {
+        const worldPos = item.localPos.clone().applyMatrix4(celestialSphereGroup.matrixWorld);
+        if (worldPos.y < 5) return;
+
+        const projected = worldPos.clone().project(camera);
+        if (projected.z > 1) return;
+
+        const x = (projected.x * 0.5 + 0.5) * width;
+        const y = (-projected.y * 0.5 + 0.5) * height;
+
+        if (x >= 20 && x <= width - 20 && y >= 70 && y <= height - 95) {
+          const tierColors = {
+            1: 'text-sky-200/90',
+            2: 'text-emerald-300 font-bold bg-slate-950/75 px-1.5 py-0.5 rounded border border-emerald-400/40',
+            3: 'text-amber-300 font-bold bg-slate-950/75 px-1.5 py-0.5 rounded border border-amber-400/40',
+            4: 'text-purple-300 font-bold bg-slate-950/75 px-1.5 py-0.5 rounded border border-purple-400/40'
+          };
+          html += `<div style="position:absolute; left:${x}px; top:${y + 10}px; transform:translateX(-50%);" class="text-[11px] whitespace-nowrap ${tierColors[item.tier]}">${item.name}</div>`;
+        }
+      });
+
+      layer.innerHTML = html;
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // 초기화 실행
+    initThree();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

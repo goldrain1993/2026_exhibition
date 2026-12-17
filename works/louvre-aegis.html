@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOUVRE AEGIS: 보안 탐지 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #07090e;
+            --panel-bg: rgba(13, 18, 28, 0.92);
+            --gold: #d4af37;
+            --gold-glow: rgba(212, 175, 55, 0.35);
+            --cyan: #00f0ff;
+            --cyan-glow: rgba(0, 240, 255, 0.35);
+            --red: #ff2a55;
+            --red-glow: rgba(255, 42, 85, 0.45);
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-tech {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+        }
+
+        /* HUD 스캔라인 및 테두리 효과 */
+        .hud-panel {
+            background: var(--panel-bg);
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 15px rgba(0, 240, 255, 0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .hud-border-cyan {
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+        }
+
+        .hud-border-gold {
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+        }
+
+        .sensor-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sensor-card:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: var(--cyan);
+            box-shadow: 0 4px 15px var(--cyan-glow);
+        }
+
+        .sensor-card.selected {
+            border-color: var(--gold);
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(0, 240, 255, 0.1));
+            box-shadow: 0 0 18px var(--gold-glow);
+        }
+
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0e17;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a364f;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--gold);
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 85, 0.7); }
+            50% { box-shadow: 0 0 25px 6px rgba(255, 42, 85, 0.4); }
+        }
+        .alert-pulse {
+            animation: pulse-red 1.2s infinite;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[radial-gradient(ellipse_at_top,_#121929_0%,_#07090e_80%)]">
+
+    <!-- 상단 보안 관제 헤더 (HUD Top Bar) -->
+    <header class="hud-panel border-x-0 border-t-0 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-400/60 flex items-center justify-center shadow-lg">
+                <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-tech text-lg md:text-xl font-bold tracking-wider text-amber-400">LOUVRE AEGIS</h1>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold">SEC-OS v4.2</span>
+                </div>
+                <p class="text-xs text-slate-400">드농관(Denon Wing) 모나리자 특별전 통합 보안 관제소</p>
+            </div>
+        </div>
+
+        <!-- 핵심 상태 지표 -->
+        <div class="flex flex-wrap items-center gap-2 md:gap-4">
+            <!-- 예산 -->
+            <div class="bg-slate-900/90 border border-amber-500/40 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                <span class="text-xs text-slate-400">보안 예산</span>
+                <span id="ui-budget" class="font-tech text-base md:text-lg font-bold text-amber-400">€1,200</span>
+            </div>
+
+            <!-- 유물 안전도 -->
+            <div class="bg-slate-900/90 border border-cyan-500/40 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                <span class="text-xs text-slate-400">모나리자 상태</span>
+                <span id="ui-artifact-status" class="text-xs md:text-sm font-bold text-emerald-400 flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 안전 (보호중)
+                </span>
+            </div>
+
+            <!-- 웨이브 / 시나리오 진행 -->
+            <div class="bg-slate-900/90 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                <span class="text-xs text-slate-400">보안 시나리오</span>
+                <span id="ui-wave" class="font-tech text-sm md:text-base font-bold text-cyan-300">STAGE 1 / 4</span>
+            </div>
+
+            <!-- 컨트롤 버튼들 -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-briefing" class="px-2.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-medium transition" title="1911년 도난 사건 분석 리포트">
+                    📜 사건 브리핑
+                </button>
+                <button id="btn-speed" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-tech text-xs font-bold transition" title="시뮬레이션 배속">
+                    1x
+                </button>
+                <button id="btn-pause" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-medium transition" title="일시정지/재개">
+                    ⏸ 일시정지
+                </button>
+                <button id="btn-mute" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition" title="효과음 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 관제 워크스페이스 -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-[1600px] w-full mx-auto">
+        
+        <!-- 좌측 패널: 탐지 장치 카탈로그 & 긴급 프로토콜 (3 cols) -->
+        <aside class="lg:col-span-3 flex flex-col gap-3">
+            <!-- 탐지 장치 선택 패널 -->
+            <div class="hud-panel rounded-xl p-3.5 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-700/70">
+                    <h2 class="text-sm font-bold text-amber-400 flex items-center gap-1.5">
+                        <span>🛡️</span> 첨단 탐지 장치 배치
+                    </h2>
+                    <span class="text-[11px] text-slate-400">슬롯 클릭 후 설치</span>
+                </div>
+
+                <div id="sensor-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 flex-1">
+                    <!-- JS로 동적 생성 -->
+                </div>
+
+                <!-- 선택된 센서 업그레이드 / 철거 패널 -->
+                <div id="selected-node-panel" class="mt-3 p-3 rounded-lg bg-slate-900/95 border border-cyan-500/40 hidden">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="node-title" class="text-xs font-bold text-cyan-300">장치 이름</span>
+                        <span id="node-level" class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-tech">LV.1</span>
+                    </div>
+                    <p id="node-desc" class="text-[11px] text-slate-400 mb-2.5">장치 설명</p>
+                    <div class="flex gap-2">
+                        <button id="btn-upgrade-sensor" class="flex-1 py-1.5 px-2 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">
+                            업그레이드 (€250)
+                        </button>
+                        <button id="btn-sell-sensor" class="py-1.5 px-2.5 rounded bg-rose-900/60 hover:bg-rose-800 border border-rose-600/50 text-rose-200 text-xs transition">
+                            철거 (+50%)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 긴급 관제 프로토콜 (스킬) -->
+            <div class="hud-panel rounded-xl p-3.5">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                    <span>⚡ 긴급 보안 프로토콜</span>
+                    <span id="alert-level-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">정상 감시</span>
+                </h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-dispatch-guard" class="p-2.5 rounded-lg bg-blue-950/70 hover:bg-blue-900/80 border border-blue-500/50 text-left transition flex flex-col justify-between">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-sm">👮</span>
+                            <span class="font-tech text-xs text-amber-400">€150</span>
+                        </div>
+                        <div class="mt-1">
+                            <div class="text-xs font-bold text-blue-200">보안팀 급파</div>
+                            <div class="text-[10px] text-slate-400">경비원 2명 추가 투입</div>
+                        </div>
+                    </button>
+
+                    <button id="btn-lockdown" class="p-2.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/50 text-left transition flex flex-col justify-between relative overflow-hidden">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-sm">🚨</span>
+                            <span id="lockdown-cd" class="font-tech text-xs text-rose-300">READY</span>
+                        </div>
+                        <div class="mt-1">
+                            <div class="text-xs font-bold text-rose-200">전 구역 셔터 봉쇄</div>
+                            <div class="text-[10px] text-slate-400">8초간 모든 출구 차단</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 중앙 패널: 드농관 평면도 시뮬레이션 캔버스 (6 cols) -->
+        <section class="lg:col-span-6 flex flex-col gap-2.5">
+            <!-- 시나리오 상태 및 웨이브 시작 바 -->
+            <div class="hud-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div id="stage-title" class="text-sm font-bold text-white">STAGE 1: 야간 사각지대 침입</div>
+                    <div id="stage-subtitle" class="text-xs text-slate-400">1911년 사건처럼 감시가 소홀한 야간 틈을 노리는 침입자를 차단하세요.</div>
+                </div>
+                <button id="btn-start-wave" class="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs md:text-sm shadow-lg shadow-amber-500/25 transition flex items-center gap-1.5">
+                    <span>▶</span> 시뮬레이션 시작
+                </button>
+            </div>
+
+            <!-- 캔버스 컨테이너 -->
+            <div id="canvas-wrapper" class="hud-panel rounded-xl relative overflow-hidden flex-1 min-h-[420px] md:min-h-[520px] border border-cyan-500/30">
+                <canvas id="museumCanvas"></canvas>
+
+                <!-- 캔버스 상단 범례 오버레이 -->
+                <div class="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md border border-slate-700/80 rounded-lg px-3 py-2 text-[11px] flex flex-wrap gap-3 pointer-events-none">
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>일반 관람객</div>
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>위장 용의자(미확인)</div>
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>절도범/괴도</div>
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400"></span>보안 요원</div>
+                </div>
+
+                <!-- 셔터 봉쇄 경고 배너 -->
+                <div id="lockdown-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 bg-rose-600/90 text-white font-tech text-xs md:text-sm font-bold px-4 py-1.5 rounded-full border border-rose-300 shadow-lg tracking-widest animate-bounce pointer-events-none">
+                    ⚠️ LOCKDOWN ACTIVE: ALL EXITS SEALED ⚠️
+                </div>
+
+                <!-- 하단 배치 안내 토스트 -->
+                <div id="placement-hint" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 bg-amber-500/95 text-slate-950 font-bold text-xs px-4 py-1.5 rounded-full shadow-lg pointer-events-none">
+                    도면의 빛나는 보안 거점(원형 슬롯)을 클릭하여 장치를 설치하세요 (우클릭/ESC 취소)
+                </div>
+            </div>
+        </section>
+
+        <!-- 우측 패널: 실시간 보안 관제 로그 & 취약점 해결 현황 (3 cols) -->
+        <aside class="lg:col-span-3 flex flex-col gap-3">
+            <!-- 과거 루브르 절도 취약점 해결 체크리스트 -->
+            <div class="hud-panel rounded-xl p-3.5">
+                <h2 class="text-sm font-bold text-cyan-300 mb-2.5 pb-2 border-b border-slate-700/70 flex items-center justify-between">
+                    <span>🔍 1911 취약점 보완 현황</span>
+                    <span id="vuln-score" class="font-tech text-xs text-amber-400">0 / 4</span>
+                </h2>
+                <ul class="space-y-2 text-xs" id="vuln-checklist">
+                    <li id="vuln-laser" class="flex items-start gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-slate-400">
+                        <span class="mt-0.5">⬜</span>
+                        <div>
+                            <div class="font-bold text-slate-200">야간 침입 및 사각지대 해소</div>
+                            <div class="text-[11px] text-slate-400">적외선 레이저 그리드 배치 필요</div>
+                        </div>
+                    </li>
+                    <li id="vuln-cctv" class="flex items-start gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-slate-400">
+                        <span class="mt-0.5">⬜</span>
+                        <div>
+                            <div class="font-bold text-slate-200">직원/관람객 위장 침입 식별</div>
+                            <div class="text-[11px] text-slate-400">AI 행동 인식 CCTV 배치 필요</div>
+                        </div>
+                    </li>
+                    <li id="vuln-pad" class="flex items-start gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-slate-400">
+                        <span class="mt-0.5">⬜</span>
+                        <div>
+                            <div class="font-bold text-slate-200">은밀한 작품 접근 및 이탈 감지</div>
+                            <div class="text-[11px] text-slate-400">진동·무게 압력 매트 배치 필요</div>
+                        </div>
+                    </li>
+                    <li id="vuln-shield" class="flex items-start gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-slate-400">
+                        <span class="mt-0.5">⬜</span>
+                        <div>
+                            <div class="font-bold text-slate-200">도난 인지 지연(28시간) 방지</div>
+                            <div class="text-[11px] text-slate-400">초음파·RFID 유물 보호막 활성화</div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- 실시간 보안 피드 (Security Feed) -->
+            <div class="hud-panel rounded-xl p-3.5 flex-1 flex flex-col min-h-[230px]">
+                <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-700/70">
+                    <h2 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> 실시간 보안 관제 로그
+                    </h2>
+                    <span class="font-tech text-[10px] text-slate-500">LIVE FEED</span>
+                </div>
+                <div id="security-log" class="flex-1 overflow-y-auto space-y-1.5 pr-1 font-mono text-[11px] max-h-[280px]">
+                    <!-- 로그 메시지 동적 추가 -->
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- 교육적 브리핑 및 결과 분석 모달 -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="hud-panel hud-border-gold rounded-2xl max-w-2xl w-full p-6 md:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400 flex items-center justify-center text-2xl">
+                    🏛️
+                </div>
+                <div>
+                    <span id="modal-badge" class="text-xs font-tech text-cyan-400 uppercase tracking-widest">HISTORICAL SECURITY ANALYSIS</span>
+                    <h2 id="modal-title" class="text-xl md:text-2xl font-bold text-white">1911년 모나리자 도난 사건 & 보안 개혁 프로젝트</h2>
+                </div>
+            </div>
+
+            <div id="modal-body" class="space-y-4 text-sm text-slate-300 leading-relaxed">
+                <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-700/80">
+                    <h3 class="font-bold text-amber-400 mb-1.5">📌 과거 루브르 박물관 절도 사건의 4대 치명적 허점</h3>
+                    <ul class="space-y-1.5 text-xs md:text-sm text-slate-300 list-disc list-inside">
+                        <li><strong class="text-white">감시 사각지대 및 야간 통제 부재:</strong> 범인 빈센초 페루자는 폐장 시간 전 창고에 숨어들었으나 적외선·동작 감지가 전무했습니다.</li>
+                        <li><strong class="text-white">위장 침입 식별 불가:</strong> 박물관 직원 복장으로 위장해 전시실을 활보했으나 이상 행동을 분석할 감시 체계가 없었습니다.</li>
+                        <li><strong class="text-white">물리적 접근 차단 미흡:</strong> 벽에 걸린 액자를 분리하는 동안 진동이나 무게 변화를 감지하는 센서가 없었습니다.</li>
+                        <li><strong class="text-white">도난 사실 인지 지연 (약 28시간):</strong> 사진 촬영을 위해 떼어간 것으로 오인하여 다음 날까지 도난 사실조차 몰랐습니다.</li>
+                    </ul>
+                </div>
+
+                <div class="p-4 rounded-xl bg-cyan-950/30 border border-cyan-500/40">
+                    <h3 class="font-bold text-cyan-300 mb-1.5">🛡️ 지휘관 임무 안내 (LOUVRE AEGIS)</h3>
+                    <p class="text-xs md:text-sm text-slate-300">
+                        보안 책임자가 되어 <strong class="text-amber-300">적외선 레이저 그리드, AI 행동 인식 CCTV, 진동·압력 매트, 초음파 유물 보호막</strong>을 드농관 주요 거점에 배치하십시오. 위장 관람객의 정체를 폭로하고, 절도범이 모나리자를 탈취해 비상구로 도주하기 전에 보안팀으로 체포해야 합니다!
+                    </p>
+                </div>
+            </div>
+
+            <div id="modal-stats" class="hidden mt-4 grid grid-cols-3 gap-3 text-center">
+                <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+                    <div class="text-xs text-slate-400">검거한 침입자</div>
+                    <div id="stat-caught" class="font-tech text-xl font-bold text-cyan-400">0명</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+                    <div class="text-xs text-slate-400">위장 간파 횟수</div>
+                    <div id="stat-exposed" class="font-tech text-xl font-bold text-amber-400">0회</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+                    <div class="text-xs text-slate-400">보안 등급 평가</div>
+                    <div id="stat-grade" class="font-tech text-xl font-bold text-emerald-400">S+</div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="btn-modal-action" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/30 transition">
+                    보안 관제 시스템 가동하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * LOUVRE AEGIS: 보안 탐지 시스템 - 핵심 시뮬레이션 및 게임 엔진
+         * ============================================================================
+         */
+
+        // 1. Web Audio API 기반 하이테크 사운드 신디사이저
+        class SecurityAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type, duration, vol = 0.12, slideFreq = null) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            playDeploy() {
+                this.playTone(440, 'sine', 0.12, 0.15, 880);
+                setTimeout(() => this.playTone(1100, 'triangle', 0.15, 0.1), 80);
+            }
+
+            playPing() {
+                this.playTone(1350, 'sine', 0.18, 0.06, 950);
+            }
+
+            playExpose() {
+                this.playTone(620, 'sawtooth', 0.15, 0.12, 920);
+                setTimeout(() => this.playTone(920, 'sawtooth', 0.2, 0.12, 1240), 120);
+            }
+
+            playAlarm() {
+                this.playTone(780, 'sawtooth', 0.25, 0.15, 520);
+                setTimeout(() => this.playTone(880, 'sawtooth', 0.25, 0.15, 580), 220);
+            }
+
+            playCapture() {
+                this.playTone(523.25, 'triangle', 0.12, 0.14);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.12, 0.14), 90);
+                setTimeout(() => this.playTone(783.99, 'triangle', 0.2, 0.14), 180);
+            }
+        }
+
+        const audio = new SecurityAudio();
+
+        // 2. 탐지 장치(센서) 데이터 정의
+        const SENSOR_TYPES = {
+            laser: {
+                id: 'laser',
+                name: '적외선 레이저 그리드',
+                shortName: '레이저 그리드',
+                icon: '🚨',
+                cost: 200,
+                upgradeCost: 220,
+                range: 115,
+                color: '#ff2a55',
+                role: '통로 차단 및 즉시 경보',
+                desc: '고밀도 적외선 빔을 투사해 야간 침입자 및 노출된 절도범을 즉시 탐지하고 경보를 발령합니다.'
+            },
+            cctv: {
+                id: 'cctv',
+                name: 'AI 행동 인식 CCTV',
+                shortName: 'AI 비전 CCTV',
+                icon: '📹',
+                cost: 250,
+                upgradeCost: 260,
+                range: 155,
+                color: '#00f0ff',
+                role: '위장 관람객 정체 폭로',
+                desc: '안면·보행 패턴 AI 분석으로 일반 관람객으로 위장한 절도범의 이상 행동을 스캔하여 정체를 폭로합니다.'
+            },
+            pad: {
+                id: 'pad',
+                name: '진동·무게 압력 매트',
+                shortName: '압력/진동 매트',
+                icon: '💠',
+                cost: 220,
+                upgradeCost: 240,
+                range: 105,
+                color: '#f59e0b',
+                role: '은밀한 접근 감지 & 감속',
+                desc: '바닥 미세 진동과 하중 변화를 감지해 은신·연막 상태의 괴도까지 포착하고 이동 속도를 45% 늦춥니다.'
+            },
+            shield: {
+                id: 'shield',
+                name: '초음파·RFID 유물 보호막',
+                shortName: '초음파 보호막',
+                icon: '🛡️',
+                cost: 350,
+                upgradeCost: 350,
+                range: 135,
+                color: '#10b981',
+                role: '모나리자 즉시 봉쇄 & 지연',
+                desc: '모나리자 주변에 초음파 역장을 형성해 탈취 시간을 대폭 지연시키고, 접촉 즉시 0.1초 만에 경보를 울립니다.'
+            }
+        };
+
+        // 3. 스테이지(웨이브) 시나리오 정의
+        const STAGES = [
+            {
+                stage: 1,
+                title: 'STAGE 1: 야간 사각지대 침입',
+                subtitle: '폐장 후 감시 사각지대를 노리는 단순 야간 절도범들이 침입합니다.',
+                reward: 350,
+                spawns: [
+                    { type: 'night_thief', delay: 1.0, entry: 0 },
+                    { type: 'night_thief', delay: 4.5, entry: 1 },
+                    { type: 'night_thief', delay: 8.5, entry: 0 },
+                    { type: 'night_thief', delay: 12.0, entry: 1 }
+                ]
+            },
+            {
+                stage: 2,
+                title: 'STAGE 2: 관람객 위장 절도단',
+                subtitle: '일반 관람객 사이에 섞여 위장한 절도범들이 접근합니다. AI CCTV로 정체를 폭로하세요!',
+                reward: 450,
+                spawns: [
+                    { type: 'civilian', delay: 0.8, entry: 0 },
+                    { type: 'disguised', delay: 2.5, entry: 0 },
+                    { type: 'civilian', delay: 4.5, entry: 1 },
+                    { type: 'disguised', delay: 6.5, entry: 1 },
+                    { type: 'civilian', delay: 9.0, entry: 0 },
+                    { type: 'disguised', delay: 11.5, entry: 0 }
+                ]
+            },
+            {
+                stage: 3,
+                title: 'STAGE 3: 전문 괴도 및 센서 교란',
+                subtitle: '레이저 회피 기동과 연막을 사용하는 전문 괴도가 투입됩니다. 압력 매트와 보호막이 필수입니다!',
+                reward: 600,
+                spawns: [
+                    { type: 'civilian', delay: 1.0, entry: 1 },
+                    { type: 'phantom', delay: 3.0, entry: 0 },
+                    { type: 'disguised', delay: 5.5, entry: 1 },
+                    { type: 'phantom', delay: 8.5, entry: 1 },
+                    { type: 'night_thief', delay: 11.0, entry: 0 },
+                    { type: 'phantom', delay: 14.0, entry: 0 }
+                ]
+            },
+            {
+                stage: 4,
+                title: 'STAGE 4: 신디케이트 총공세',
+                subtitle: '다수의 위장 요원과 최정예 괴도가 동시 침투합니다. 모든 탐지 장치와 긴급 봉쇄를 총동원하세요!',
+                reward: 800,
+                spawns: [
+                    { type: 'disguised', delay: 1.0, entry: 0 },
+                    { type: 'phantom', delay: 2.5, entry: 1 },
+                    { type: 'civilian', delay: 4.0, entry: 0 },
+                    { type: 'phantom', delay: 6.0, entry: 0 },
+                    { type: 'disguised', delay: 8.0, entry: 1 },
+                    { type: 'phantom', delay: 10.5, entry: 1 },
+                    { type: 'phantom', delay: 13.5, entry: 0 }
+                ]
+            }
+        ];
+
+        // 4. 게임 상태 관리 객체
+        const state = {
+            budget: 1200,
+            stageIndex: 0,
+            waveActive: false,
+            waveTimer: 0,
+            spawnQueue: [],
+            paused: false,
+            speed: 1,
+            selectedSensorType: null,
+            selectedSlotId: null,
+            alertLevel: 0, // 0: 정상, 1: 주의, 2: 경보 발령
+            alertTimer: 0,
+            lockdownTimer: 0,
+            lockdownCooldown: 0,
+            artifactStatus: 'SAFE', // SAFE, STEALING, STOLEN_CARRIED, LOST
+            carrierId: null,
+            stats: {
+                caught: 0,
+                exposed: 0
+            },
+            gameOver: false,
+            victory: false
+        };
+
+        // 5. 박물관 평면도(드농관) 좌표계 (논리 해상도 900 x 600 기준)
+        const MAP_W = 900;
+        const MAP_H = 600;
+
+        // 주요 구역 정의
+        const ROOMS = [
+            { name: '드농관 중앙 로비 (Central Rotunda)', x: 40, y: 180, w: 220, h: 240, color: '#0f172a' },
+            { name: '그랑드 갤러리 (Grande Galerie)', x: 260, y: 70, w: 340, h: 150, color: '#111b30' },
+            { name: '아폴론 회랑 (Galerie d\'Apollon)', x: 260, y: 380, w: 340, h: 150, color: '#111b30' },
+            { name: '국가 전시실 (Salle des États - 모나리자실)', x: 600, y: 140, w: 260, h: 320, color: '#171f36', highlight: true }
+        ];
+
+        // 출입구 / 비상구 좌표
+        const EXITS = [
+            { id: 'EXIT-A', name: '북측 비상구', x: 75, y: 210 },
+            { id: 'EXIT-B', name: '남측 중앙 출구', x: 75, y: 390 }
+        ];
+
+        // 모나리자 전시대 위치
+        const MONA_LISA = {
+            x: 785,
+            y: 300,
+            stealProgress: 0,
+            maxStealTime: 3.2 // 기본 탈취 소요 시간(초)
+        };
+
+        // 탐지 장치 설치 가능 거점 슬롯 (10개 전략적 위치)
+        const SENSOR_SLOTS = [
+            { id: 0, x: 185, y: 230, zone: '중앙 로비 북측', sensor: null },
+            { id: 1, x: 185, y: 370, zone: '중앙 로비 남측', sensor: null },
+            { id: 2, x: 340, y: 145, zone: '그랑드 갤러리 서편', sensor: null },
+            { id: 3, x: 495, y: 145, zone: '그랑드 갤러리 동편', sensor: null },
+            { id: 4, x: 340, y: 455, zone: '아폴론 회랑 서편', sensor: null },
+            { id: 5, x: 495, y: 455, zone: '아폴론 회랑 동편', sensor: null },
+            { id: 6, x: 635, y: 210, zone: '모나리자실 북측 입구', sensor: null },
+            { id: 7, x: 635, y: 390, zone: '모나리자실 남측 입구', sensor: null },
+            { id: 8, x: 720, y: 300, zone: '모나리자 전면 핵심 구역', sensor: null },
+            { id: 9, x: 790, y: 195, zone: '모나리자 측면 사각지대', sensor: null }
+        ];
+
+        // 이동 경로 웨이포인트 (북측 루트 0, 남측 루트 1)
+        const PATHS = [
+            [
+                { x: 75, y: 210 }, { x: 185, y: 210 }, { x: 320, y: 145 },
+                { x: 520, y: 145 }, { x: 640, y: 210 }, { x: 745, y: 280 }, { x: 775, y: 300 }
+            ],
+            [
+                { x: 75, y: 390 }, { x: 185, y: 390 }, { x: 320, y: 455 },
+                { x: 520, y: 455 }, { x: 640, y: 390 }, { x: 745, y: 320 }, { x: 775, y: 300 }
+            ]
+        ];
+
+        // 동적 엔티티 배열
+        let intruders = [];
+        let guards = [];
+        let particles = [];
+        let scanWaves = [];
+
+        // 초기 보안 요원 2명 배치
+        function initGuards() {
+            guards = [
+                { id: 1, name: '알파 경비팀', x: 670, y: 250, homeX: 670, homeY: 250, speed: 125, targetId: null },
+                { id: 2, name: '브라보 경비팀', x: 670, y: 350, homeX: 670, homeY: 350, speed: 125, targetId: null }
+            ];
+        }
+
+        // 6. UI 업데이트 및 로그 시스템
+        const logContainer = document.getElementById('security-log');
+
+        function addLog(msg, type = 'info') {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            
+            const colors = {
+                info: 'text-slate-300 border-slate-700',
+                scan: 'text-cyan-300 border-cyan-500/40 bg-cyan-950/20',
+                warn: 'text-amber-300 border-amber-500/40 bg-amber-950/20',
+                danger: 'text-rose-300 border-rose-500/60 bg-rose-950/35 font-bold',
+                success: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/20'
+            };
+
+            const div = document.createElement('div');
+            div.className = `p-1.5 rounded border-l-2 ${colors[type] || colors.info} leading-snug`;
+            div.innerHTML = `<span class="text-slate-500 mr-1">[${timeStr}]</span>${msg}`;
+            logContainer.prepend(div);
+
+            if (logContainer.children.length > 45) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('ui-budget').textContent = `€${state.budget.toLocaleString()}`;
+            document.getElementById('ui-wave').textContent = `STAGE ${Math.min(state.stageIndex + 1, STAGES.length)} / ${STAGES.length}`;
+
+            const statusEl = document.getElementById('ui-artifact-status');
+            if (state.artifactStatus === 'SAFE') {
+                statusEl.className = 'text-xs md:text-sm font-bold text-emerald-400 flex items-center gap-1';
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> 안전 (보호중)`;
+            } else if (state.artifactStatus === 'STEALING') {
+                statusEl.className = 'text-xs md:text-sm font-bold text-amber-400 flex items-center gap-1 animate-pulse';
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> 탈취 시도 감지!`;
+            } else if (state.artifactStatus === 'STOLEN_CARRIED') {
+                statusEl.className = 'text-xs md:text-sm font-bold text-rose-500 flex items-center gap-1 animate-bounce';
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> 작품 반출 중! 차단 요망`;
+            }
+
+            const alertBadge = document.getElementById('alert-level-badge');
+            if (state.alertLevel === 2) {
+                alertBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-rose-500/30 text-rose-300 border border-rose-500 animate-pulse font-bold';
+                alertBadge.textContent = '🚨 적색 경보 발령';
+            } else {
+                alertBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                alertBadge.textContent = '정상 감시';
+            }
+
+            // 셔터 봉쇄 버튼 쿨타임 표시
+            const cdEl = document.getElementById('lockdown-cd');
+            const btnLockdown = document.getElementById('btn-lockdown');
+            if (state.lockdownTimer > 0) {
+                cdEl.textContent = `${state.lockdownTimer.toFixed(1)}s`;
+                btnLockdown.disabled = true;
+            } else if (state.lockdownCooldown > 0) {
+                cdEl.textContent = `${Math.ceil(state.lockdownCooldown)}s`;
+                btnLockdown.disabled = true;
+                btnLockdown.classList.add('opacity-50');
+            } else {
+                cdEl.textContent = 'READY';
+                btnLockdown.disabled = false;
+                btnLockdown.classList.remove('opacity-50');
+            }
+
+            // 1911 취약점 보완 현황 체크리스트 업데이트
+            const installedTypes = new Set(SENSOR_SLOTS.filter(s => s.sensor).map(s => s.sensor.type));
+            const checks = [
+                { id: 'vuln-laser', key: 'laser' },
+                { id: 'vuln-cctv', key: 'cctv' },
+                { id: 'vuln-pad', key: 'pad' },
+                { id: 'vuln-shield', key: 'shield' }
+            ];
+            let solvedCount = 0;
+            checks.forEach(c => {
+                const el = document.getElementById(c.id);
+                if (installedTypes.has(c.key)) {
+                    solvedCount++;
+                    el.className = 'flex items-start gap-2 p-2 rounded bg-emerald-950/35 border border-emerald-500/40 text-emerald-200';
+                    el.querySelector('span').textContent = '✅';
+                } else {
+                    el.className = 'flex items-start gap-2 p-2 rounded bg-slate-900/70 border border-slate-800 text-slate-400';
+                    el.querySelector('span').textContent = '⬜';
+                }
+            });
+            document.getElementById('vuln-score').textContent = `${solvedCount} / 4`;
+
+            renderSensorCatalog();
+            updateSelectedNodePanel();
+        }
+
+        function renderSensorCatalog() {
+            const listEl = document.getElementById('sensor-list');
+            listEl.innerHTML = '';
+
+            Object.values(SENSOR_TYPES).forEach(sensor => {
+                const isSelected = state.selectedSensorType === sensor.id;
+                const canAfford = state.budget >= sensor.cost;
+
+                const btn = document.createElement('button');
+                btn.className = `sensor-card rounded-xl p-2.5 text-left bg-slate-900/85 flex flex-col justify-between ${isSelected ? 'selected' : ''} ${!canAfford ? 'opacity-55' : ''}`;
+                btn.disabled = !canAfford && !isSelected;
+
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between w-full mb-1">
+                        <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                            <span class="text-base">${sensor.icon}</span> ${sensor.shortName}
+                        </span>
+                        <span class="font-tech text-xs font-bold text-amber-400">€${sensor.cost}</span>
+                    </div>
+                    <div class="text-[11px] text-cyan-300 font-medium mb-0.5">${sensor.role}</div>
+                    <p class="text-[10px] text-slate-400 leading-tight line-clamp-2">${sensor.desc}</p>
+                `;
+
+                btn.onclick = () => {
+                    audio.init();
+                    if (state.selectedSensorType === sensor.id) {
+                        state.selectedSensorType = null;
+                    } else {
+                        state.selectedSensorType = sensor.id;
+                        state.selectedSlotId = null;
+                    }
+                    document.getElementById('placement-hint').classList.toggle('hidden', !state.selectedSensorType);
+                    updateHUD();
+                };
+
+                listEl.appendChild(btn);
+            });
+        }
+
+        function updateSelectedNodePanel() {
+            const panel = document.getElementById('selected-node-panel');
+            if (state.selectedSlotId === null) {
+                panel.classList.add('hidden');
+                return;
+            }
+            const slot = SENSOR_SLOTS.find(s => s.id === state.selectedSlotId);
+            if (!slot || !slot.sensor) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            const info = SENSOR_TYPES[slot.sensor.type];
+            const upCost = Math.round(info.upgradeCost * slot.sensor.level);
+            const refund = Math.round((info.cost + (slot.sensor.level - 1) * info.upgradeCost) * 0.5);
+
+            panel.classList.remove('hidden');
+            document.getElementById('node-title').textContent = `${info.icon} ${info.name}`;
+            document.getElementById('node-level').textContent = `LV.${slot.sensor.level}`;
+            document.getElementById('node-desc').textContent = `설치 구역: ${slot.zone} | 탐지 반경: ${Math.round(info.range * (1 + (slot.sensor.level - 1) * 0.18))}m`;
+
+            const upBtn = document.getElementById('btn-upgrade-sensor');
+            if (slot.sensor.level >= 3) {
+                upBtn.textContent = '최대 레벨 (MAX)';
+                upBtn.disabled = true;
+                upBtn.classList.add('opacity-50');
+            } else {
+                upBtn.textContent = `업그레이드 (€${upCost})`;
+                upBtn.disabled = state.budget < upCost;
+                upBtn.classList.toggle('opacity-50', state.budget < upCost);
+            }
+
+            document.getElementById('btn-sell-sensor').textContent = `철거 (+€${refund})`;
+        }
+
+        // 7. 침입자 생성 및 AI 로직
+        let intruderUid = 1;
+
+        function spawnIntruder(type, entryIndex) {
+            const path = PATHS[entryIndex % PATHS.length];
+            const start = path[0];
+
+            const configs = {
+                civilian: {
+                    label: '일반 관람객',
+                    speed: 44,
+                    isThreat: false,
+                    disguised: false,
+                    stealth: false,
+                    color: '#34d399'
+                },
+                night_thief: {
+                    label: '야간 침입자',
+                    speed: 58,
+                    isThreat: true,
+                    disguised: false, // 처음부터 침입자로 보임
+                    stealth: false,
+                    color: '#ff2a55'
+                },
+                disguised: {
+                    label: '위장 절도범',
+                    speed: 50,
+                    isThreat: true,
+                    disguised: true, // AI CCTV나 압력 매트 스캔 전까지 관람객처럼 보임
+                    stealth: false,
+                    color: '#fbbf24'
+                },
+                phantom: {
+                    label: '전문 괴도 (연막/회피)',
+                    speed: 66,
+                    isThreat: true,
+                    disguised: false,
+                    stealth: true, // 일반 레이저를 회피하려 시도, 압력 매트/업그레이드 센서에 취약
+                    color: '#c084fc'
+                }
+            };
+
+            const cfg = configs[type];
+            intruders.push({
+                id: intruderUid++,
+                type,
+                label: cfg.label,
+                x: start.x,
+                y: start.y,
+                baseSpeed: cfg.speed,
+                slowTimer: 0,
+                isThreat: cfg.isThreat,
+                disguised: cfg.disguised,
+                exposed: !cfg.disguised && cfg.isThreat, // 정체 발각 여부
+                stealth: cfg.stealth,
+                pathIndex: entryIndex % PATHS.length,
+                wpIndex: 1,
+                returning: false,
+                hasArtifact: false,
+                stealTimer: 0,
+                browseTimer: cfg.isThreat ? 0 : (3 + Math.random() * 4),
+                captured: false,
+                scanProgress: 0
+            });
+        }
+
+        function triggerAlarm(reasonMsg) {
+            if (state.alertLevel < 2) {
+                audio.playAlarm();
+                addLog(`🚨 [경보 발령] ${reasonMsg}`, 'danger');
+            }
+            state.alertLevel = 2;
+            state.alertTimer = 10.0;
+        }
+
+        function createRipple(x, y, color) {
+            scanWaves.push({ x, y, r: 8, maxR: 55, color, alpha: 0.9 });
+        }
+
+        function createParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const spd = 30 + Math.random() * 70;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    life: 0.5 + Math.random() * 0.3,
+                    maxLife: 0.8,
+                    color
+                });
+            }
+        }
+
+        // 8. 시뮬레이션 스텝 업데이트 (dt: 초 단위)
+        function updateSimulation(dt) {
+            if (state.paused || state.gameOver || state.victory) return;
+
+            const simDt = dt * state.speed;
+
+            // 쿨타임 및 경보 타이머 감소
+            if (state.alertTimer > 0) {
+                state.alertTimer -= simDt;
+                if (state.alertTimer <= 0) {
+                    state.alertLevel = 0;
+                    addLog('보안 경보가 해제되고 정상 감시 모드로 복귀했습니다.', 'info');
+                }
+            }
+
+            if (state.lockdownTimer > 0) {
+                state.lockdownTimer -= simDt;
+                if (state.lockdownTimer <= 0) {
+                    document.getElementById('lockdown-banner').classList.add('hidden');
+                    addLog('출구 방화 셔터 봉쇄가 해제되었습니다.', 'warn');
+                }
+            }
+
+            if (state.lockdownCooldown > 0) {
+                state.lockdownCooldown -= simDt;
+            }
+
+            // 웨이브 스폰 처리
+            if (state.waveActive) {
+                state.waveTimer += simDt;
+                while (state.spawnQueue.length > 0 && state.spawnQueue[0].delay <= state.waveTimer) {
+                    const next = state.spawnQueue.shift();
+                    spawnIntruder(next.type, next.entry);
+                }
+
+                // 스테이지 클리어 조건 확인
+                if (state.spawnQueue.length === 0 && intruders.length === 0) {
+                    state.waveActive = false;
+                    const clearedStage = STAGES[state.stageIndex];
+                    state.budget += clearedStage.reward;
+                    audio.playCapture();
+                    addLog(`✅ ${clearedStage.title} 방어 완료! 보안 예산 +€${clearedStage.reward} 지급`, 'success');
+
+                    if (state.stageIndex + 1 >= STAGES.length) {
+                        state.victory = true;
+                        showEndModal(true);
+                    } else {
+                        state.stageIndex++;
+                        const nextStage = STAGES[state.stageIndex];
+                        document.getElementById('stage-title').textContent = nextStage.title;
+                        document.getElementById('stage-subtitle').textContent = nextStage.subtitle;
+                        const startBtn = document.getElementById('btn-start-wave');
+                        startBtn.disabled = false;
+                        startBtn.classList.remove('opacity-50');
+                        startBtn.innerHTML = `<span>▶</span> STAGE ${nextStage.stage} 시작`;
+                    }
+                    updateHUD();
+                }
+            }
+
+            // 탐지 장치(센서) 작동 로직
+            SENSOR_SLOTS.forEach(slot => {
+                if (!slot.sensor) return;
+                const sInfo = SENSOR_TYPES[slot.sensor.type];
+                const effectiveRange = sInfo.range * (1 + (slot.sensor.level - 1) * 0.18);
+
+                slot.sensor.pulse = ((slot.sensor.pulse || 0) + simDt * 1.6) % 1;
+
+                intruders.forEach(p => {
+                    if (p.captured) return;
+                    const dist = Math.hypot(p.x - slot.x, p.y - slot.y);
+                    if (dist > effectiveRange) return;
+
+                    // 1) AI 행동 인식 CCTV: 위장 관람객 스캔 및 정체 폭로
+                    if (slot.sensor.type === 'cctv') {
+                        if (p.isThreat && !p.exposed) {
+                            p.scanProgress += simDt * (0.9 + slot.sensor.level * 0.35);
+                            if (p.scanProgress >= 1.0) {
+                                p.exposed = true;
+                                p.disguised = false;
+                                state.stats.exposed++;
+                                audio.playExpose();
+                                createRipple(p.x, p.y, '#00f0ff');
+                                triggerAlarm(`AI CCTV가 [${slot.zone}]에서 위장 절도범의 이상 행동을 포착했습니다!`);
+                            }
+                        }
+                    }
+
+                    // 2) 적외선 레이저 그리드: 노출된 침입자 즉시 경보 (전문 괴도는 Lv.1 레이저 50% 확률 회피)
+                    if (slot.sensor.type === 'laser') {
+                        if (p.exposed) {
+                            if (p.stealth && slot.sensor.level === 1) {
+                                // 전문 괴도의 레이저 회피 기동
+                                if (!p.evadeLogged) {
+                                    p.evadeLogged = true;
+                                    addLog(`⚠️ [사각지대 경고] 전문 괴도가 Lv.1 레이저 빔을 회피했습니다! 업그레이드 또는 압력 매트 필요`, 'warn');
+                                }
+                            } else {
+                                triggerAlarm(`적외선 레이저 그리드 침범 감지! (${slot.zone})`);
+                                createRipple(p.x, p.y, '#ff2a55');
+                            }
+                        }
+                    }
+
+                    // 3) 진동·무게 압력 매트: 은밀 침입자 포함 모든 위협 감속 및 포착
+                    if (slot.sensor.type === 'pad') {
+                        if (p.isThreat) {
+                            p.slowTimer = 1.2;
+                            if (!p.exposed && slot.sensor.level >= 2) {
+                                p.exposed = true;
+                                p.disguised = false;
+                                state.stats.exposed++;
+                                audio.playExpose();
+                                addLog(`💠 진동 압력 매트가 이상 보행 하중을 감지해 위장 용의자를 식별했습니다!`, 'scan');
+                            }
+                            if (p.exposed) {
+                                triggerAlarm(`바닥 압력 센서 이상 하중 포착 (${slot.zone})`);
+                            }
+                        }
+                    }
+
+                    // 4) 초음파·RFID 유물 보호막: 모나리자 보호 및 즉각 봉쇄
+                    if (slot.sensor.type === 'shield') {
+                        if (p.isThreat) {
+                            p.exposed = true;
+                            p.disguised = false;
+                            p.slowTimer = 1.0;
+                            triggerAlarm(`초음파 유물 보호막 경계선 침범! 즉각 보안팀 출동!`);
+                        }
+                    }
+                });
+            });
+
+            // 모나리자 보호막 유무에 따른 탈취 지연 시간 계산
+            const hasShield = SENSOR_SLOTS.some(s => s.sensor && s.sensor.type === 'shield');
+            const shieldLevel = SENSOR_SLOTS.reduce((max, s) => (s.sensor && s.sensor.type === 'shield') ? Math.max(max, s.sensor.level) : max, 0);
+            const requiredStealTime = hasShield ? (3.2 + shieldLevel * 1.4) : 2.2;
+
+            // 침입자 및 관람객 이동 업데이트
+            for (let i = intruders.length - 1; i >= 0; i--) {
+                const p = intruders[i];
+                if (p.captured) {
+                    intruders.splice(i, 1);
+                    continue;
+                }
+
+                if (p.slowTimer > 0) p.slowTimer -= simDt;
+                const currentSpeed = p.baseSpeed * (p.slowTimer > 0 ? 0.52 : 1.0);
+
+                // 일반 관람객 행동
+                if (!p.isThreat) {
+                    const path = PATHS[p.pathIndex];
+                    if (!p.returning) {
+                        const target = path[Math.min(p.wpIndex, path.length - 2)];
+                        const dx = target.x - p.x;
+                        const dy = target.y - p.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 6) {
+                            if (p.wpIndex < path.length - 2) {
+                                p.wpIndex++;
+                            } else {
+                                p.browseTimer -= simDt;
+                                if (p.browseTimer <= 0) {
+                                    p.returning = true;
+                                }
+                            }
+                        } else {
+                            p.x += (dx / dist) * currentSpeed * simDt;
+                            p.y += (dy / dist) * currentSpeed * simDt;
+                        }
+                    } else {
+                        const target = path[p.wpIndex];
+                        const dx = target.x - p.x;
+                        const dy = target.y - p.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 6) {
+                            if (p.wpIndex > 0) {
+                                p.wpIndex--;
+                            } else {
+                                // 관람 완료 퇴장
+                                intruders.splice(i, 1);
+                                continue;
+                            }
+                        } else {
+                            p.x += (dx / dist) * currentSpeed * simDt;
+                            p.y += (dy / dist) * currentSpeed * simDt;
+                        }
+                    }
+                    continue;
+                }
+
+                // 위협(절도범) 행동 로직
+                const path = PATHS[p.pathIndex];
+
+                if (!p.returning) {
+                    // 모나리자를 향해 전진
+                    const target = path[p.wpIndex];
+                    const dx = target.x - p.x;
+                    const dy = target.y - p.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 8) {
+                        if (p.wpIndex < path.length - 1) {
+                            p.wpIndex++;
+                        } else {
+                            // 모나리자 도달 -> 탈취 시도
+                            if (state.artifactStatus === 'SAFE' || state.artifactStatus === 'STEALING') {
+                                state.artifactStatus = 'STEALING';
+                                p.stealTimer += simDt;
+
+                                // 초음파 보호막이 설치되어 있으면 탈취 시작 즉시 경보
+                                if (hasShield && !p.exposed) {
+                                    p.exposed = true;
+                                    p.disguised = false;
+                                    triggerAlarm('RFID·초음파 보호막 작동! 모나리자 액자 분리 시도 포착!');
+                                }
+
+                                if (p.stealTimer >= requiredStealTime) {
+                                    // 모나리자 탈취 성공 -> 출구로 도주 개시
+                                    p.hasArtifact = true;
+                                    p.returning = true;
+                                    p.exposed = true;
+                                    p.disguised = false;
+                                    state.artifactStatus = 'STOLEN_CARRIED';
+                                    state.carrierId = p.id;
+                                    triggerAlarm('긴급 상황! 침입자가 모나리자를 분리해 비상구로 도주 중입니다!');
+                                    createParticles(MONA_LISA.x, MONA_LISA.y, '#ff2a55', 18);
+                                }
+                            } else {
+                                // 이미 다른 공범이 들고 도주 중이면 엄호/도주
+                                p.returning = true;
+                            }
+                        }
+                    } else {
+                        p.x += (dx / dist) * currentSpeed * simDt;
+                        p.y += (dy / dist) * currentSpeed * simDt;
+                    }
+                } else {
+                    // 출구로 도주 중
+                    const target = path[p.wpIndex];
+                    const dx = target.x - p.x;
+                    const dy = target.y - p.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 8) {
+                        if (p.wpIndex > 0) {
+                            p.wpIndex--;
+                        } else {
+                            // 비상구 도착
+                            if (state.lockdownTimer > 0) {
+                                // 셔터 봉쇄로 도주 차단!
+                                if (!p.blockedLogged) {
+                                    p.blockedLogged = true;
+                                    addLog('🛡️ 방화 셔터 봉쇄로 절도범의 비상구 도주가 차단되었습니다!', 'scan');
+                                }
+                            } else if (p.hasArtifact) {
+                                // 모나리자 도난 발생 -> 게임 오버
+                                state.gameOver = true;
+                                showEndModal(false);
+                                return;
+                            } else {
+                                // 빈손으로 도주
+                                addLog('⚠️ 노출된 공범 1명이 빈손으로 비상구를 통해 도주했습니다.', 'warn');
+                                intruders.splice(i, 1);
+                                continue;
+                            }
+                        }
+                    } else {
+                        p.x += (dx / dist) * (currentSpeed * 1.1) * simDt;
+                        p.y += (dy / dist) * (currentSpeed * 1.1) * simDt;
+                    }
+                }
+            }
+
+            // 보안 요원(경비원) AI 업데이트
+            const exposedTargets = intruders.filter(p => p.exposed && !p.captured);
+            // 모나리자 운반범을 최우선 타겟으로 설정
+            exposedTargets.sort((a, b) => (b.hasArtifact ? 1 : 0) - (a.hasArtifact ? 1 : 0));
+
+            guards.forEach((g, idx) => {
+                let target = null;
+                if (exposedTargets.length > 0) {
+                    target = exposedTargets[idx % exposedTargets.length];
+                }
+
+                if (target) {
+                    const dx = target.x - g.x;
+                    const dy = target.y - g.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 18) {
+                        // 침입자 검거 성공!
+                        target.captured = true;
+                        state.stats.caught++;
+                        state.budget += 75;
+                        audio.playCapture();
+                        createParticles(target.x, target.y, '#00f0ff', 16);
+
+                        if (target.hasArtifact) {
+                            state.artifactStatus = 'SAFE';
+                            state.carrierId = null;
+                            addLog(`🏆 [회수 완료] ${g.name}이(가) 모나리자를 탈환하고 범인을 검거했습니다! (+€75)`, 'success');
+                        } else {
+                            addLog(`👮 [검거 성공] ${g.name}이(가) ${target.label}을(를) 제압했습니다! (+€75)`, 'success');
+                        }
+                    } else {
+                        g.x += (dx / dist) * g.speed * simDt;
+                        g.y += (dy / dist) * g.speed * simDt;
+                    }
+                } else {
+                    // 순찰 대기 위치로 복귀
+                    const dx = g.homeX - g.x;
+                    const dy = g.homeY - g.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 4) {
+                        g.x += (dx / dist) * (g.speed * 0.65) * simDt;
+                        g.y += (dy / dist) * (g.speed * 0.65) * simDt;
+                    }
+                }
+            });
+
+            // 파티클 및 스캔 파동 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * simDt;
+                pt.y += pt.vy * simDt;
+                pt.life -= simDt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = scanWaves.length - 1; i >= 0; i--) {
+                const sw = scanWaves[i];
+                sw.r += 75 * simDt;
+                sw.alpha -= 1.2 * simDt;
+                if (sw.alpha <= 0) scanWaves.splice(i, 1);
+            }
+        }
+
+        // 9. HTML5 Canvas 정교한 평면도 및 HUD 그래픽 렌더링
+        const canvas = document.getElementById('museumCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = wrapper.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function renderCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const scaleX = (canvas.width / dpr) / MAP_W;
+            const scaleY = (canvas.height / dpr) / MAP_H;
+
+            ctx.save();
+            ctx.scale(dpr * scaleX, dpr * scaleY);
+
+            // 배경 클리어
+            ctx.fillStyle = '#070a12';
+            ctx.fillRect(0, 0, MAP_W, MAP_H);
+
+            // 미세한 건축 도면 그리드
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.045)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= MAP_W; x += 30) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, MAP_H); ctx.stroke();
+            }
+            for (let y = 0; y <= MAP_H; y += 30) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(MAP_W, y); ctx.stroke();
+            }
+
+            // 경보 발령 시 붉은 비네트 펄스
+            if (state.alertLevel === 2) {
+                const pulse = 0.08 + Math.sin(Date.now() * 0.008) * 0.06;
+                ctx.fillStyle = `rgba(255, 42, 85, ${pulse})`;
+                ctx.fillRect(0, 0, MAP_W, MAP_H);
+            }
+
+            // 전시실 구역 렌더링
+            ROOMS.forEach(room => {
+                ctx.fillStyle = room.color;
+                ctx.fillRect(room.x, room.y, room.w, room.h);
+
+                ctx.strokeStyle = room.highlight ? 'rgba(212, 175, 55, 0.65)' : 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = room.highlight ? 2.5 : 1.5;
+                ctx.strokeRect(room.x, room.y, room.w, room.h);
+
+                // 전시실 명칭 라벨
+                ctx.fillStyle = room.highlight ? 'rgba(212, 175, 55, 0.85)' : 'rgba(148, 163, 184, 0.6)';
+                ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+                ctx.fillText(room.name, room.x + 12, room.y + 22);
+            });
+
+            // 이동 통로 가이드 라인 (점선)
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.16)';
+            ctx.lineWidth = 2;
+            PATHS.forEach(path => {
+                ctx.beginPath();
+                path.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.stroke();
+            });
+            ctx.restore();
+
+            // 출입구 및 비상구 렌더링
+            EXITS.forEach(ex => {
+                const locked = state.lockdownTimer > 0;
+                ctx.fillStyle = locked ? 'rgba(255, 42, 85, 0.3)' : 'rgba(16, 185, 129, 0.2)';
+                ctx.strokeStyle = locked ? '#ff2a55' : '#10b981';
+                ctx.lineWidth = 2;
+                ctx.fillRect(ex.x - 24, ex.y - 16, 48, 32);
+                ctx.strokeRect(ex.x - 24, ex.y - 16, 48, 32);
+
+                ctx.fillStyle = locked ? '#fda4af' : '#6ee7b7';
+                ctx.font = 'bold 10px "Orbitron", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(locked ? 'LOCKED' : ex.id, ex.x, ex.y + 4);
+                ctx.textAlign = 'left';
+            });
+
+            // 모나리자 특별 전시대 렌더링
+            ctx.save();
+            const mlGlow = ctx.createRadialGradient(MONA_LISA.x, MONA_LISA.y, 5, MONA_LISA.x, MONA_LISA.y, 48);
+            mlGlow.addColorStop(0, 'rgba(212, 175, 55, 0.45)');
+            mlGlow.addColorStop(1, 'rgba(212, 175, 55, 0)');
+            ctx.fillStyle = mlGlow;
+            ctx.beginPath(); ctx.arc(MONA_LISA.x, MONA_LISA.y, 48, 0, Math.PI * 2); ctx.fill();
+
+            if (state.artifactStatus !== 'STOLEN_CARRIED') {
+                // 황금 액자 아이콘
+                ctx.fillStyle = '#d4af37';
+                ctx.fillRect(MONA_LISA.x - 14, MONA_LISA.y - 18, 28, 36);
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(MONA_LISA.x - 10, MONA_LISA.y - 14, 20, 28);
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('모나리자', MONA_LISA.x, MONA_LISA.y + 32);
+            } else {
+                ctx.strokeStyle = '#ff2a55';
+                ctx.setLineDash([4, 4]);
+                ctx.strokeRect(MONA_LISA.x - 14, MONA_LISA.y - 18, 28, 36);
+                ctx.fillStyle = '#ff2a55';
+                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('⚠️ 도난 발생!', MONA_LISA.x, MONA_LISA.y + 32);
+            }
+            ctx.restore();
+
+            // 설치된 센서 탐지 반경 및 그래픽 렌더링
+            SENSOR_SLOTS.forEach(slot => {
+                if (slot.sensor) {
+                    const info = SENSOR_TYPES[slot.sensor.type];
+                    const range = info.range * (1 + (slot.sensor.level - 1) * 0.18);
+
+                    // 탐지 범위 원형 오버레이
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(slot.x, slot.y, range, 0, Math.PI * 2);
+                    ctx.fillStyle = info.color + '14';
+                    ctx.fill();
+                    ctx.strokeStyle = info.color + '55';
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+
+                    // 레이더 스캔 파동
+                    const pR = range * (slot.sensor.pulse || 0);
+                    ctx.beginPath();
+                    ctx.arc(slot.x, slot.y, pR, 0, Math.PI * 2);
+                    ctx.strokeStyle = info.color + '40';
+                    ctx.stroke();
+
+                    // 적외선 레이저 그리드 특수 빔 효과
+                    if (slot.sensor.type === 'laser') {
+                        ctx.strokeStyle = 'rgba(255, 42, 85, 0.65)';
+                        ctx.lineWidth = 1.5;
+                        for (let a = 0; a < 4; a++) {
+                            const rad = (Math.PI / 4) * a + Date.now() * 0.0006;
+                            ctx.beginPath();
+                            ctx.moveTo(slot.x - Math.cos(rad) * range * 0.85, slot.y - Math.sin(rad) * range * 0.85);
+                            ctx.lineTo(slot.x + Math.cos(rad) * range * 0.85, slot.y + Math.sin(rad) * range * 0.85);
+                            ctx.stroke();
+                        }
+                    }
+                    ctx.restore();
+                }
+
+                // 거점 슬롯 본체
+                const isSelectedSlot = state.selectedSlotId === slot.id;
+                const isPlaceable = state.selectedSensorType && !slot.sensor;
+
+                ctx.beginPath();
+                ctx.arc(slot.x, slot.y, isPlaceable ? 17 : 14, 0, Math.PI * 2);
+                ctx.fillStyle = slot.sensor ? '#0f172a' : (isPlaceable ? 'rgba(212, 175, 55, 0.35)' : 'rgba(30, 41, 59, 0.7)');
+                ctx.fill();
+                ctx.lineWidth = isSelectedSlot || isPlaceable ? 2.5 : 1.5;
+                ctx.strokeStyle = isSelectedSlot ? '#00f0ff' : (isPlaceable ? '#fbbf24' : '#475569');
+                ctx.stroke();
+
+                if (slot.sensor) {
+                    const info = SENSOR_TYPES[slot.sensor.type];
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(info.icon, slot.x, slot.y);
+
+                    // 레벨 뱃지
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.font = 'bold 9px "Orbitron", sans-serif';
+                    ctx.fillText(`L${slot.sensor.level}`, slot.x, slot.y + 20);
+                } else if (isPlaceable) {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.font = 'bold 14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('+', slot.x, slot.y);
+                }
+            });
+
+            // 스캔 파동 이펙트
+            scanWaves.forEach(sw => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = Math.max(0, sw.alpha);
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 관람객 및 침입자 렌더링
+            intruders.forEach(p => {
+                ctx.save();
+                // 위장 상태면 일반 관람객(녹색)과 동일하게 렌더링
+                let drawColor = '#34d399';
+                let tag = '';
+
+                if (p.exposed) {
+                    drawColor = p.stealth ? '#c084fc' : '#ff2a55';
+                    tag = p.hasArtifact ? '🚨 모나리자 소지!' : (p.stealth ? '괴도' : '침입자');
+                } else if (p.isThreat && p.scanProgress > 0) {
+                    // AI 스캔 진행 중 표시
+                    drawColor = '#fbbf24';
+                    tag = `스캔 ${Math.round(p.scanProgress * 100)}%`;
+                }
+
+                // 본체 원
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.hasArtifact ? 10 : 8, 0, Math.PI * 2);
+                ctx.fillStyle = drawColor;
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // 모나리자 소지 시 황금 광채
+                if (p.hasArtifact) {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // 상태 라벨
+                if (tag) {
+                    ctx.fillStyle = drawColor;
+                    ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(tag, p.x, p.y - 13);
+                }
+                ctx.restore();
+            });
+
+            // 보안 요원(경비팀) 렌더링
+            guards.forEach(g => {
+                ctx.save();
+                ctx.fillStyle = '#00f0ff';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.rect(g.x - 8, g.y - 8, 16, 16);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#67e8f9';
+                ctx.font = 'bold 9px "Noto Sans KR", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('👮보안팀', g.x, g.y - 12);
+                ctx.restore();
+            });
+
+            // 파티클 렌더링
+            particles.forEach(pt => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // 10. 캔버스 인터랙션 (클릭/터치로 센서 배치 및 선택)
+        canvas.addEventListener('click', (e) => {
+            audio.init();
+            const rect = canvas.getBoundingClientRect();
+            const clickX = ((e.clientX - rect.left) / rect.width) * MAP_W;
+            const clickY = ((e.clientY - rect.top) / rect.height) * MAP_H;
+
+            // 클릭한 위치와 가장 가까운 거점 슬롯 탐색
+            let clickedSlot = null;
+            for (const slot of SENSOR_SLOTS) {
+                if (Math.hypot(clickX - slot.x, clickY - slot.y) <= 24) {
+                    clickedSlot = slot;
+                    break;
+                }
+            }
+
+            if (!clickedSlot) {
+                state.selectedSlotId = null;
+                updateHUD();
+                return;
+            }
+
+            // 1) 새로운 센서 배치 모드인 경우
+            if (state.selectedSensorType) {
+                if (clickedSlot.sensor) {
+                    addLog('이미 탐지 장치가 설치된 거점입니다. 다른 슬롯을 선택하세요.', 'warn');
+                    return;
+                }
+                const info = SENSOR_TYPES[state.selectedSensorType];
+                if (state.budget < info.cost) {
+                    addLog('보안 예산이 부족합니다!', 'danger');
+                    return;
+                }
+
+                state.budget -= info.cost;
+                clickedSlot.sensor = {
+                    type: info.id,
+                    level: 1,
+                    pulse: 0
+                };
+                audio.playDeploy();
+                createRipple(clickedSlot.x, clickedSlot.y, info.color);
+                addLog(`🛠️ [${clickedSlot.zone}]에 '${info.name}' 배치를 완료했습니다.`, 'scan');
+
+                state.selectedSensorType = null;
+                state.selectedSlotId = clickedSlot.id;
+                document.getElementById('placement-hint').classList.add('hidden');
+                updateHUD();
+                return;
+            }
+
+            // 2) 기존 설치된 센서 클릭 시 상세/업그레이드 패널 열기
+            if (clickedSlot.sensor) {
+                audio.playPing();
+                state.selectedSlotId = clickedSlot.id;
+                updateHUD();
+            }
+        });
+
+        // 우클릭 및 ESC로 배치 모드 취소
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            state.selectedSensorType = null;
+            state.selectedSlotId = null;
+            document.getElementById('placement-hint').classList.add('hidden');
+            updateHUD();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                state.selectedSensorType = null;
+                state.selectedSlotId = null;
+                document.getElementById('placement-hint').classList.add('hidden');
+                updateHUD();
+            }
+        });
+
+        // 11. UI 버튼 이벤트 바인딩
+        document.getElementById('btn-upgrade-sensor').onclick = () => {
+            const slot = SENSOR_SLOTS.find(s => s.id === state.selectedSlotId);
+            if (!slot || !slot.sensor || slot.sensor.level >= 3) return;
+            const info = SENSOR_TYPES[slot.sensor.type];
+            const cost = Math.round(info.upgradeCost * slot.sensor.level);
+            if (state.budget < cost) return;
+
+            state.budget -= cost;
+            slot.sensor.level++;
+            audio.playDeploy();
+            createRipple(slot.x, slot.y, '#fbbf24');
+            addLog(`⬆️ [${slot.zone}] ${info.shortName} LV.${slot.sensor.level}로 업그레이드 완료!`, 'success');
+            updateHUD();
+        };
+
+        document.getElementById('btn-sell-sensor').onclick = () => {
+            const slot = SENSOR_SLOTS.find(s => s.id === state.selectedSlotId);
+            if (!slot || !slot.sensor) return;
+            const info = SENSOR_TYPES[slot.sensor.type];
+            const refund = Math.round((info.cost + (slot.sensor.level - 1) * info.upgradeCost) * 0.5);
+
+            state.budget += refund;
+            slot.sensor = null;
+            state.selectedSlotId = null;
+            audio.playPing();
+            addLog(`♻️ [${slot.zone}] 장치를 철거하고 €${refund}를 회수했습니다.`, 'info');
+            updateHUD();
+        };
+
+        document.getElementById('btn-start-wave').onclick = () => {
+            if (state.waveActive || state.victory || state.gameOver) return;
+            audio.init();
+            audio.playPing();
+
+            const stageData = STAGES[state.stageIndex];
+            state.waveActive = true;
+            state.waveTimer = 0;
+            state.spawnQueue = JSON.parse(JSON.stringify(stageData.spawns));
+
+            const btn = document.getElementById('btn-start-wave');
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            btn.innerHTML = `<span>📡</span> 보안 시뮬레이션 진행 중...`;
+
+            addLog(`🚀 [${stageData.title}] 가동! 전 구역 센서 모니터링을 시작합니다.`, 'scan');
+        };
+
+        document.getElementById('btn-dispatch-guard').onclick = () => {
+            audio.init();
+            if (state.budget < 150) {
+                addLog('보안팀 추가 급파 예산(€150)이 부족합니다.', 'warn');
+                return;
+            }
+            if (guards.length >= 6) {
+                addLog('최대 배치 가능한 보안팀 인원(6명)에 도달했습니다.', 'warn');
+                return;
+            }
+            state.budget -= 150;
+            const idx = guards.length + 1;
+            guards.push({
+                id: idx,
+                name: `긴급기동 ${idx}팀`,
+                x: 220,
+                y: 300,
+                homeX: 250 + idx * 35,
+                homeY: 300,
+                speed: 135,
+                targetId: null
+            });
+            audio.playDeploy();
+            addLog(`👮 긴급 기동 보안팀 1개 조가 중앙 로비로 추가 투입되었습니다!`, 'scan');
+            updateHUD();
+        };
+
+        document.getElementById('btn-lockdown').onclick = () => {
+            audio.init();
+            if (state.lockdownTimer > 0 || state.lockdownCooldown > 0) return;
+            state.lockdownTimer = 8.0;
+            state.lockdownCooldown = 22.0;
+            document.getElementById('lockdown-banner').classList.remove('hidden');
+            audio.playAlarm();
+            addLog('🚨 [긴급 프로토콜] 전 구역 방화 셔터 가동! 8초간 모든 비상구가 봉쇄됩니다.', 'danger');
+            updateHUD();
+        };
+
+        document.getElementById('btn-speed').onclick = () => {
+            state.speed = state.speed === 1 ? 2 : 1;
+            document.getElementById('btn-speed').textContent = `${state.speed}x`;
+        };
+
+        document.getElementById('btn-pause').onclick = () => {
+            state.paused = !state.paused;
+            document.getElementById('btn-pause').textContent = state.paused ? '▶ 재개' : '⏸ 일시정지';
+        };
+
+        document.getElementById('btn-mute').onclick = () => {
+            audio.muted = !audio.muted;
+            document.getElementById('btn-mute').textContent = audio.muted ? '🔇' : '🔊';
+        };
+
+        // 브리핑 및 결과 모달 제어
+        const modalOverlay = document.getElementById('modal-overlay');
+        document.getElementById('btn-briefing').onclick = () => {
+            state.paused = true;
+            document.getElementById('modal-badge').textContent = 'HISTORICAL SECURITY ANALYSIS';
+            document.getElementById('modal-title').textContent = '1911년 모나리자 도난 사건 & 보안 개혁 리포트';
+            document.getElementById('modal-stats').classList.add('hidden');
+            document.getElementById('btn-modal-action').textContent = '관제 화면으로 복귀';
+            modalOverlay.classList.remove('hidden');
+        };
+
+        document.getElementById('btn-modal-action').onclick = () => {
+            audio.init();
+            if (state.gameOver || state.victory) {
+                resetGame();
+            }
+            state.paused = false;
+            modalOverlay.classList.add('hidden');
+        };
+
+        function showEndModal(isVictory) {
+            modalOverlay.classList.remove('hidden');
+            const statsEl = document.getElementById('modal-stats');
+            statsEl.classList.remove('hidden');
+
+            document.getElementById('stat-caught').textContent = `${state.stats.caught}명`;
+            document.getElementById('stat-exposed').textContent = `${state.stats.exposed}회`;
+
+            if (isVictory) {
+                document.getElementById('modal-badge').textContent = 'MISSION ACCOMPLISHED';
+                document.getElementById('modal-title').textContent = '🏆 루브르 박물관 완벽 방어 성공!';
+                document.getElementById('stat-grade').textContent = state.stats.exposed >= 3 ? 'S+' : 'A';
+                document.getElementById('modal-body').innerHTML = `
+                    <div class="p-4 rounded-xl bg-emerald-950/35 border border-emerald-500/40 text-slate-200 space-y-2">
+                        <h3 class="font-bold text-emerald-300">📊 1911년 루브르 절도 사건 문제점 해결 분석</h3>
+                        <p class="text-xs md:text-sm">지휘관님이 구축한 다층 탐지 네트워크는 과거 루브르 박물관이 겪었던 모든 보안 취약점을 성공적으로 극복했습니다:</p>
+                        <ul class="text-xs space-y-1 list-disc list-inside text-slate-300">
+                            <li><strong>적외선 레이저 & 진동 매트:</strong> 야간 사각지대와 은밀한 접근 경로를 원천 차단했습니다.</li>
+                            <li><strong>AI 행동 인식 CCTV:</strong> 관람객으로 위장한 침입자의 이상 행동을 실시간으로 간파했습니다.</li>
+                            <li><strong>초음파 보호막 & 셔터 봉쇄:</strong> 28시간이나 걸렸던 도난 인지를 0.1초로 단축하여 즉시 검거했습니다.</li>
+                        </ul>
+                    </div>
+                `;
+                document.getElementById('btn-modal-action').textContent = '새 시뮬레이션 다시 시작';
+            } else {
+                document.getElementById('modal-badge').textContent = 'SECURITY BREACH - CRITICAL';
+                document.getElementById('modal-title').textContent = '🚨 모나리자 반출 허용 - 방어 실패';
+                document.getElementById('stat-grade').textContent = 'F';
+                document.getElementById('stat-grade').className = 'font-tech text-xl font-bold text-rose-500';
+                document.getElementById('modal-body').innerHTML = `
+                    <div class="p-4 rounded-xl bg-rose-950/35 border border-rose-500/40 text-slate-200 space-y-2">
+                        <h3 class="font-bold text-rose-300">⚠️ 보안 취약점 분석 리포트</h3>
+                        <p class="text-xs md:text-sm">절도범이 모나리자를 탈취해 비상구로 도주했습니다. 다음 작전에서는 아래 전략을 권장합니다:</p>
+                        <ul class="text-xs space-y-1 list-disc list-inside text-slate-300">
+                            <li>중앙 로비와 갤러리 교차로에 <strong>AI 행동 인식 CCTV</strong>를 배치해 위장 침입자를 조기에 색출하세요.</li>
+                            <li>모나리자 전면 거점에 <strong>초음파 유물 보호막</strong>을 설치해 탈취 시간을 지연시키세요.</li>
+                            <li>작품이 탈취당했을 때는 즉시 <strong>전 구역 셔터 봉쇄</strong>를 발동해 출구를 차단하세요!</li>
+                        </ul>
+                    </div>
+                `;
+                document.getElementById('btn-modal-action').textContent = '보안 시스템 재구축 (재도전)';
+            }
+        }
+
+        function resetGame() {
+            state.budget = 1200;
+            state.stageIndex = 0;
+            state.waveActive = false;
+            state.waveTimer = 0;
+            state.spawnQueue = [];
+            state.alertLevel = 0;
+            state.alertTimer = 0;
+            state.lockdownTimer = 0;
+            state.lockdownCooldown = 0;
+            state.artifactStatus = 'SAFE';
+            state.carrierId = null;
+            state.stats = { caught: 0, exposed: 0 };
+            state.gameOver = false;
+            state.victory = false;
+
+            SENSOR_SLOTS.forEach(s => s.sensor = null);
+            intruders = [];
+            particles = [];
+            scanWaves = [];
+            initGuards();
+
+            document.getElementById('stage-title').textContent = STAGES[0].title;
+            document.getElementById('stage-subtitle').textContent = STAGES[0].subtitle;
+            const btn = document.getElementById('btn-start-wave');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+            btn.innerHTML = `<span>▶</span> 시뮬레이션 시작`;
+
+            logContainer.innerHTML = '';
+            addLog('LOUVRE AEGIS 보안 관제 시스템이 초기화되었습니다. 탐지 장치를 배치하세요.', 'info');
+            updateHUD();
+        }
+
+        // 12. 메인 애니메이션 루프
+        let lastTime = performance.now();
+        let hudSyncTimer = 0;
+
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            updateSimulation(dt);
+            renderCanvas();
+
+            hudSyncTimer += dt;
+            if (hudSyncTimer >= 0.25) {
+                hudSyncTimer = 0;
+                updateHUD();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            initGuards();
+            addLog('드농관(Denon Wing) 보안 그리드 온라인. 1911년 도난 사건의 취약점을 보완하십시오.', 'info');
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+<script src="../vpad.js" data-vpad='{"buttons": [{"label": "배치<br>취소", "code": "Escape"}]}'></script>
+</body>
+</html>

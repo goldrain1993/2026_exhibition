@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>반장 생존 시뮬레이터 : CLASS PRESIDENT HARD MODE</title>
+<meta name="claude:search" content="중학교 반장이 되어 하루 열 가지 학교 상황을 선택지로 해결하는 3D 교실에서 친구를 클릭해 진행하는 시뮬레이션 웹게임입니다. 체력, 신뢰도, 업무 처리율, 스트레스 네 가지 능력치를 관리하며 랜덤 이벤트와 여섯 가지 엔딩을 만납니다. 파스텔 블루와 크림, 옐로 색감의 귀여운 교실 배경이며 선택 시뮬레이션이나 비주얼 노벨과 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#cfe9f8;--blue:#6ab7e8;--deep:#2c5d82;--cream:#fff6dc;--yellow:#ffd75e;--coral:#f58c7b;--mint:#9fdcb8;--ink:#27445c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:var(--sky);font-family:'Jua','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);font-size:17px;line-height:1.5;background-image:linear-gradient(var(--blue) 0 0);background-size:100% 0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:12px}
+.screen{display:none}.screen.on{display:block;animation:pop .35s steps(6)}
+@keyframes pop{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.box{background:var(--cream);border:4px solid var(--deep);border-radius:6px;box-shadow:0 6px 0 var(--deep);padding:14px}
+.btn{display:block;width:100%;background:var(--yellow);border:4px solid var(--deep);border-radius:6px;box-shadow:0 5px 0 var(--deep);padding:10px 14px;text-align:left;margin:0 0 12px;transition:transform .08s,box-shadow .08s}
+.btn:hover{background:#ffe48a}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+.btn[disabled]{opacity:.55;cursor:default;transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+.btn.pick{background:var(--mint);opacity:1}
+.center{text-align:center}
+/* start */
+.hero{padding:26px 14px;text-align:center}
+.hero h1{font-size:clamp(30px,8vw,48px);margin:8px 0 0;line-height:1.1;color:var(--deep);text-shadow:3px 3px 0 var(--yellow)}
+.hero .sub{display:inline-block;background:var(--deep);color:var(--cream);padding:2px 12px;margin-top:10px;letter-spacing:.06em;font-size:14px}
+.hero input{font:inherit;width:100%;max-width:300px;padding:10px;border:4px solid var(--deep);border-radius:6px;background:#fff;text-align:center;margin:14px 0 12px}
+.hero .btn{max-width:300px;margin:0 auto 12px;text-align:center}
+.sprites{display:flex;justify-content:center;gap:10px;align-items:flex-end}
+.sprites svg{width:56px;height:67px;image-rendering:pixelated;animation:hop 1s steps(2) infinite}
+.sprites svg:nth-child(2){animation-delay:.25s}.sprites svg:nth-child(3){animation-delay:.5s}
+@keyframes hop{50%{transform:translateY(-8px)}}
+.rule{font-size:15px;text-align:left;max-width:420px;margin:6px auto;padding-left:18px}
+/* hud */
+.hud{position:sticky;top:0;z-index:5;background:var(--cream);border:4px solid var(--deep);border-radius:6px;box-shadow:0 5px 0 var(--deep);padding:8px 10px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.prog{height:10px;background:#fff;border:2px solid var(--deep);flex:1;margin:0 8px}.prog i{display:block;height:100%;background:var(--yellow);transition:width .5s}
+.mute{background:var(--sky);border:3px solid var(--deep);border-radius:6px;padding:0 8px}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:8px}
+.g{position:relative;font-size:14px}
+.g .bar{height:14px;background:#fff;border:3px solid var(--deep);overflow:hidden}
+.g .bar i{display:block;height:100%;width:50%;transition:width .7s cubic-bezier(.3,1.4,.5,1);background:var(--blue)}
+.g[data-k=tr] i{background:#f7a8c4}.g[data-k=wk] i{background:var(--mint)}.g[data-k=st] i{background:#b9a3e8}
+.g.danger i{background:var(--coral)!important}
+.g .n{float:right}
+.g.flash{animation:fl .5s}@keyframes fl{25%{transform:scale(1.06) rotate(-1deg)}75%{transform:scale(1.06) rotate(1deg)}}
+.float{position:absolute;right:0;top:-6px;font-size:18px;font-weight:700;pointer-events:none;animation:up 1.2s forwards;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.float.p{color:#1c8a4f}.float.m{color:#d1392b}
+@keyframes up{to{transform:translateY(-26px);opacity:0}}
+/* stage */
+.stage{position:relative;height:190px;border:4px solid var(--deep);border-radius:6px;overflow:hidden;background:linear-gradient(var(--cream) 0 62%,var(--yellow) 62% 100%);box-shadow:0 6px 0 var(--deep);margin-bottom:16px}
+.board{position:absolute;left:12%;right:12%;top:10px;height:56px;background:#3f8a77;border:4px solid #8a5a3a;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;text-align:center;padding:0 8px}
+.prop{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:46px;animation:hop 1.2s steps(2) infinite;z-index:2}
+.cast{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:space-around;align-items:flex-end;padding:0 8%}
+.cast svg{width:52px;height:62px;image-rendering:pixelated;animation:hop 1.1s steps(2) infinite}
+.cast svg:nth-child(2){animation-delay:.3s}.cast svg:nth-child(3){animation-delay:.6s}
+.tag{display:inline-block;background:var(--deep);color:var(--cream);padding:0 10px;font-size:14px;margin-bottom:6px}
+.tag.ev{background:var(--coral);color:#fff;animation:fl .6s 2}
+.who{font-size:15px;color:var(--deep)}
+.line{font-size:18px;margin:2px 0 0}
+.res{margin-top:4px;animation:pop .3s steps(5)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:3px solid var(--deep);background:#fff;border-radius:6px;padding:0 8px;font-size:15px}
+.chip.p{background:#d6f5e3}.chip.m{background:#ffd9d3}
+.warn{background:#ffe9b3;border:3px dashed var(--deep);padding:4px 8px;margin:6px 0;font-size:15px}
+.next{text-align:center;margin-top:10px}
+/* end */
+.end h2{font-size:clamp(26px,6vw,36px);margin:6px 0;color:var(--deep)}
+.big{font-size:64px;text-align:center}
+.rep{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.rep div{background:#fff;border:3px solid var(--deep);border-radius:6px;padding:4px 10px}
+.logs{font-size:15px;padding-left:20px;margin:8px 0}
+.logs li{margin-bottom:4px}
+@media(max-width:480px){body{font-size:16px}.stage{height:170px}.gauges{gap:4px 10px}.cast svg{width:44px;height:53px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.stage{height:300px;background:var(--sky)}.cast{display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.board{left:8px;right:auto;top:8px;height:auto;font-size:15px;padding:2px 10px;border-width:3px;z-index:2}
+.prop{left:auto;right:12px;top:6px;transform:none;font-size:34px}
+.hint{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cream);border:3px solid var(--deep);border-radius:6px;padding:2px 10px;font-size:15px;z-index:2}
+.board,.prop,.hint{pointer-events:none}
+@media(max-width:480px){.stage{height:250px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="s-start" class="screen on">
+ <div class="box hero">
+  <div class="sprites" id="heroSprites"></div>
+  <div class="sub">CLASS PRESIDENT HARD MODE</div>
+  <h1>반장 생존<br>시뮬레이터</h1>
+  <p>오늘 하루, 당신은 중학교 2학년 3반 반장입니다.</p>
+  <ul class="rule">
+   <li>3D 교실에서 머리 위에 ❗가 뜬 친구를 클릭해 말을 걸어요. 다른 친구들도 눌러 보세요!</li><li>화면을 좌우로 드래그하면 시점이 돌아가요.</li><li>하루 10개의 상황과 돌발 사건이 찾아와요.</li>
+   <li>선택에는 모두 장단점이 있고, 한 번 고르면 되돌릴 수 없어요.</li>
+   <li>체력이 25 이하면 업무 효율이 반토막, 스트레스가 80 이상이면 친구들이 눈치를 봐요.</li>
+  </ul>
+  <input id="nick" maxlength="8" placeholder="반장 이름 (최대 8자)" aria-label="닉네임">
+  <button class="btn center" id="startBtn">등교하기</button>
+  <button class="btn center mute" id="muteStart" style="max-width:300px;margin:0 auto">🔊 효과음 켜짐</button>
+ </div>
+</section>
+
+<section id="s-play" class="screen">
+ <div class="hud">
+  <div class="top"><span id="who">반장</span><div class="prog"><i id="pbar"></i></div><span id="pnum">0/10</span><button class="mute" id="mutePlay" aria-label="효과음 켜기/끄기">🔊</button></div>
+  <div class="gauges" id="gauges"></div>
+ </div>
+ <div class="stage" id="stage"><canvas id="cv" aria-label="3D 교실"></canvas><div class="board" id="board"></div><div class="prop" id="prop"></div><div class="hint" id="hint"></div><div class="cast" id="cast"></div></div>
+ <div class="box" id="talk">
+  <span class="tag" id="tag"></span>
+  <div class="who" id="speaker"></div>
+  <p class="line" id="line"></p>
+ </div>
+ <div style="height:14px"></div>
+ <div id="choices"></div>
+ <div id="result"></div>
+</section>
+
+<section id="s-end" class="screen">
+ <div class="box end" id="endBox"></div>
+</section>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const KEYS=[['hp','체력','❤️'],['tr','친구들의 신뢰도','🤝'],['wk','업무 처리율','📋'],['st','스트레스','💢']];
+let S,seq,idx,nick='반장',log,tags,mute=false,done,locked;
+
+/* ---------- sound ---------- */
+let AC;
+function beep(f,d=.1,type='square',v=.04){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+const sfx={click:()=>beep(520,.07),good:()=>{beep(660,.1);setTimeout(()=>beep(880,.16),90)},bad:()=>{beep(260,.14,'sawtooth');setTimeout(()=>beep(180,.22,'sawtooth'),110)},fan:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18),i*120))};
+function setMute(m){mute=m;$('#mutePlay').textContent=m?'🔇':'🔊';$('#muteStart').textContent=m?'🔇 효과음 꺼짐':'🔊 효과음 켜짐'}
+$('#mutePlay').onclick=()=>{setMute(!mute);sfx.click()};
+$('#muteStart').onclick=()=>{setMute(!mute);sfx.click()};
+
+/* ---------- pixel sprite ---------- */
+const MAP=['..hhhhhh..','.hhhhhhhh.','.hssssssh.','.hsessesh.','.hssssssh.','...ssss...','..cccccc..','.sccccccs.','.sccyyccs.','..cccccc..','..pp..pp..','..pp..pp..'];
+function sprite(hair,shirt,badge){const col={h:hair,s:'#ffd9b8',e:'#27445c',c:shirt,y:badge?'#ffd75e':shirt,p:'#3d5a80'};let r='';MAP.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=='.')r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${col[ch]}"/>`}));return `<svg viewBox="0 0 10 12" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`}
+const NPC=[['#e2a23b','#f7a8c4'],['#2b2b3a','#9fdcb8'],['#9a5b3a','#b9a3e8'],['#c9503c','#ffd75e']];
+$('#heroSprites').innerHTML=sprite('#5b3a29','#6ab7e8',1)+sprite(...NPC[0])+sprite(...NPC[1]);
+
+/* ---------- data: effects [체력,신뢰,업무,스트레스] / tag s=혼자 c=협력 o=보통 ---------- */
+const SC=[
+{t:'아침 조회',a:'📋',b:'출석 확인',who:'담임 선생님',q:'“반장, 조회 시작이다. 출석부 확인해서 결석이나 지각한 친구 알려줘. 8시 40분까지다.”',c:[
+['한 명씩 이름을 불러 꼼꼼히 확인한다',[-5,0,12,8],'빠짐없이 확인했지만 목이 살짝 쉬었어요. 친구들은 “반장 너무 진지해…” 하며 웃었어요.','s'],
+['빈자리만 빠르게 체크한다',[0,-3,8,2],'빨랐지만 화장실 간 지우가 결석으로 적혀 버렸어요. 나중에 정정했어요.','o'],
+['부반장과 절반씩 나눠 확인한다',[3,6,6,-3],'부반장 하윤이 “역시 같이 하니까 빠르다!”며 신나게 도와줬어요.','c'],
+['출석부를 뒷자리로 돌려 직접 체크하게 한다',[4,-4,3,0],'편하긴 했지만 장난으로 이름을 바꿔 적은 친구가 있어 다시 확인해야 했어요.','o']]},
+{t:'선생님의 갑작스러운 심부름',a:'🖨️',b:'교무실 호출',who:'담임 선생님',q:'“반장, 교무실 가서 학습지 30부 받아 와. 1교시 전에!” 학습지 더미가 꽤 무거워 보인다.',c:[
+['혼자 낑낑대며 한 번에 들고 온다',[-12,0,8,8],'팔이 후들후들했지만 해냈어요. 선생님이 “고맙다, 힘들었지?”라고 하셨어요.','s'],
+['친구 두 명을 불러 같이 옮긴다',[-4,5,6,2],'“반장이 불러주니까 괜찮지!” 셋이 수다 떨며 가볍게 옮겼어요.','c'],
+['카트를 빌려 와서 옮긴다',[-2,0,9,3],'조금 오래 걸렸지만 몸은 편했어요. 아이디어가 좋다는 칭찬을 들었어요.','o'],
+['쉬는 시간에 가겠다고 미룬다',[4,-2,-5,6],'선생님이 한숨을 쉬셨고, 1교시 시작 때 학습지가 모자라 허둥댔어요.','o']]},
+{t:'친구들에게 공지 전달',a:'📢',b:'내일 현장체험학습 동의서 제출!',who:'담임 선생님',q:'“내일까지 현장체험학습 동의서 꼭 내야 한다고 전해줘. 안 내면 못 간다!” 이 공지를 어떻게 전할까?',c:[
+['칠판에 크게 적고 큰 소리로 읽는다',[-3,2,9,3],'대부분 들었지만 뒷자리 친구들은 “뭐라고?” 하며 다시 물었어요.','o'],
+['단톡방에 공지를 올린다',[2,-3,7,-2],'편했지만 읽씹이 많았어요. “확인했어” 답장은 절반뿐이었어요.','o'],
+['모둠장들에게 전달을 부탁한다',[0,5,6,-1],'모둠장들이 책임감 있게 모둠원에게 알려줬어요. 전달이 고르게 퍼졌어요.','c'],
+['한 명씩 찾아가 직접 말해 준다',[-10,4,10,9],'확실했지만 점심시간을 통째로 썼어요. 다리가 아파요.','s']]},
+{t:'준비물 조사',a:'✂️',b:'미술 시간 준비물 확인',who:'미술 선생님',q:'“반장, 오늘 색종이랑 가위 안 가져온 사람 파악해서 알려줘요.” 교실이 웅성거린다.',c:[
+['일일이 물어보며 명단을 만든다',[-6,1,12,7],'명단이 완벽해졌지만 같은 질문을 서른 번 반복했어요.','s'],
+['설문 종이를 돌려서 적게 한다',[-1,0,8,1],'효율적이었어요. 다만 “반장 이름만 세 번 적혀 있음”… 장난이 섞였어요.','o'],
+['안 가져온 친구에게 내 준비물을 나눠 준다',[-3,7,4,4],'“반장 최고!” 하는 환호가 쏟아졌지만 내 가위는 한 개뿐이에요.','c'],
+['안 가져온 친구 이름을 선생님께 바로 보고한다',[0,-8,9,2],'보고는 깔끔했지만 친구들이 “꼰지르기 반장…”이라며 서운해했어요.','o']]},
+{t:'시끄러운 교실 정리',a:'📣',b:'쉬는 시간이 끝났는데…',who:'교실 전체',q:'수업 종이 쳤는데 아무도 자리에 앉지 않는다. 옆 반 선생님 눈치가 보이기 시작했다.',c:[
+['“조용히 해!” 하고 소리친다',[-6,-6,4,8],'순간 조용해졌지만 “반장 무서워…” 하는 수군거림이 남았어요.','o'],
+['“조용한 모둠에 +1점!” 하고 칠판에 적는다',[-1,3,8,2],'모둠마다 경쟁하듯 자리에 앉았어요. 교실이 금방 정리됐어요.','o'],
+['눈치를 주며 자리에 앉은 친구부터 칭찬한다',[0,-2,5,0],'앉은 친구들은 뿌듯해했지만 나머지는 시큰둥했어요.','o'],
+['박수 세 번 게임으로 모두 집중시킨다',[-3,7,5,1],'짝짝짝! 모두가 웃으며 따라 했고 분위기가 확 풀렸어요.','c']]},
+{t:'청소 당번 관리',a:'🧹',b:'오늘의 청소 당번',who:'청소 당번 친구들',q:'청소 시간인데 당번 절반이 사라졌다. 남은 친구들은 입이 삐죽 나와 있다.',c:[
+['내가 대신 다 청소한다',[-14,4,10,9],'교실은 반짝반짝해졌어요. 하지만 허리가 끊어질 것 같아요.','s'],
+['당번표를 다시 확인하며 한 명씩 불러온다',[-2,-2,10,3],'모두 돌아오긴 했지만 약간 분위기가 싸해졌어요.','o'],
+['“빨리 끝내면 먼저 가도 돼!”라고 제안한다',[-2,6,7,-2],'모두 번개처럼 청소했어요. 10분 만에 끝났어요!','c'],
+['빠진 친구들을 선생님께 말씀드린다',[1,-9,6,0],'선생님이 혼내셨지만 친구들은 한동안 내 인사를 피했어요.','o']]},
+{t:'친구들 사이의 갈등 중재',a:'💥',b:'지우 vs 민준',who:'지우와 민준',q:'지우: “네가 발표 자료 안 만들었잖아!” 민준: “네가 계속 혼자 정한다며!” 점심시간 복도가 시끄럽다.',c:[
+['둘의 말을 끝까지 듣고 정리해 준다',[-6,8,3,6],'둘 다 “들어줘서 고마워”라고 했어요. 진이 빠지는 20분이었어요.','o'],
+['모둠 투표로 해결한다',[0,-2,7,-2],'빨리 끝났지만 진 쪽은 마음이 풀리지 않은 표정이에요.','o'],
+['선생님께 넘긴다',[2,-5,4,-4],'편했지만 “반장이 모른 척했다”는 말이 나왔어요.','o'],
+['셋이 매점에서 간식을 먹으며 화해 자리를 만든다',[-3,7,2,4],'과자를 나눠 먹다 보니 둘이 먼저 웃으며 사과했어요.','c']]},
+{t:'학급 회의 진행',a:'🗳️',b:'안건 : 체험학습 조 편성',who:'학급 친구들',q:'학급 회의 시간. 조 편성 문제로 의견이 쏟아진다. “난 친한 애들이랑!” “제비뽑기가 공평해!”',c:[
+['안건별 시간을 정해 칼같이 진행한다',[-4,2,12,5],'회의가 정시에 끝났지만 “좀 더 말하고 싶었는데…”라는 아쉬움이 있었어요.','o'],
+['모두 한 마디씩 돌아가며 발언하게 한다',[-6,9,6,6],'모두의 의견을 들었어요. 시간이 5분 넘었지만 분위기는 훈훈해요.','c'],
+['내가 정해서 통보한다',[0,-9,9,-1],'빠르게 끝났지만 “독재 반장!”이라는 야유가 들렸어요.','s'],
+['부반장에게 진행을 맡기고 나는 기록한다',[2,4,7,-3],'하윤이 진행을 훌륭하게 해냈어요. 나는 정리에 집중할 수 있었어요.','c']]},
+{t:'행사 준비 및 역할 분담',a:'🎪',b:'학예회 반 부스 준비',who:'담임 선생님',q:'“학예회 반 부스 계획, 오늘 방과 후까지 대략 정해서 알려줘.” 의욕적인 친구도, 눈치 보는 친구도 있다.',c:[
+['혼자 밤새 계획서를 써 온다고 선언한다',[-10,-1,11,9],'계획서는 완벽했지만 “우린 왜 몰라?”라는 반응이 따랐어요.','s'],
+['재능과 취향을 물어 역할을 나눈다',[-4,8,10,3],'그림 담당, 홍보 담당, 음향 담당! 모두가 눈을 반짝였어요.','c'],
+['제비뽑기로 역할을 정한다',[0,1,7,1],'공평했지만 그림 못 그리는 친구가 포스터 담당이 되어버렸어요.','o'],
+['선생님께 “정해 주세요”라고 부탁한다',[3,-3,4,-3],'선생님이 “그건 반장 몫이지~” 하고 웃으며 돌려보내셨어요.','o']]},
+{t:'하교 전 마지막 업무',a:'🌇',b:'학급일지 · 문단속',who:'담임 선생님',q:'종례 후 교실이 텅 비어간다. 학급일지 작성, 창문 확인, 내일 숙제 공지가 남았다.',c:[
+['남아서 혼자 전부 마무리한다',[-10,0,12,8],'해가 지는 교실에서 끝까지 해냈어요. 별이 뜨고 나서야 집에 갔어요.','s'],
+['남은 친구 몇 명에게 도움을 부탁한다',[-3,6,8,-2],'“같이 하면 금방이지!” 웃으며 정리하고 함께 하교했어요.','c'],
+['핵심만 처리하고 서둘러 퇴근한다',[5,-2,4,-6],'가볍게 마무리했어요. 빠진 건 내일 아침에 처리하면 돼요.','o'],
+['일지는 내일 쓰기로 하고 일단 집에 간다',[8,-3,-6,-8],'몸은 편하지만 마음 한쪽이 찜찜해요.','o']]}
+];
+const EV=[
+{t:'친구가 준비물을 안 가져왔다고?',a:'😱',who:'민서',q:'“반장… 나 오늘 발표 자료 집에 두고 왔어!! 어떡해!!”',c:[
+['내 자료를 반으로 나눠서 같이 쓴다',[-2,6,2,3],'민서가 눈물이 글썽해서 고마워했어요. 모둠이 무사히 발표했어요.','c'],
+['선생님께 같이 가서 사정을 말씀드린다',[0,2,3,1],'선생님이 “다음엔 챙기자”며 넘어가 주셨어요.','o']]},
+{t:'선생님이 급하게 반장을 찾는다!',a:'🏃',who:'복도의 친구',q:'“야 반장, 선생님이 너 급하게 찾으셔! 지금 당장!”',c:[
+['하던 일을 놓고 바로 달려간다',[-5,0,7,5],'숨이 차도록 달렸지만 선생님이 “역시 빠르네!”라고 하셨어요.','s'],
+['친구에게 뒷일을 부탁하고 침착하게 간다',[0,3,3,1],'친구가 “다녀와!” 하고 정리해 줬어요. 선생님도 이해해 주셨어요.','c']]},
+{t:'친구들의 의견이 갈렸다',a:'⚖️',who:'학급 친구들',q:'“간식 파티!” vs “보드게임 대회!” 두 편으로 갈려 서로 지지 않는다.',c:[
+['손들기 투표로 결정한다',[0,4,4,1],'과반으로 결정! 진 쪽도 “그래, 다음엔 우리 거!” 하며 받아들였어요.','c'],
+['내 의견대로 밀어붙인다',[0,-6,2,2],'반 분위기가 순식간에 싸해졌어요.','s']]},
+{t:'전달한 공지를 아무도 기억 못한다',a:'🫥',who:'학급 친구들',q:'“동의서? 그게 뭐야?” 분명히 전달했는데 아무도 기억하지 못한다.',c:[
+['다시 한 번 크게 알린다',[-4,0,6,5],'또 알렸지만 “아까도 했잖아~” 소리가 나왔어요.','o'],
+['눈에 띄는 포스터를 만들어 붙인다',[-2,3,7,1],'노란 포스터 덕분에 모두가 확실히 기억했어요!','o']]},
+{t:'반장이 아닌 친구가 도와준다?',a:'🙌',who:'하윤',q:'“반장, 너 너무 바빠 보여. 내가 이거 도와줄게!”',c:[
+['고맙게 받아들인다',[5,7,3,-5],'하윤의 도움으로 짐이 한결 가벼워졌어요. 든든한 팀이에요.','c'],
+['“괜찮아, 내가 할게!” 하고 거절한다',[-3,-2,2,3],'하윤이 머쓱해하며 물러났어요. 어깨가 더 무거워졌어요.','s']]}
+];
+
+/* ---------- game ---------- */
+const clamp=v=>Math.max(0,Math.min(100,v));
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildGauges(){$('#gauges').innerHTML=KEYS.map(([k,n,i])=>`<div class="g" data-k="${k}"><span>${i} ${n}</span><span class="n"></span><div class="bar"><i></i></div></div>`).join('')}
+function paint(flash){KEYS.forEach(([k])=>{const g=document.querySelector(`.g[data-k=${k}]`);g.querySelector('i').style.width=S[k]+'%';g.querySelector('.n').textContent=S[k];g.classList.toggle('danger',(k==='hp'&&S[k]<=25)||(k==='st'&&S[k]>=80))})}
+function start(){
+  nick=($('#nick').value.trim()||'반장').slice(0,8);
+  S={hp:80,tr:50,wk:10,st:25};log=[];tags={s:0,c:0,o:0};done=0;idx=0;
+  const evs=shuffle(EV).slice(0,3),slots=shuffle([0,1,2,3,4,5,6,7]).slice(0,3).sort((a,b)=>a-b);
+  seq=[];SC.forEach((s,i)=>{seq.push({sc:s,i});const k=slots.indexOf(i);if(k>-1)seq.push({ev:evs[k]})});
+  $('#who').textContent='🏫 '+nick;buildGauges();paint();show('s-play');sfx.click();render();
+}
+function show(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===id));window.scrollTo(0,0)}
+function render(){
+  const it=seq[idx],d=it.sc||it.ev,isEv=!!it.ev;locked=false;
+  $('#result').innerHTML='';
+  $('#pnum').textContent=done+'/10';$('#pbar').style.width=done*10+'%';
+  $('#tag').textContent=isEv?'⚡ 돌발 상황!':`${it.i+1}번째 상황 · ${d.t}`;
+  $('#tag').className='tag'+(isEv?' ev':'');
+  $('#board').textContent=isEv?d.t:d.b;$('#prop').textContent=d.a;
+  const n=isEv?1:it.i%4;
+  $('#cast').innerHTML=sprite('#5b3a29','#6ab7e8',1)+sprite(...NPC[n%4])+(isEv?'':sprite(...NPC[(n+2)%4]));
+  $('#speaker').textContent=d.who;$('#line').textContent=d.q;
+  const box=$('#choices');box.innerHTML='';
+  shuffle(d.c.map((c,i)=>i)).forEach(ci=>{const c=d.c[ci];const b=document.createElement('button');b.className='btn';b.textContent=c[0];b.onclick=()=>pick(d,c,b,isEv);box.appendChild(b)});
+}
+function pick(d,c,btn,isEv){
+  if(locked)return;locked=true;
+  let [h,t,w,s]=c[1],notes=[];
+  if(S.hp<=25&&w>0){w=Math.floor(w/2);notes.push('🥵 체력이 바닥이라 업무 효율이 절반으로 떨어졌어요!')}
+  if(S.st>=80){t-=3;h-=2;notes.push('😵 스트레스가 폭발 직전이에요. 친구들이 눈치를 봐요! (신뢰 -3, 체력 -2)')}
+  const dl={hp:h,tr:t,wk:w,st:s};
+  document.querySelectorAll('#choices .btn').forEach(b=>{b.disabled=true});btn.classList.add('pick');
+  KEYS.forEach(([k])=>{const old=S[k];S[k]=clamp(S[k]+dl[k]);dl[k]=S[k]-old});
+  paint();
+  KEYS.forEach(([k])=>{if(!dl[k])return;const g=document.querySelector(`.g[data-k=${k}]`);g.classList.remove('flash');void g.offsetWidth;g.classList.add('flash');const f=document.createElement('span');const good=k==='st'?dl[k]<0:dl[k]>0;f.className='float '+(good?'p':'m');f.textContent=(dl[k]>0?'+':'')+dl[k];g.appendChild(f);setTimeout(()=>f.remove(),1200)});
+  const score=dl.hp+dl.tr+dl.wk-dl.st;score>=8?sfx.good():score<=0?sfx.bad():sfx.click();
+  tags[c[3]]++;log.push({t:d.t,c:c[0],g:c[3],ev:isEv});
+  const chips=KEYS.map(([k,n,i])=>{const good=k==='st'?dl[k]<0:dl[k]>0;return dl[k]?`<span class="chip ${good?'p':'m'}">${i} ${n} ${dl[k]>0?'+':''}${dl[k]}</span>`:''}).join('');
+  const last=idx===seq.length-1;
+  $('#result').innerHTML=`<div class="box res"><div class="who">친구들의 반응</div><p class="line"></p><div class="chips">${chips||'<span class="chip">변화 없음</span>'}</div>${notes.map(x=>`<div class="warn">${x}</div>`).join('')}<div class="next"><button class="btn center" id="nextBtn" style="max-width:260px;margin:0 auto">${last?'하교하기 · 결과 보기':'다음 상황으로'}</button></div></div>`;
+  $('#result .line').textContent=c[2];
+  $('#result').scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('#nextBtn').onclick=()=>{sfx.click();if(!isEv)done++;idx++;idx>=seq.length?ending():render();window.scrollTo(0,0)};
+}
+function ending(){
+  const {hp,tr,wk,st}=S,{s,c}=tags;let e;
+  if(wk>=75&&tr>=65&&hp>=45&&st<=55)e=['🏆','반장 업무 마스터','일도 사람도 체력도 놓치지 않은 전설의 반장! 선생님도 친구들도 “내년에도 반장 해줘”라고 부탁해요.'];
+  else if(s>=5&&wk>=50)e=['🦸','혼자서 모든 걸 해결하려는 반장','거의 모든 일을 혼자 짊어졌어요. 결과는 훌륭하지만, 도움을 요청하는 것도 리더의 능력이에요.'];
+  else if(hp<=30&&wk>=55)e=['🔋','책임감 MAX, 체력 ZERO 반장','일은 끝까지 해냈지만 몸이 한계예요. 오늘은 집에 가서 꼭 푹 자야 해요.'];
+  else if(wk>=65&&tr>=55)e=['👑','완벽한 리더형 반장','일 처리도 깔끔하고 친구들의 신뢰도 두터워요. 모두가 믿고 따르는 리더예요.'];
+  else if(c>=4&&tr>=55)e=['🤝','친구들과 함께하는 협력형 반장','혼자 하지 않고 함께 풀어 가는 반장이에요. 반 분위기는 최고지만 업무 속도는 조금 아쉬웠어요.'];
+  else e=['📚','업무에 치인 반장','하루가 정신없이 지나갔어요. 업무와 관계, 체력 사이에서 균형을 잡기가 쉽지 않았네요. 내일은 더 잘할 수 있어요.'];
+  const ev=(v,hi,mid,lo)=>v>=70?hi:v>=40?mid:lo;
+  const adv=[
+    ev(wk,'학급 업무를 거의 빈틈없이 처리했어요.','업무는 무난하게 처리했지만 놓친 일이 몇 가지 있어요.','처리하지 못한 업무가 많이 남았어요. 우선순위를 정해 보세요.'),
+    ev(tr,'친구들이 “우리 반장 최고”라고 말해요.','친구들은 반장을 평범하게 생각해요. 대화를 더 늘려 보세요.','친구들과 거리가 생겼어요. 일방적인 결정을 줄여 보세요.'),
+    hp<=30?'체력이 바닥이에요. 도움을 받는 연습이 필요해요.':hp>=60?'체력을 잘 아꼈어요. 지치지 않는 운영이었어요.':'체력이 조금 닳았어요. 중간 휴식을 챙기세요.',
+    st>=70?'스트레스가 너무 높아요. 혼자 끌어안지 말고 털어놓아요.':st<=35?'여유롭게 하루를 보냈어요.':'적당한 긴장감 속에서 하루를 보냈어요.'];
+  const gl={s:'🦸 혼자',c:'🤝 함께',o:'📝 일반'};
+  const box=$('#endBox');
+  box.innerHTML=`<div class="big">${e[0]}</div><div class="center who">${'NICK'}반장의 하루 결과</div><h2 class="center">${e[1]}</h2><p class="center line">${e[2]}</p><div class="rep">${KEYS.map(([k,n,i])=>`<div>${i} ${n}<br><b>${S[k]}</b> / 100</div>`).join('')}</div><div class="warn">${adv.map(a=>'• '+a).join('<br>')}</div><div class="who">선택 기록 (혼자 ${s} · 함께 ${c} · 일반 ${tags.o})</div><ol class="logs" id="logs"></ol><button class="btn center" id="again">다시 플레이하기</button>`;
+  box.querySelector('.who').textContent=nick+' 반장의 하루 결과';
+  const ol=$('#logs');log.forEach(l=>{const li=document.createElement('li');li.textContent=`${l.ev?'⚡ ':''}${l.t} : ${l.c} (${gl[l.g]})`;ol.appendChild(li)});
+  $('#again').onclick=()=>{sfx.click();show('s-start')};
+  show('s-end');sfx.fan();
+}
+
+/* ---------- 3D classroom ---------- */
+const NM=['담임쌤','지우','민준','하윤','민서','서준','예린','도윤','수아','하준','유나','시우','지아'];
+[0,0,6,0,9,12,1,8,0,0].forEach((v,i)=>SC[i].tg=v);[4,7,10,11,3].forEach((v,i)=>EV[i].tg=v);
+const TALK=['“반장, 오늘 급식 뭐야?”','“졸려… 5분만…”','“어제 숙제 했어?”','“반장 오늘도 파이팅!”','“나 필기 좀 빌려줘~”','“우리 모둠 반장이 좋대!”','“창문 열면 안 돼?”','“쉿, 선생님 오셨다!”'];
+let R,SCN,CAM,CH=[],MK,yaw=0,unl=false,tgt=0,noGL=false,hT,dn=null;
+const RAY=new THREE.Raycaster(),PT=new THREE.Vector2();
+const bx=(w,h,d,c,x,y,z,p)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m};
+function lab(t,bg,sz){const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(8,8,240,80);x.strokeStyle='#2c5d82';x.lineWidth=8;x.strokeRect(8,8,240,80);x.fillStyle='#27445c';x.font='bold 44px Jua,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,50);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(sz,sz*.375,1);s.renderOrder=10;return s}
+function person(id,hair,shirt,x,z,k){const g=new THREE.Group();g.position.set(x,0,z);g.userData.id=id;
+ bx(.8*k,.9*k,.5*k,shirt,0,.95*k,0,g);bx(.7*k,.7*k,.7*k,'#ffd9b8',0,1.75*k,0,g);bx(.78*k,.25*k,.78*k,hair,0,2.15*k,0,g);bx(.78*k,.6*k,.2*k,hair,0,1.85*k,-.32*k,g);
+ [-1,1].forEach(s=>{bx(.1*k,.12*k,.05*k,'#27445c',s*.17*k,1.78*k,.36*k,g);bx(.2*k,.7*k,.2*k,shirt,s*.5*k,.95*k,0,g)});
+ const l=lab(NM[id],id?'#fff6dc':'#ffd75e',1.7);l.position.y=2.85*k;g.add(l);SCN.add(g);CH[id]=g}
+function init3d(){
+ if(R||noGL){fit();return}
+ try{R=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:true});}catch(e){noGL=true;R=null;lockScene();return}
+ R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ SCN=new THREE.Scene();SCN.background=new THREE.Color('#cfe9f8');
+ CAM=new THREE.PerspectiveCamera(45,1.4,.1,100);
+ SCN.add(new THREE.AmbientLight('#ffffff',.8));const dl=new THREE.DirectionalLight('#fff3d0',.6);dl.position.set(5,10,7);SCN.add(dl);
+ bx(24,.2,18,'#ffe08a',0,-.1,0,SCN);bx(24,9,.3,'#fff6dc',0,4.5,-6.5,SCN);bx(.3,9,18,'#bfe1f5',-10,4.5,0,SCN);bx(.3,9,18,'#bfe1f5',10,4.5,0,SCN);
+ bx(8.4,3.4,.2,'#8a5a3a',0,4.2,-6.3,SCN);bx(8,3,.2,'#3f8a77',0,4.2,-6.15,SCN);bx(1.4,1.4,.2,'#fff',6.6,5.2,-6.3,SCN);bx(1,1,.1,'#ffd75e',6.6,5.2,-6.2,SCN);
+ const hc=['#5b3a29','#e2a23b','#2b2b3a','#9a5b3a','#c9503c','#3a2a1f'],sc=['#f7a8c4','#9fdcb8','#b9a3e8','#ffd75e','#6ab7e8','#f58c7b'];
+ person(0,'#3a3a4a','#7a8fb5',0,-4.8,1.2);
+ for(let i=1;i<=12;i++){const c=(i-1)%4,r=Math.floor((i-1)/4),x=-4.5+c*3,z=-2.2+r*2.7;
+  bx(1.8,.1,1,'#e8c48f',x,.85,z+.95,SCN);[-.8,.8].forEach(s=>bx(.1,.8,.1,'#9a7b5a',x+s,.4,z+1.3,SCN));
+  person(i,hc[i%6],sc[(i*5)%6],x,z,1)}
+ MK=lab('❗ 클릭!','#ffd75e',2.3);
+ const cv=$('#cv');
+ cv.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY,yw:yaw};cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',e=>{if(dn&&Math.abs(e.clientX-dn.x)>6)yaw=Math.max(-.7,Math.min(.7,dn.yw-(e.clientX-dn.x)*.005))});
+ cv.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<6)hit(e);dn=null});
+ window.addEventListener('resize',fit);fit();requestAnimationFrame(loop);lockScene();
+}
+function fit(){if(!R)return;const s=$('#stage');R.setSize(s.clientWidth,s.clientHeight,false);CAM.aspect=s.clientWidth/s.clientHeight;CAM.updateProjectionMatrix()}
+function loop(t){requestAnimationFrame(loop);t*=.001;CH.forEach((g,i)=>{let h=Math.abs(Math.sin(t*2+i))*.04;if(g.userData.hop>0){h+=Math.sin(g.userData.hop*Math.PI)*.6;g.userData.hop-=.04}g.position.y=h});
+ if(MK.parent)MK.position.y=3.9*(MK.parent.userData.id?1:1.2)+Math.sin(t*5)*.15;
+ CAM.position.set(Math.sin(yaw)*11,7,Math.cos(yaw)*11);CAM.lookAt(0,1,0);R.render(SCN,CAM)}
+function hint(t){$('#hint').textContent=t;$('#hint').style.display='';clearTimeout(hT);hT=setTimeout(()=>{if(!unl)hint('👆 머리 위에 ❗가 뜬 친구를 클릭하세요')},2600)}
+function hit(e){const r=$('#cv').getBoundingClientRect();PT.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);RAY.setFromCamera(PT,CAM);const h=RAY.intersectObjects(CH,true);if(!h.length)return;let o=h[0].object;while(o&&o.userData.id===undefined)o=o.parent;if(o)poke(o.userData.id)}
+function poke(id){CH[id].userData.hop=1;
+ if(!unl&&id===tgt){unl=true;MK.visible=false;$('#talk').style.display='';$('#choices').style.display='';clearTimeout(hT);$('#hint').textContent='💬 '+NM[id]+'에게 말을 걸었어요! 아래에서 선택하세요';sfx.good();$('#talk').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ sfx.click();hint(NM[id]+': '+TALK[Math.floor(Math.random()*TALK.length)])}
+function lockScene(){
+ if(!CH.length&&!noGL)return;const it=seq[idx];if(!it)return;const d=it.sc||it.ev;
+ if(noGL){unl=true;$('#talk').style.display='';$('#choices').style.display='';$('#hint').style.display='none';return}
+ unl=false;tgt=d.tg;$('#talk').style.display='none';$('#choices').style.display='none';
+ CH[tgt].add(MK);MK.visible=true;MK.position.set(0,0,0);
+ $('#hint').textContent='👆 머리 위에 ❗가 뜬 친구를 클릭하세요 · 드래그로 시점 돌리기';$('#hint').style.display=''}
+const _r=render;render=function(){_r();lockScene()};
+const _s=start;start=function(){_s();init3d();lockScene()};
+$('#startBtn').onclick=start;
+$('#nick').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+</script>
+</body>
+</html>

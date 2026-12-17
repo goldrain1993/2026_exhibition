@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PART-TIME LIFE : 알바 인생</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+
+    /* 3D 캔버스 전체 화면 배치 */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* 글래스모피즘 패널 스타일 */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      transition: all 0.2s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-2px);
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.6);
+      border-radius: 999px;
+    }
+
+    /* 펄스 및 애니메이션 */
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-30px); }
+    }
+    .floating-badge {
+      animation: floatUp 1.2s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* 미니게임 컨베이어 벨트 애니메이션 */
+    @keyframes beltMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 40px 0; }
+    }
+    .conveyor-belt {
+      background-image: repeating-linear-gradient(
+        90deg,
+        #334155 0px,
+        #334155 20px,
+        #1e293b 20px,
+        #1e293b 40px
+      );
+      animation: beltMove 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Three.js 3D 로우폴리 월드 캔버스 -->
+  <div id="canvas-container"></div>
+
+  <!-- 2. 상단 경영 시뮬레이션 HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-7xl mx-auto glass-panel rounded-2xl p-3 pointer-events-auto">
+      <div class="grid grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+        
+        <!-- 날짜, 시간, 현재 위치 -->
+        <div class="col-span-1 lg:col-span-3 flex items-center gap-2.5 bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-700/60">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex flex-col items-center justify-center shrink-0">
+            <span class="text-[10px] text-indigo-300 font-bold leading-none">DAY</span>
+            <span id="hud-day" class="text-base font-black text-white leading-tight">1</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="hud-time" class="text-sm sm:text-base font-extrabold text-amber-300 font-mono">08:00</span>
+              <span id="hud-rent-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">월세 D-29</span>
+            </div>
+            <div id="hud-location" class="text-xs text-slate-300 truncate font-medium">🏠 원룸 자취방</div>
+          </div>
+        </div>
+
+        <!-- 보유 자금 & 오늘 수지 -->
+        <div class="col-span-1 lg:col-span-3 bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-700/60">
+          <div class="flex items-baseline justify-between">
+            <span class="text-[11px] text-slate-400 font-bold">보유 자금</span>
+            <span id="hud-money" class="text-sm sm:text-base font-black text-emerald-400">100,000원</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] mt-0.5">
+            <span class="text-emerald-400/90">수입 +<span id="hud-income">0</span></span>
+            <span class="text-rose-400/90">지출 -<span id="hud-expense">0</span></span>
+          </div>
+        </div>
+
+        <!-- 체력(HP) & 피로도(Fatigue) -->
+        <div class="col-span-1 lg:col-span-3 bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-700/60 space-y-1.5">
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-0.5">
+              <span class="text-rose-300">❤️ 체력</span>
+              <span id="hud-hp-text" class="text-slate-200">100 / 100</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-pink-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-0.5">
+              <span class="text-amber-300">⚡ 피로도</span>
+              <span id="hud-fatigue-text" class="text-slate-200">0 / 100</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hud-fatigue-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 현재 직장, 평판, 1,000만 원 목표 달성률 -->
+        <div class="col-span-1 lg:col-span-3 bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-700/60">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span id="hud-job" class="font-bold text-sky-300 truncate max-w-[130px]">무직 (구직 필요)</span>
+            <span class="font-bold text-yellow-300">⭐ 평판 <span id="hud-rep">50</span></span>
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+              <span>🎯 목표 1,000만 원</span>
+              <span id="hud-goal-pct" class="font-bold text-emerald-300">1.0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hud-goal-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 transition-all duration-500" style="width: 1%"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. 좌측 상단 카메라 힌트 & 알림 피드 -->
+  <div class="fixed top-36 sm:top-24 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-xs">
+    <div class="glass-panel px-3 py-1.5 rounded-xl text-[11px] text-slate-300 flex items-center gap-2">
+      <span>🎥 드래그: 시점 회전</span>
+      <span class="text-slate-500">|</span>
+      <span id="camera-mode-label" class="text-sky-300 font-bold">3인칭 시점</span>
+    </div>
+    <div id="toast-feed" class="flex flex-col gap-1.5"></div>
+  </div>
+
+  <!-- 4. 하단 메인 액션 컨트롤 바 -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+    <div class="max-w-4xl mx-auto glass-panel rounded-2xl p-2 sm:p-3 pointer-events-auto">
+      <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+        
+        <button id="btn-work" onclick="openWorkModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-900/40 transition active:scale-95">
+          <span class="text-lg">💼</span>
+          <span>출근하기</span>
+        </button>
+
+        <button onclick="openJobModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-sky-900/40 transition active:scale-95">
+          <span class="text-lg">📋</span>
+          <span>구인구직</span>
+        </button>
+
+        <button onclick="openHomeModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl bg-amber-600/90 hover:bg-amber-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-amber-900/40 transition active:scale-95">
+          <span class="text-lg">🏠</span>
+          <span>자취방</span>
+        </button>
+
+        <button onclick="openLedgerModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-900/40 transition active:scale-95">
+          <span class="text-lg">📊</span>
+          <span>가계부</span>
+        </button>
+
+        <button onclick="toggleCameraView()" class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2.5 px-2 rounded-xl bg-slate-700/90 hover:bg-slate-600 text-slate-100 font-bold text-xs sm:text-sm border border-slate-500/40 transition active:scale-95">
+          <span class="text-lg">👁️</span>
+          <span>시점전환</span>
+        </button>
+
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       모달 1: 구인구직 앱 (알바 공고 & 면접 & 경력 관리)
+       ========================================================================= -->
+  <div id="modal-jobs" class="fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-700/70 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">📱 알바천국 PRO - 구인구직</h2>
+          <p class="text-xs text-slate-400 mt-0.5">평판과 면접 결과에 따라 채용 여부가 결정됩니다. 경력이 쌓이면 시급이 인상됩니다!</p>
+        </div>
+        <button onclick="closeAllModals()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div id="jobs-content" class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- 동적 렌더링 영역 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       모달 2: 자취방 생활 관리 (식사, 휴식, 수면, 데이터 초기화)
+       ========================================================================= -->
+  <div id="modal-home" class="fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-700/70 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">🏠 원룸 자취방 생활 관리</h2>
+          <p class="text-xs text-slate-400 mt-0.5">체력과 피로도를 관리하세요. 매 30일마다 월세 300,000원이 자동 출금됩니다.</p>
+        </div>
+        <button onclick="closeAllModals()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- 고정 생활비 안내 카드 -->
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3.5 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div class="text-[11px] text-slate-400">월세 (30일 주기)</div>
+            <div class="text-sm font-extrabold text-rose-400">300,000원</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">일일 기본 식비</div>
+            <div class="text-sm font-extrabold text-amber-300">5,000원/일</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">왕복 교통비</div>
+            <div class="text-sm font-extrabold text-sky-300">2,500원/출근</div>
+          </div>
+        </div>
+
+        <!-- 행동 선택 그리드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button onclick="doHomeAction('meal_cheap')" class="glass-card p-4 rounded-2xl text-left">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-white">🍜 편의점 도시락/라면</span>
+              <span class="text-xs font-bold text-rose-400">-4,500원</span>
+            </div>
+            <p class="text-xs text-slate-400">체력 +20 회복 · 피로도 -5 · 1시간 경과</p>
+          </button>
+
+          <button onclick="doHomeAction('meal_good')" class="glass-card p-4 rounded-2xl text-left">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-white">🥩 든든한 집밥/특식</span>
+              <span class="text-xs font-bold text-rose-400">-12,000원</span>
+            </div>
+            <p class="text-xs text-slate-400">체력 +45 회복 · 피로도 -15 · 1시간 경과</p>
+          </button>
+
+          <button onclick="doHomeAction('rest')" class="glass-card p-4 rounded-2xl text-left">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-white">🛋️ 낮잠 및 스트레칭</span>
+              <span class="text-xs font-bold text-emerald-400">무료</span>
+            </div>
+            <p class="text-xs text-slate-400">체력 +15 회복 · 피로도 -30 · 2시간 경과</p>
+          </button>
+
+          <button onclick="doHomeAction('energy_drink')" class="glass-card p-4 rounded-2xl text-left">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-white">⚡ 고카페인 에너지드링크</span>
+              <span class="text-xs font-bold text-rose-400">-3,000원</span>
+            </div>
+            <p class="text-xs text-slate-400">피로도 -25 · 체력 -5 (과용 주의)</p>
+          </button>
+        </div>
+
+        <!-- 다음 날로 수면 버튼 -->
+        <button onclick="doSleepNextDay()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base shadow-lg shadow-indigo-950/60 transition flex items-center justify-center gap-2">
+          <span>🌙 침대에서 수면하기 (다음 날 08:00 시작)</span>
+        </button>
+
+        <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs text-slate-500">
+          <span>게임 진행 상황은 브라우저에 자동 저장됩니다.</span>
+          <button onclick="resetGameData()" class="text-rose-400 hover:underline font-bold">데이터 초기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       모달 3: 가계부 및 경력 리포트
+       ========================================================================= -->
+  <div id="modal-ledger" class="fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-700/70 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white">📊 실시간 가계부 & 경력 현황</h2>
+          <p class="text-xs text-slate-400 mt-0.5">모든 수입과 지출 내역, 직종별 숙련도를 확인합니다.</p>
+        </div>
+        <button onclick="closeAllModals()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div id="ledger-content" class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- 동적 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       모달 4: 실제 아르바이트 인터랙티브 미니게임 화면
+       ========================================================================= -->
+  <div id="modal-work" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-2 sm:p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border-2 border-emerald-500/40">
+      <!-- 근무 상단 바 -->
+      <div class="p-3 sm:p-4 bg-slate-900/90 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="work-badge-icon" class="text-2xl">🏪</span>
+          <div>
+            <h3 id="work-title" class="text-base sm:text-lg font-black text-white">편의점 야간/주간 근무</h3>
+            <p id="work-subtitle" class="text-xs text-emerald-300 font-bold">시급 10,500원 · 4시간 근무 진행 중</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400">업무 달성도</div>
+            <div id="work-progress-text" class="text-sm font-black text-amber-300">0 / 4 건</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400">누적 보너스</div>
+            <div id="work-bonus-text" class="text-sm font-black text-emerald-400">+0원</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 미니게임 플레이 본문 (직업별 동적 UI) -->
+      <div id="work-game-area" class="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col justify-between min-h-[360px]">
+        <!-- 직업별 미니게임 UI가 여기에 주입됨 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       모달 5: 돌발 상황 이벤트 & 면접 & 엔딩 팝업
+       ========================================================================= -->
+  <div id="modal-event" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-lg p-5 sm:p-6 border border-amber-400/40 shadow-2xl">
+      <div id="event-icon" class="text-4xl mb-3 text-center">⚡</div>
+      <h3 id="event-title" class="text-xl font-black text-white text-center mb-2">돌발 상황 발생!</h3>
+      <p id="event-desc" class="text-sm text-slate-300 text-center leading-relaxed mb-5">상황 설명</p>
+      <div id="event-choices" class="space-y-2.5">
+        <!-- 선택지 버튼 -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 게임 데이터 & 직종 정의
+     * ============================================================================
+     */
+    const GOAL_MONEY = 10000000; // 목표 자산 1,000만 원
+    const RENT_COST = 300000;    // 월세 30만 원
+    const DAILY_FOOD_COST = 5000; // 일일 기본 식비 5천 원 (30일 기준 15만 원)
+    const COMMUTE_COST = 2500;   // 출근 왕복 교통비 2.5천 원 (월 20회 기준 5만 원)
+
+    const JOBS_DATA = {
+      convenience: {
+        id: 'convenience',
+        name: 'GS24 편의점',
+        icon: '🏪',
+        sceneKey: 'convenience',
+        baseWage: 10300,
+        hoursPerShift: 4,
+        reqRep: 0,
+        hpCost: 15,
+        fatigueGain: 22,
+        difficulty: '★☆☆ (쉬움)',
+        desc: '손님 장바구니 품목 스캔, 결제 정산 및 부족한 매대 재고 보충',
+        interview: {
+          question: '점장님: "야간이나 피크타임에 진상 손님이 오거나 재고가 비면 어떻게 대처할 건가요?"',
+          options: [
+            { text: '침착하게 매뉴얼대로 응대하고 틈틈이 선입선출로 재고를 채우겠습니다.', pass: true },
+            { text: '귀찮으면 그냥 품절이라고 말하고 폰 보면서 버티겠습니다.', pass: false },
+            { text: '손님이 화내면 저도 똑같이 목소리를 높여서 대응하겠습니다.', pass: false }
+          ]
+        }
+      },
+      cafe: {
+        id: 'cafe',
+        name: '블루밍 커피 카페',
+        icon: '☕',
+        sceneKey: 'cafe',
+        baseWage: 11200,
+        hoursPerShift: 4,
+        reqRep: 45,
+        hpCost: 20,
+        fatigueGain: 28,
+        difficulty: '★★☆ (보통)',
+        desc: '주문서 레시피(샷/물·우유/시럽/얼음) 순서 조립 및 마감 설거지',
+        interview: {
+          question: '매니저: "점심시간에 아메리카노와 라떼 주문이 10잔씩 밀리면 어떻게 하실 건가요?"',
+          options: [
+            { text: '주문 순서대로 레시피를 정확히 확인하고 샷 추출과 얼음을 병행하겠습니다.', pass: true },
+            { text: '아무거나 빨리 나오는 대로 대충 섞어서 먼저 드리겠습니다.', pass: false },
+            { text: '바쁘면 설거지는 다음 근무자에게 전부 미루겠습니다.', pass: false }
+          ]
+        }
+      },
+      restaurant: {
+        id: 'restaurant',
+        name: '한옥마을 비빔밥 식당',
+        icon: '🍲',
+        sceneKey: 'restaurant',
+        baseWage: 12500,
+        hoursPerShift: 5,
+        reqRep: 60,
+        hpCost: 28,
+        fatigueGain: 35,
+        difficulty: '★★☆ (보통~어려움)',
+        desc: '홀 테이블별 주문 번호 확인 후 정확한 음식 서빙 및 빈 테이블 정리',
+        interview: {
+          question: '사장님: "홀이 만석일 때 테이블 번호가 헷갈리면 음식이 잘못 나갈 수 있는데 괜찮겠어요?"',
+          options: [
+            { text: '주문표를 끝까지 대조하고 식사 마친 테이블도 즉시 치워 회전율을 높이겠습니다.', pass: true },
+            { text: '일단 아무 테이블에나 내려놓고 손님이 알아서 바꿔 먹게 하겠습니다.', pass: false },
+            { text: '무거운 쟁반은 들기 싫어서 한 번에 한 그릇씩만 천천히 나르겠습니다.', pass: false }
+          ]
+        }
+      },
+      logistics: {
+        id: 'logistics',
+        name: '로켓 스피드 물류센터',
+        icon: '📦',
+        sceneKey: 'logistics',
+        baseWage: 15500,
+        hoursPerShift: 6,
+        reqRep: 70,
+        hpCost: 38,
+        fatigueGain: 48,
+        difficulty: '★★★ (고수익·고강도)',
+        desc: '컨베이어 벨트 위 송장 코드(A/B/C/파손주의) 고속 분류 및 상차',
+        interview: {
+          question: '현장 팀장: "물류는 속도와 오분류 방지가 생명입니다. 파손주의 스티커가 붙은 화물은 어떻게 다루죠?"',
+          options: [
+            { text: '송장 지역코드를 정확히 확인하고 파손주의 화물은 전용 안전 구역으로 분류하겠습니다.', pass: true },
+            { text: '시간이 없으니 그냥 던져서 빠르게 컨베이어 끝으로 보내겠습니다.', pass: false },
+            { text: '체력이 떨어지면 중간에 말없이 조퇴하겠습니다.', pass: false }
+          ]
+        }
+      }
+    };
+
+    const CAREER_RANKS = [
+      { minShifts: 0, title: '수습', bonusRate: 1.0 },
+      { minShifts: 4, title: '숙련', bonusRate: 1.15 },
+      { minShifts: 10, title: '에이스', bonusRate: 1.35 }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. 게임 상태 (State) 및 자동 저장(localStorage)
+     * ============================================================================
+     */
+    const DEFAULT_STATE = {
+      day: 1,
+      hour: 8,
+      money: 100000,
+      todayIncome: 0,
+      todayExpense: 0,
+      hp: 100,
+      fatigue: 0,
+      reputation: 50,
+      currentJobId: null,
+      careerShifts: {
+        convenience: 0,
+        cafe: 0,
+        restaurant: 0,
+        logistics: 0
+      },
+      wageBoosts: {
+        convenience: 0,
+        cafe: 0,
+        restaurant: 0,
+        logistics: 0
+      },
+      ledger: [
+        { day: 1, type: 'income', title: '초기 정착 자금', amount: 100000 }
+      ],
+      goalAchieved: false,
+      currentScene: 'home'
+    };
+
+    let gameState = loadGameState();
+
+    function loadGameState() {
+      try {
+        const saved = localStorage.getItem('part_time_life_save_v1');
+        if (saved) {
+          return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+        }
+      } catch (e) {
+        console.warn('저장 데이터 로드 실패:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveGameState() {
+      try {
+        localStorage.setItem('part_time_life_save_v1', JSON.stringify(gameState));
+      } catch (e) {
+        console.warn('저장 실패:', e);
+      }
+    }
+
+    function resetGameData() {
+      localStorage.removeItem('part_time_life_save_v1');
+      gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      switch3DScene('home');
+      updateHUD();
+      closeAllModals();
+      showToast('🔄 게임 데이터가 초기화되었습니다.', 'info');
+    }
+
+    /**
+     * ============================================================================
+     * 3. Three.js 로우폴리 3D 월드 엔진 (자취방, 편의점, 카페, 음식점, 물류센터)
+     * ============================================================================
+     */
+    let scene, camera, renderer, worldGroup, playerAvatar;
+    let isFirstPerson = false;
+    let camYaw = 0.45;
+    let camPitch = 0.35;
+    let camDistance = 9.5;
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let animClock = new THREE.Clock();
+
+    function initThreeJS() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+      scene.fog = new THREE.FogExp2(0x0f172a, 0.032);
+
+      camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // 조명 설정 (부드러운 환경광 + 그림자 디렉셔널 라이트)
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.85);
+      dirLight.position.set(8, 14, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const pointLight = new THREE.PointLight(0x38bdf8, 0.6, 20);
+      pointLight.position.set(-4, 5, -4);
+      scene.add(pointLight);
+
+      worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      // 로우폴리 주인공 캐릭터 생성
+      playerAvatar = createLowPolyCharacter(0x38bdf8, 0xfbbf24);
+      scene.add(playerAvatar);
+
+      // 초기 씬 구축
+      build3DEnvironment(gameState.currentScene || 'home');
+
+      // 마우스 및 터치 시점 회전 이벤트
+      container.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('mouseup', () => isDragging = false);
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouse.x;
+        const dy = e.clientY - prevMouse.y;
+        camYaw -= dx * 0.007;
+        camPitch = Math.max(0.08, Math.min(1.15, camPitch + dy * 0.007));
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+
+      container.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', () => isDragging = false);
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - prevMouse.x;
+        const dy = e.touches[0].clientY - prevMouse.y;
+        camYaw -= dx * 0.008;
+        camPitch = Math.max(0.08, Math.min(1.15, camPitch + dy * 0.008));
+        prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate3D();
+    }
+
+    function createBox(w, h, d, color, x, y, z) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1, flatShading: true });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function createLowPolyCharacter(shirtColor, hairColor) {
+      const group = new THREE.Group();
+      // 다리
+      group.add(createBox(0.32, 0.8, 0.32, 0x1e293b, -0.2, 0.4, 0));
+      group.add(createBox(0.32, 0.8, 0.32, 0x1e293b, 0.2, 0.4, 0));
+      // 몸통
+      group.add(createBox(0.8, 0.95, 0.45, shirtColor, 0, 1.25, 0));
+      // 머리
+      group.add(createBox(0.65, 0.65, 0.65, 0xfde68a, 0, 2.1, 0));
+      // 머리카락
+      group.add(createBox(0.7, 0.25, 0.7, hairColor, 0, 2.42, 0));
+      return group;
+    }
+
+    function build3DEnvironment(sceneKey) {
+      while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+      }
+
+      // 기본 바닥 & 뒷벽 2면 (아이소메트릭/디오라마 룸 구조)
+      const floorColors = {
+        home: 0x85583f,
+        convenience: 0xdbeafe,
+        cafe: 0x78350f,
+        restaurant: 0xb45309,
+        logistics: 0x334155
+      };
+      const wallColors = {
+        home: 0xfef3c7,
+        convenience: 0xeff6ff,
+        cafe: 0xfde68a,
+        restaurant: 0xffedd5,
+        logistics: 0x475569
+      };
+
+      const floor = createBox(12, 0.4, 12, floorColors[sceneKey] || 0x475569, 0, -0.2, 0);
+      worldGroup.add(floor);
+
+      const backWall = createBox(12, 4.5, 0.3, wallColors[sceneKey] || 0xe2e8f0, 0, 2.25, -5.85);
+      const leftWall = createBox(0.3, 4.5, 12, wallColors[sceneKey] || 0xe2e8f0, -5.85, 2.25, 0);
+      worldGroup.add(backWall, leftWall);
+
+      if (sceneKey === 'home') {
+        // 원룸 자취방 오브젝트: 침대, 책상, 노트북, 옷장, 러그
+        worldGroup.add(createBox(3.2, 0.6, 2.0, 0xffffff, -3.8, 0.3, -4.4)); // 매트리스
+        worldGroup.add(createBox(2.2, 0.65, 1.9, 0x60a5fa, -3.3, 0.35, -4.4)); // 이불
+        worldGroup.add(createBox(0.8, 0.2, 1.2, 0xf8fafc, -4.9, 0.65, -4.4)); // 베개
+        worldGroup.add(createBox(2.4, 0.15, 1.2, 0xd97706, 2.2, 1.1, -4.8)); // 책상 상판
+        worldGroup.add(createBox(0.15, 1.1, 0.15, 0x78350f, 1.1, 0.55, -4.4));
+        worldGroup.add(createBox(0.15, 1.1, 0.15, 0x78350f, 3.3, 0.55, -4.4));
+        worldGroup.add(createBox(0.9, 0.55, 0.08, 0x1e293b, 2.2, 1.45, -5.0)); // 모니터
+        worldGroup.add(createBox(4.0, 0.05, 3.2, 0xfbbf24, 0.5, 0.03, 0.5)); // 노란 러그
+        playerAvatar.position.set(0.5, 0, 0.5);
+      } else if (sceneKey === 'convenience') {
+        // 편의점: 계산대 카운터, 진열대 3열, 냉장 쇼케이스
+        worldGroup.add(createBox(3.5, 1.2, 1.2, 0x2563eb, 2.5, 0.6, -2.5)); // 카운터
+        worldGroup.add(createBox(3.5, 0.2, 1.3, 0x10b981, 2.5, 1.25, -2.5)); // 브랜드 띠
+        worldGroup.add(createBox(0.7, 0.5, 0.6, 0x0f172a, 2.2, 1.55, -2.5)); // POS 포스기
+        for (let i = 0; i < 3; i++) {
+          const shelfZ = -3.8 + i * 2.5;
+          worldGroup.add(createBox(0.9, 2.2, 1.6, 0xf8fafc, -3.5, 1.1, shelfZ));
+          worldGroup.add(createBox(0.95, 0.25, 1.5, 0xf97316, -3.5, 1.6, shelfZ));
+          worldGroup.add(createBox(0.95, 0.25, 1.5, 0x38bdf8, -3.5, 1.0, shelfZ));
+        }
+        playerAvatar.position.set(2.5, 0, -3.8);
+      } else if (sceneKey === 'cafe') {
+        // 카페: 에스프레소 바, 원목 테이블 & 의자 세트
+        worldGroup.add(createBox(4.5, 1.3, 1.4, 0x451a03, -1.5, 0.65, -3.6));
+        worldGroup.add(createBox(1.2, 0.8, 0.8, 0x94a3b8, -2.5, 1.7, -3.6)); // 에스프레소 머신
+        worldGroup.add(createBox(0.9, 0.7, 0.7, 0xfef08a, -0.5, 1.65, -3.6)); // 디저트 쇼케이스
+        for (let t = 0; t < 2; t++) {
+          const tx = 2.5;
+          const tz = -1.5 + t * 3.2;
+          worldGroup.add(createBox(1.5, 0.15, 1.5, 0xd97706, tx, 1.0, tz));
+          worldGroup.add(createBox(0.25, 1.0, 0.25, 0x1e293b, tx, 0.5, tz));
+          worldGroup.add(createBox(0.6, 0.6, 0.6, 0x0d9488, tx - 1.1, 0.3, tz));
+        }
+        playerAvatar.position.set(-1.5, 0, -4.8);
+      } else if (sceneKey === 'restaurant') {
+        // 음식점: 주방 배식구 & 4인용 좌석 4개
+        worldGroup.add(createBox(5.0, 1.3, 1.2, 0x9a3412, 0, 0.65, -4.5));
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 2; c++) {
+            const tx = -2.2 + c * 4.4;
+            const tz = -1.2 + r * 3.4;
+            worldGroup.add(createBox(2.0, 0.15, 1.4, 0xf59e0b, tx, 0.95, tz));
+            worldGroup.add(createBox(0.3, 0.95, 0.3, 0x451a03, tx, 0.47, tz));
+            worldGroup.add(createBox(1.8, 0.5, 0.5, 0xdc2626, tx, 0.25, tz - 1.0));
+            worldGroup.add(createBox(1.8, 0.5, 0.5, 0xdc2626, tx, 0.25, tz + 1.0));
+          }
+        }
+        playerAvatar.position.set(0, 0, -2.8);
+      } else if (sceneKey === 'logistics') {
+        // 물류센터: 컨베이어 벨트, 철제 랙, 택배 박스 더미
+        worldGroup.add(createBox(8.5, 0.9, 1.4, 0x1e293b, 0, 0.45, -1.5)); // 컨베이어
+        worldGroup.add(createBox(8.5, 0.1, 1.2, 0x64748b, 0, 0.95, -1.5));
+        const boxColors = [0xd97706, 0xb45309, 0xf59e0b];
+        for (let b = 0; b < 6; b++) {
+          worldGroup.add(createBox(0.75, 0.65, 0.75, boxColors[b % 3], -3.2 + b * 1.3, 1.32, -1.5));
+        }
+        // 파렛트 적재 구역
+        worldGroup.add(createBox(2.2, 0.2, 2.2, 0x0284c7, -3.5, 0.1, 2.5));
+        worldGroup.add(createBox(2.2, 0.2, 2.2, 0x16a34a, 0, 0.1, 2.5));
+        worldGroup.add(createBox(2.2, 0.2, 2.2, 0xe11d48, 3.5, 0.1, 2.5));
+        playerAvatar.position.set(0, 0, 0.2);
+      }
+    }
+
+    function switch3DScene(sceneKey) {
+      gameState.currentScene = sceneKey;
+      build3DEnvironment(sceneKey);
+      const locNames = {
+        home: '🏠 원룸 자취방',
+        convenience: '🏪 GS24 편의점 근무지',
+        cafe: '☕ 블루밍 커피 근무지',
+        restaurant: '🍲 한옥마을 식당 근무지',
+        logistics: '📦 로켓 물류센터 현장'
+      };
+      document.getElementById('hud-location').textContent = locNames[sceneKey] || '🏠 원룸 자취방';
+    }
+
+    function toggleCameraView() {
+      isFirstPerson = !isFirstPerson;
+      document.getElementById('camera-mode-label').textContent = isFirstPerson ? '1인칭 시점' : '3인칭 시점';
+      showToast(isFirstPerson ? '👁️ 1인칭 시점으로 전환했습니다.' : '🎥 3인칭 시점으로 전환했습니다.', 'info');
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = animClock.getElapsedTime();
+
+      if (playerAvatar) {
+        // 캐릭터 미세 호흡 모션
+        playerAvatar.position.y = Math.sin(t * 2.5) * 0.04;
+        playerAvatar.rotation.y = camYaw + Math.PI;
+      }
+
+      if (isFirstPerson && playerAvatar) {
+        playerAvatar.visible = false;
+        const headPos = new THREE.Vector3(
+          playerAvatar.position.x,
+          playerAvatar.position.y + 2.15,
+          playerAvatar.position.z
+        );
+        camera.position.copy(headPos);
+        const lookTarget = new THREE.Vector3(
+          headPos.x - Math.sin(camYaw) * 5,
+          headPos.y - (camPitch - 0.35) * 4,
+          headPos.z - Math.cos(camYaw) * 5
+        );
+        camera.lookAt(lookTarget);
+      } else if (playerAvatar) {
+        playerAvatar.visible = true;
+        const target = new THREE.Vector3(playerAvatar.position.x, 1.3, playerAvatar.position.z);
+        camera.position.x = target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDistance;
+        camera.position.y = target.y + Math.sin(camPitch) * camDistance;
+        camera.position.z = target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDistance;
+        camera.lookAt(target);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * ============================================================================
+     * 4. 경제, 시간, HUD 및 알림 유틸리티
+     * ============================================================================
+     */
+    function formatMoney(num) {
+      return Math.round(num).toLocaleString('ko-KR') + '원';
+    }
+
+    function addTransaction(type, title, amount) {
+      const val = Math.round(amount);
+      if (type === 'income') {
+        gameState.money += val;
+        gameState.todayIncome += val;
+      } else {
+        gameState.money -= val;
+        gameState.todayExpense += val;
+      }
+      gameState.ledger.unshift({
+        day: gameState.day,
+        type,
+        title,
+        amount: val
+      });
+      if (gameState.ledger.length > 60) gameState.ledger.pop();
+      updateHUD();
+      saveGameState();
+      checkGoalAndBankruptcy();
+    }
+
+    function advanceTime(hours) {
+      gameState.hour += hours;
+      if (gameState.hour >= 24) {
+        // 자정을 넘기면 강제 취침 처리
+        showToast('🌙 밤 12시가 넘어 피곤함에 쓰러져 잠들었습니다.', 'warn');
+        setTimeout(() => doSleepNextDay(true), 600);
+        return;
+      }
+      updateHUD();
+      saveGameState();
+    }
+
+    function getCareerInfo(jobId) {
+      const shifts = gameState.careerShifts[jobId] || 0;
+      let rank = CAREER_RANKS[0];
+      for (const r of CAREER_RANKS) {
+        if (shifts >= r.minShifts) rank = r;
+      }
+      const job = JOBS_DATA[jobId];
+      const boost = gameState.wageBoosts[jobId] || 0;
+      const effectiveWage = Math.round(job.baseWage * rank.bonusRate) + boost;
+      return { shifts, rank, effectiveWage };
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-day').textContent = gameState.day;
+      const hourStr = String(gameState.hour).padStart(2, '0') + ':00';
+      document.getElementById('hud-time').textContent = hourStr;
+
+      const daysUntilRent = 30 - ((gameState.day - 1) % 30);
+      document.getElementById('hud-rent-badge').textContent = `월세 D-${daysUntilRent}`;
+
+      document.getElementById('hud-money').textContent = formatMoney(gameState.money);
+      document.getElementById('hud-income').textContent = gameState.todayIncome.toLocaleString();
+      document.getElementById('hud-expense').textContent = gameState.todayExpense.toLocaleString();
+
+      gameState.hp = Math.max(0, Math.min(100, Math.round(gameState.hp)));
+      gameState.fatigue = Math.max(0, Math.min(100, Math.round(gameState.fatigue)));
+      gameState.reputation = Math.max(0, Math.min(100, Math.round(gameState.reputation)));
+
+      document.getElementById('hud-hp-text').textContent = `${gameState.hp} / 100`;
+      document.getElementById('hud-hp-bar').style.width = `${gameState.hp}%`;
+
+      document.getElementById('hud-fatigue-text').textContent = `${gameState.fatigue} / 100`;
+      document.getElementById('hud-fatigue-bar').style.width = `${gameState.fatigue}%`;
+
+      if (gameState.currentJobId) {
+        const job = JOBS_DATA[gameState.currentJobId];
+        const career = getCareerInfo(gameState.currentJobId);
+        document.getElementById('hud-job').textContent = `${job.icon} ${job.name} (${career.rank.title})`;
+      } else {
+        document.getElementById('hud-job').textContent = '무직 (구직 필요)';
+      }
+
+      document.getElementById('hud-rep').textContent = gameState.reputation;
+
+      const pct = Math.max(0, Math.min(100, (gameState.money / GOAL_MONEY) * 100));
+      document.getElementById('hud-goal-pct').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('hud-goal-bar').style.width = `${pct}%`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const feed = document.getElementById('toast-feed');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'border-sky-400/50 text-sky-100',
+        success: 'border-emerald-400/50 text-emerald-200',
+        warn: 'border-amber-400/50 text-amber-200',
+        danger: 'border-rose-400/50 text-rose-200'
+      };
+      el.className = `glass-panel px-3 py-2 rounded-xl text-xs font-bold border ${colors[type] || colors.info} transition-all duration-300`;
+      el.textContent = msg;
+      feed.prepend(el);
+      if (feed.children.length > 4) feed.lastElementChild.remove();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function checkGoalAndBankruptcy() {
+      if (!gameState.goalAchieved && gameState.money >= GOAL_MONEY) {
+        gameState.goalAchieved = true;
+        saveGameState();
+        openEventModal(
+          '🏆',
+          '축하합니다! 최종 자산 1,000만 원 달성!',
+          `치열한 알바 인생 끝에 ${gameState.day}일 만에 목표 자산 1,000만 원을 모았습니다! 계속 플레이하며 더 큰 자산을 쌓거나 새로 시작할 수 있습니다.`,
+          [
+            { label: '계속 알바 인생 이어가기', style: 'emerald', action: () => closeEventModal() },
+            { label: '새로운 인생으로 초기화', style: 'slate', action: () => { closeEventModal(); resetGameData(); } }
+          ]
+        );
+      } else if (gameState.money < -300000) {
+        openEventModal(
+          '💸',
+          '파산 위기! 생활비 연체 한도 초과',
+          '보유 자금이 -30만 원 이하로 떨어져 월세와 생활비를 감당할 수 없게 되었습니다. 처음부터 다시 도전해 보세요!',
+          [
+            { label: '10만 원으로 다시 시작하기', style: 'rose', action: () => { closeEventModal(); resetGameData(); } }
+          ]
+        );
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. 구인구직 & 면접 & 퇴사 시스템
+     * ============================================================================
+     */
+    function openJobModal() {
+      closeAllModals();
+      const container = document.getElementById('jobs-content');
+      container.innerHTML = '';
+
+      Object.values(JOBS_DATA).forEach(job => {
+        const isCurrent = gameState.currentJobId === job.id;
+        const career = getCareerInfo(job.id);
+        const repOk = gameState.reputation >= job.reqRep;
+
+        const card = document.createElement('div');
+        card.className = `glass-card p-4 rounded-2xl ${isCurrent ? 'border-emerald-400 bg-emerald-950/30' : ''}`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-3xl">${job.icon}</span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-black text-white">${job.name}</h3>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 font-bold">${career.rank.title} (${career.shifts}회 근무)</span>
+                  ${isCurrent ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black">재직 중</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">${job.desc}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-base font-black text-emerald-400">시급 ${career.effectiveWage.toLocaleString()}원</div>
+              <div class="text-[11px] text-slate-400">1회 ${job.hoursPerShift}시간 근무</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 bg-slate-900/70 rounded-xl p-2.5 text-xs mb-3">
+            <div><span class="text-slate-400">요구 평판:</span> <b class="${repOk ? 'text-sky-300' : 'text-rose-400'}">⭐ ${job.reqRep} 이상</b></div>
+            <div><span class="text-slate-400">체력/피로:</span> <b class="text-amber-300">-${job.hpCost} / +${job.fatigueGain}</b></div>
+            <div><span class="text-slate-400">업무 난이도:</span> <b class="text-slate-200">${job.difficulty}</b></div>
+          </div>
+
+          <div class="flex justify-end gap-2">
+            ${isCurrent
+              ? `<button onclick="quitCurrentJob()" class="px-4 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-bold">퇴사하기</button>`
+              : `<button onclick="applyForJob('${job.id}')" class="px-4 py-2 rounded-xl ${repOk ? 'bg-sky-600 hover:bg-sky-500 text-white' : 'bg-slate-700 text-slate-400 cursor-not-allowed'} text-xs font-bold">
+                  ${repOk ? '면접 신청하기' : `평판 ${job.reqRep} 필요`}
+                </button>`
+            }
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      document.getElementById('modal-jobs').classList.remove('hidden');
+    }
+
+    function applyForJob(jobId) {
+      const job = JOBS_DATA[jobId];
+      if (gameState.reputation < job.reqRep) {
+        showToast(`⭐ 평판이 부족합니다! (필요 평판: ${job.reqRep})`, 'danger');
+        return;
+      }
+      closeAllModals();
+
+      const choices = job.interview.options.map(opt => ({
+        label: opt.text,
+        style: 'sky',
+        action: () => {
+          closeEventModal();
+          if (opt.pass) {
+            gameState.currentJobId = job.id;
+            gameState.reputation = Math.min(100, gameState.reputation + 2);
+            saveGameState();
+            updateHUD();
+            showToast(`🎉 [${job.name}] 면접 합격! 출근이 가능합니다.`, 'success');
+          } else {
+            gameState.reputation = Math.max(0, gameState.reputation - 3);
+            saveGameState();
+            updateHUD();
+            showToast(`❌ 면접 불합격... 성실한 답변을 선택해 보세요. (평판 -3)`, 'danger');
+          }
+        }
+      }));
+
+      openEventModal(job.icon, `${job.name} 채용 면접`, job.interview.question, choices);
+    }
+
+    function quitCurrentJob() {
+      if (!gameState.currentJobId) return;
+      const oldName = JOBS_DATA[gameState.currentJobId].name;
+      gameState.currentJobId = null;
+      switch3DScene('home');
+      saveGameState();
+      updateHUD();
+      openJobModal();
+      showToast(`📤 [${oldName}]에서 퇴사했습니다.`, 'warn');
+    }
+
+    /**
+     * ============================================================================
+     * 6. 자취방 생활 시스템 (식사, 휴식, 수면, 월세/고정비 정산)
+     * ============================================================================
+     */
+    function openHomeModal() {
+      closeAllModals();
+      switch3DScene('home');
+      document.getElementById('modal-home').classList.remove('hidden');
+    }
+
+    function doHomeAction(actionType) {
+      if (actionType === 'meal_cheap') {
+        if (gameState.money < 4500) return showToast('💸 잔액이 부족합니다!', 'danger');
+        addTransaction('expense', '편의점 도시락/라면 식사', 4500);
+        gameState.hp += 20;
+        gameState.fatigue -= 5;
+        advanceTime(1);
+        showToast('🍜 간편식으로 배를 채웠습니다. (체력 +20)', 'success');
+      } else if (actionType === 'meal_good') {
+        if (gameState.money < 12000) return showToast('💸 잔액이 부족합니다!', 'danger');
+        addTransaction('expense', '든든한 특식 식사', 12000);
+        gameState.hp += 45;
+        gameState.fatigue -= 15;
+        advanceTime(1);
+        showToast('🥩 영양 만점 식사로 컨디션이 회복되었습니다! (체력 +45)', 'success');
+      } else if (actionType === 'rest') {
+        gameState.hp += 15;
+        gameState.fatigue -= 30;
+        advanceTime(2);
+        showToast('🛋️ 꿀같은 낮잠으로 피로가 풀렸습니다. (피로도 -30)', 'success');
+      } else if (actionType === 'energy_drink') {
+        if (gameState.money < 3000) return showToast('💸 잔액이 부족합니다!', 'danger');
+        addTransaction('expense', '고카페인 에너지드링크', 3000);
+        gameState.fatigue -= 25;
+        gameState.hp -= 5;
+        updateHUD();
+        saveGameState();
+        showToast('⚡ 카페인 각성! 피로도가 감소했습니다. (피로도 -25, 체력 -5)', 'warn');
+      }
+    }
+
+    function doSleepNextDay(forced = false) {
+      closeAllModals();
+      switch3DScene('home');
+
+      gameState.day += 1;
+      gameState.hour = 8;
+      gameState.todayIncome = 0;
+      gameState.todayExpense = 0;
+
+      // 수면 회복 (강제 기절이면 회복량 감소)
+      gameState.hp = Math.min(100, gameState.hp + (forced ? 35 : 65));
+      gameState.fatigue = Math.max(0, gameState.fatigue - (forced ? 40 : 75));
+
+      // 일일 기본 생활비(식비) 차감
+      addTransaction('expense', `Day ${gameState.day} 일일 기본 식비`, DAILY_FOOD_COST);
+
+      // 매 30일마다 월세 300,000원 차감
+      if ((gameState.day - 1) % 30 === 0) {
+        addTransaction('expense', `정기 월세 납부 (30일차)`, RENT_COST);
+        showToast(`🏠 월세 300,000원이 자동 이체되었습니다!`, 'danger');
+      } else {
+        showToast(`🌅 Day ${gameState.day} 아침이 밝았습니다! (일일 식비 -5,000원)`, 'info');
+      }
+
+      // 25% 확률로 아침 돌발 이벤트 발생
+      if (Math.random() < 0.25) {
+        setTimeout(triggerDailyRandomEvent, 500);
+      }
+
+      updateHUD();
+      saveGameState();
+    }
+
+    /**
+     * ============================================================================
+     * 7. 가계부 & 경력 현황 모달
+     * ============================================================================
+     */
+    function openLedgerModal() {
+      closeAllModals();
+      const container = document.getElementById('ledger-content');
+
+      let careerHtml = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">';
+      Object.values(JOBS_DATA).forEach(j => {
+        const c = getCareerInfo(j.id);
+        careerHtml += `
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 text-center">
+            <div class="text-xl">${j.icon}</div>
+            <div class="text-xs font-bold text-white mt-0.5">${j.name.split(' ')[0]}</div>
+            <div class="text-[11px] text-amber-300 font-bold">${c.rank.title} (${c.shifts}회)</div>
+            <div class="text-[10px] text-emerald-400">시급 ${c.effectiveWage.toLocaleString()}원</div>
+          </div>
+        `;
+      });
+      careerHtml += '</div>';
+
+      let rowsHtml = gameState.ledger.map(item => `
+        <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">D-${item.day}</span>
+            <span class="text-slate-200 font-medium">${item.title}</span>
+          </div>
+          <span class="font-extrabold ${item.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}">
+            ${item.type === 'income' ? '+' : '-'}${item.amount.toLocaleString()}원
+          </span>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <div>
+          <h3 class="text-xs font-bold text-slate-400 mb-2">직종별 누적 경력 및 현재 책정 시급</h3>
+          ${careerHtml}
+        </div>
+        <div>
+          <h3 class="text-xs font-bold text-slate-400 mb-2">최근 수입 · 지출 입출금 내역</h3>
+          <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rowsHtml}</div>
+        </div>
+      `;
+
+      document.getElementById('modal-ledger').classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 8. 출근 및 직종별 인터랙티브 미니게임 엔진
+     * ============================================================================
+     */
+    let workSession = null;
+
+    function openWorkModal() {
+      if (!gameState.currentJobId) {
+        showToast('📋 먼저 [구인구직]에서 알바 면접에 합격해야 출근할 수 있습니다!', 'warn');
+        openJobModal();
+        return;
+      }
+
+      const job = JOBS_DATA[gameState.currentJobId];
+      if (gameState.hp < job.hpCost) {
+        showToast(`❤️ 체력이 부족합니다! 자취방에서 식사나 수면을 취하세요. (필요 체력: ${job.hpCost})`, 'danger');
+        return;
+      }
+      if (gameState.fatigue >= 90) {
+        showToast('⚡ 피로도가 한계치(90 이상)에 도달해 근무할 수 없습니다! 휴식하세요.', 'danger');
+        return;
+      }
+      if (gameState.hour + job.hoursPerShift > 24) {
+        showToast('🌙 남은 하루 시간이 부족합니다. 자취방에서 수면 후 내일 출근하세요!', 'warn');
+        return;
+      }
+
+      // 왕복 교통비 차감 및 3D 근무지 씬 전환
+      addTransaction('expense', `${job.name} 출근 왕복 교통비`, COMMUTE_COST);
+      switch3DScene(job.sceneKey);
+      closeAllModals();
+
+      const career = getCareerInfo(job.id);
+      const isRushEvent = Math.random() < 0.25; // 25% 확률로 피크타임 보너스 2배
+
+      workSession = {
+        job,
+        career,
+        tasksTotal: 4,
+        tasksDone: 0,
+        mistakes: 0,
+        bonusEarned: 0,
+        rushMultiplier: isRushEvent ? 2 : 1
+      };
+
+      document.getElementById('work-badge-icon').textContent = job.icon;
+      document.getElementById('work-title').textContent = `${job.name} 근무 (${career.rank.title})`;
+      document.getElementById('work-subtitle').textContent =
+        `시급 ${career.effectiveWage.toLocaleString()}원 · ${job.hoursPerShift}시간 근무` +
+        (isRushEvent ? ' 🔥 [돌발: 손님 러시! 인센티브 2배]' : '');
+
+      if (isRushEvent) {
+        showToast('🔥 돌발 상황! 손님이 몰려옵니다. 실수 없이 처리하면 인센티브 2배!', 'warn');
+      }
+
+      updateWorkHeader();
+      document.getElementById('modal-work').classList.remove('hidden');
+      renderNextWorkTask();
+    }
+
+    function updateWorkHeader() {
+      document.getElementById('work-progress-text').textContent = `${workSession.tasksDone} / ${workSession.tasksTotal} 건`;
+      document.getElementById('work-bonus-text').textContent = `+${workSession.bonusEarned.toLocaleString()}원`;
+    }
+
+    function completeOneTask(success, bonusBase = 1500, feedbackMsg = '') {
+      // 피로도가 65 이상이면 실수 확률 보정 안내
+      if (success) {
+        const gain = Math.round(bonusBase * workSession.rushMultiplier);
+        workSession.bonusEarned += gain;
+        showToast(`✅ ${feedbackMsg || '완벽 처리!'} (+${gain.toLocaleString()}원)`, 'success');
+      } else {
+        workSession.mistakes += 1;
+        showToast(`❌ ${feedbackMsg || '업무 실수 발생!'} (평판 하락 주의)`, 'danger');
+      }
+
+      workSession.tasksDone += 1;
+      updateWorkHeader();
+
+      if (workSession.tasksDone >= workSession.tasksTotal) {
+        setTimeout(finishWorkShift, 450);
+      } else {
+        setTimeout(renderNextWorkTask, 350);
+      }
+    }
+
+    function renderNextWorkTask() {
+      const area = document.getElementById('work-game-area');
+      const jobId = workSession.job.id;
+
+      // 피로도 과다 시 흔들림/경고 배너
+      const fatigueWarning = gameState.fatigue >= 60
+        ? `<div class="mb-3 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">⚠️ 피로도가 높아 집중력이 흐려집니다! 신중하게 처리하세요.</div>`
+        : '';
+
+      if (jobId === 'convenience') {
+        renderConvenienceMiniGame(area, fatigueWarning);
+      } else if (jobId === 'cafe') {
+        renderCafeMiniGame(area, fatigueWarning);
+      } else if (jobId === 'restaurant') {
+        renderRestaurantMiniGame(area, fatigueWarning);
+      } else if (jobId === 'logistics') {
+        renderLogisticsMiniGame(area, fatigueWarning);
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       [직무 1] 편의점 미니게임: 바코드 스캔 + 결제 + 부족 재고 진열
+       ------------------------------------------------------------------------- */
+    function renderConvenienceMiniGame(area, warningHtml) {
+      const catalog = [
+        { id: 'ramen', name: '불닭컵라면', price: 1800, icon: '🍜' },
+        { id: 'triangle', name: '참치마요삼각김밥', price: 1300, icon: '🍙' },
+        { id: 'coffee', name: '캔아메리카노', price: 1500, icon: '🥫' },
+        { id: 'snack', name: '허니버터칩', price: 1700, icon: '🥔' },
+        { id: 'water', name: '생수 500ml', price: 1000, icon: '💧' },
+        { id: 'lunchbox', name: '제육도시락', price: 4900, icon: '🍱' }
+      ];
+
+      // 4번째 업무는 매대 재고 채우기 미션
+      if (workSession.tasksDone === 3) {
+        const emptySlot = catalog[Math.floor(Math.random() * catalog.length)];
+        area.innerHTML = `
+          ${warningHtml}
+          <div class="bg-slate-900/80 border border-sky-500/40 rounded-2xl p-5 text-center space-y-4">
+            <span class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold">긴급 매대 재고 점검</span>
+            <h4 class="text-lg font-black text-white">매대에 [${emptySlot.icon} ${emptySlot.name}] 재고가 0개입니다!</h4>
+            <p class="text-xs text-slate-300">창고 상자에서 알맞은 상품을 찾아 진열대를 채워주세요.</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+              ${catalog.map(item => `
+                <button onclick="completeOneTask(${item.id === emptySlot.id}, 2000, '${item.name} 재고 진열 완료!')"
+                  class="glass-card p-3 rounded-xl flex flex-col items-center gap-1">
+                  <span class="text-2xl">${item.icon}</span>
+                  <span class="text-xs font-bold text-white">${item.name}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 바코드 스캔 + 결제 수단 선택
+      const shuffled = [...catalog].sort(() => Math.random() - 0.5);
+      const basket = shuffled.slice(0, 3);
+      const payMethod = Math.random() < 0.5 ? '카드 결제' : '현금 영수증 + 현금 결제';
+      let scannedSet = new Set();
+
+      window.scanConvItem = (idx) => {
+        scannedSet.add(idx);
+        const btn = document.getElementById(`conv-scan-${idx}`);
+        if (btn) {
+          btn.classList.add('border-emerald-400', 'bg-emerald-950/50');
+          btn.innerHTML += '<span class="text-[10px] text-emerald-300 font-black">✔ 스캔됨</span>';
+          btn.disabled = true;
+        }
+        if (scannedSet.size === basket.length) {
+          document.getElementById('conv-pay-box').classList.remove('opacity-40', 'pointer-events-none');
+        }
+      };
+
+      const totalPrice = basket.reduce((acc, cur) => acc + cur.price, 0);
+
+      area.innerHTML = `
+        ${warningHtml}
+        <div class="space-y-4">
+          <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-sky-300">1단계: 손님 장바구니 품목 모두 바코드 스캔하기</span>
+              <span class="text-xs text-slate-400">요청 결제: <b class="text-amber-300">${payMethod}</b></span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${basket.map((item, idx) => `
+                <button id="conv-scan-${idx}" onclick="scanConvItem(${idx})"
+                  class="glass-card p-3 rounded-xl flex flex-col items-center gap-1">
+                  <span class="text-3xl">${item.icon}</span>
+                  <span class="text-xs font-bold text-white">${item.name}</span>
+                  <span class="text-[11px] text-slate-400">${item.price.toLocaleString()}원</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="conv-pay-box" class="bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-4 opacity-40 pointer-events-none transition">
+            <div class="flex justify-between items-center mb-3">
+              <span class="text-xs font-bold text-emerald-300">2단계: 합계 ${totalPrice.toLocaleString()}원 정산 버튼 선택</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="completeOneTask('${payMethod}' === '카드 결제', 1800, '카드 단말기 승인 완료!')"
+                class="py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-sm">💳 카드 결제 승인</button>
+              <button onclick="completeOneTask('${payMethod}' !== '카드 결제', 1800, '현금 정산 및 거스름돈 지급 완료!')"
+                class="py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm">💵 현금 영수증 + 현금 결제</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* -------------------------------------------------------------------------
+       [직무 2] 카페 미니게임: 주문서 레시피 순서대로 조립 + 설거지
+       ------------------------------------------------------------------------- */
+    function renderCafeMiniGame(area, warningHtml) {
+      const recipes = [
+        { name: '아이스 아메리카노', steps: ['얼음', '물', '에스프레소 샷'] },
+        { name: '아이스 카페라떼', steps: ['얼음', '우유', '에스프레소 샷'] },
+        { name: '바닐라 라떼', steps: ['바닐라 시럽', '우유', '에스프레소 샷'] },
+        { name: '카라멜 마키아또', steps: ['우유', '에스프레소 샷', '카라멜 드리즐'] }
+      ];
+      const allIngredients = ['얼음', '물', '우유', '에스프레소 샷', '바닐라 시럽', '카라멜 드리즐'];
+
+      if (workSession.tasksDone === 3) {
+        // 설거지 닦기 미니게임
+        let cleanClicks = 0;
+        window.scrubDish = () => {
+          cleanClicks++;
+          const bar = document.getElementById('dish-progress');
+          if (bar) bar.style.width = `${(cleanClicks / 5) * 100}%`;
+          if (cleanClicks >= 5) {
+            completeOneTask(true, 1800, '반짝반짝 설거지 마감 완료!');
+          }
+        };
+        area.innerHTML = `
+          ${warningHtml}
+          <div class="bg-slate-900/80 border border-amber-400/40 rounded-2xl p-6 text-center space-y-4">
+            <div class="text-4xl">🧽🍽️</div>
+            <h4 class="text-lg font-black text-white">마감 전 싱크대 컵·트레이 세척!</h4>
+            <p class="text-xs text-slate-300">아래 버튼을 빠르게 5번 눌러 거품을 헹궈내세요.</p>
+            <div class="w-full max-w-xs mx-auto h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div id="dish-progress" class="h-full bg-sky-400 transition-all" style="width: 0%"></div>
+            </div>
+            <button onclick="scrubDish()" class="px-8 py-4 rounded-2xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-black text-base shadow-lg">
+              🫧 뽀득뽀득 닦기 (클릭!)
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const target = recipes[Math.floor(Math.random() * recipes.length)];
+      let currentStep = 0;
+
+      window.addCafeIngredient = (ing) => {
+        if (ing === target.steps[currentStep]) {
+          currentStep++;
+          const slot = document.getElementById(`cafe-slot-${currentStep - 1}`);
+          if (slot) {
+            slot.textContent = `✔ ${ing}`;
+            slot.classList.add('bg-emerald-600/40', 'border-emerald-400', 'text-emerald-200');
+          }
+          if (currentStep >= target.steps.length) {
+            completeOneTask(true, 2200, `[${target.name}] 완벽 제조!`);
+          }
+        } else {
+          completeOneTask(false, 0, `레시피 순서가 틀렸습니다! (${target.steps[currentStep]} 차례)`);
+        }
+      };
+
+      area.innerHTML = `
+        ${warningHtml}
+        <div class="space-y-4">
+          <div class="bg-amber-950/40 border border-amber-400/40 rounded-2xl p-4 text-center">
+            <span class="text-xs font-bold text-amber-300">주문 들어온 음료</span>
+            <h4 class="text-xl font-black text-white mt-0.5">☕ ${target.name}</h4>
+            <p class="text-xs text-slate-300 mt-1">순서: <b class="text-emerald-300">${target.steps.join(' → ')}</b></p>
+            <div class="grid grid-cols-3 gap-2 mt-3">
+              ${target.steps.map((s, i) => `
+                <div id="cafe-slot-${i}" class="py-2 px-2 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-slate-400 font-bold">
+                  ${i + 1}단계 대기
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${allIngredients.map(ing => `
+              <button onclick="addCafeIngredient('${ing}')" class="glass-card py-3.5 px-3 rounded-xl font-bold text-sm text-white active:scale-95">
+                + ${ing}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* -------------------------------------------------------------------------
+       [직무 3] 음식점 미니게임: 테이블별 주문 확인 후 정확한 테이블 서빙 + 정리
+       ------------------------------------------------------------------------- */
+    function renderRestaurantMiniGame(area, warningHtml) {
+      const menus = ['전주비빔밥 🍲', '해물파전 🥞', '돌솥불고기 🥩', '된장찌개 정식 🥘'];
+      const tables = [1, 2, 3, 4];
+
+      // 4번째 업무는 빈 테이블 치우기
+      if (workSession.tasksDone === 3) {
+        const dirtyTable = tables[Math.floor(Math.random() * tables.length)];
+        area.innerHTML = `
+          ${warningHtml}
+          <div class="bg-slate-900/80 border border-amber-400/40 rounded-2xl p-5 text-center space-y-4">
+            <h4 class="text-lg font-black text-white">손님이 식사를 마치고 나갔습니다!</h4>
+            <p class="text-xs text-slate-300">그릇이 쌓여 있는 <b class="text-amber-300">[${dirtyTable}번 테이블]</b>을 선택해 신속히 정리하세요.</p>
+            <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
+              ${tables.map(t => `
+                <button onclick="completeOneTask(${t === dirtyTable}, 2200, '${dirtyTable}번 테이블 세팅 완료!')"
+                  class="glass-card p-4 rounded-2xl font-black text-sm ${t === dirtyTable ? 'border-amber-400 text-amber-300' : 'text-slate-300'}">
+                  ${t === dirtyTable ? `🧹 ${t}번 테이블 (식기 수거 필요)` : `✨ ${t}번 테이블 (깨끗함)`}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const targetTable = tables[Math.floor(Math.random() * tables.length)];
+      const targetMenu = menus[Math.floor(Math.random() * menus.length)];
+      const otherMenu = menus.find(m => m !== targetMenu);
+
+      area.innerHTML = `
+        ${warningHtml}
+        <div class="space-y-4">
+          <div class="bg-slate-900/85 border border-orange-400/40 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-orange-300 font-bold">주방 배식구 호출</span>
+              <h4 class="text-lg font-black text-white mt-0.5">갓 나온 음식: <span class="text-amber-300">${targetMenu}</span></h4>
+            </div>
+            <div class="text-right bg-slate-800 px-3 py-2 rounded-xl border border-slate-700">
+              <div class="text-[10px] text-slate-400">주문 영수증</div>
+              <div class="text-sm font-black text-emerald-400">${targetTable}번 테이블</div>
+            </div>
+          </div>
+
+          <p class="text-xs text-center text-slate-300">주문 영수증과 손님 말풍선을 확인하고 올바른 테이블에 서빙하세요!</p>
+
+          <div class="grid grid-cols-2 gap-3">
+            ${tables.map(t => {
+              const isTarget = t === targetTable;
+              return `
+                <button onclick="completeOneTask(${isTarget}, 2400, '${t}번 테이블 정확 서빙 성공!')"
+                  class="glass-card p-4 rounded-2xl text-left">
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="font-black text-white text-sm">🪑 ${t}번 테이블</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">손님 대기 중</span>
+                  </div>
+                  <div class="text-xs ${isTarget ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
+                    "${isTarget ? `${targetMenu} 여기로 주세요!` : `${otherMenu} 기다리고 있어요.`}"
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* -------------------------------------------------------------------------
+       [직무 4] 물류센터 미니게임: 송장 지역코드 & 파손주의 고속 분류
+       ------------------------------------------------------------------------- */
+    function renderLogisticsMiniGame(area, warningHtml) {
+      const parcels = [
+        { code: 'SEOUL-A1', zone: 'A', fragile: false, item: '의류/잡화 박스' },
+        { code: 'BUSAN-B4', zone: 'B', fragile: false, item: '생활용품 세트' },
+        { code: 'JEJU-C2', zone: 'C', fragile: false, item: '도서/문구류' },
+        { code: 'GLASS-99', zone: 'FRAGILE', fragile: true, item: '정밀 모니터/유리제품' }
+      ];
+      const current = parcels[Math.floor(Math.random() * parcels.length)];
+
+      area.innerHTML = `
+        ${warningHtml}
+        <div class="space-y-4">
+          <div class="conveyor-belt rounded-2xl p-4 border border-slate-600">
+            <div class="max-w-sm mx-auto bg-amber-100 text-slate-900 rounded-xl p-4 shadow-xl border-2 border-amber-600">
+              <div class="flex justify-between items-center border-b border-amber-400 pb-1.5 mb-2">
+                <span class="text-[11px] font-black tracking-wider">ROCKET EXPRESS 송장</span>
+                ${current.fragile
+                  ? '<span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-black animate-pulse">⚠️ 파손주의</span>'
+                  : '<span class="px-2 py-0.5 rounded bg-slate-800 text-white text-[11px] font-bold">일반화물</span>'
+                }
+              </div>
+              <div class="text-lg font-black font-mono text-slate-950">코드: ${current.code}</div>
+              <div class="text-xs font-bold text-slate-700 mt-0.5">내용물: ${current.item}</div>
+            </div>
+          </div>
+
+          <p class="text-xs text-center text-slate-300">
+            ※ <b>파손주의</b> 스티커가 붙은 화물은 지역코드와 무관하게 무조건 <b>[파손주의 전용 라인]</b>으로 분류하세요!
+          </p>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button onclick="completeOneTask('${current.zone}' === 'A', 2800, 'A구역 상차 라인 분류 성공!')"
+              class="py-3.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs sm:text-sm">🔵 A구역 (수도권)</button>
+            <button onclick="completeOneTask('${current.zone}' === 'B', 2800, 'B구역 상차 라인 분류 성공!')"
+              class="py-3.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm">🟢 B구역 (영남권)</button>
+            <button onclick="completeOneTask('${current.zone}' === 'C', 2800, 'C구역 상차 라인 분류 성공!')"
+              class="py-3.5 px-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs sm:text-sm">🟡 C구역 (호남/제주)</button>
+            <button onclick="completeOneTask('${current.zone}' === 'FRAGILE', 3200, '파손주의 안전 라인 분류 완료!')"
+              class="py-3.5 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm">🔴 파손주의 전용</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* -------------------------------------------------------------------------
+       근무 종료 및 급여·경력·평판 정산
+       ------------------------------------------------------------------------- */
+    function finishWorkShift() {
+      const { job, career, mistakes, bonusEarned } = workSession;
+      closeAllModals();
+
+      // 기본 급여 계산
+      const basePay = career.effectiveWage * job.hoursPerShift;
+      // 실수 1건당 급여 일부 차감 및 평판 하락
+      const penalty = mistakes * 2000;
+      const netPay = Math.max(0, basePay + bonusEarned - penalty);
+
+      // 체력, 피로도, 시간, 경력 반영
+      gameState.hp -= job.hpCost;
+      gameState.fatigue += job.fatigueGain;
+      gameState.careerShifts[job.id] = (gameState.careerShifts[job.id] || 0) + 1;
+
+      if (mistakes === 0) {
+        gameState.reputation = Math.min(100, gameState.reputation + 4);
+      } else {
+        gameState.reputation = Math.max(0, gameState.reputation - mistakes * 3);
+      }
+
+      addTransaction('income', `${job.name} 급여 및 인센티브`, netPay);
+      advanceTime(job.hoursPerShift);
+
+      // 승진 체크
+      const newCareer = getCareerInfo(job.id);
+      if (newCareer.rank.title !== career.rank.title) {
+        showToast(`🎊 경력 승진! [${job.name}] ${newCareer.rank.title} 등급 달성! 시급 인상!`, 'success');
+      } else {
+        showToast(`💰 근무 완료! 급여 ${netPay.toLocaleString()}원 입금 (실수 ${mistakes}건)`, 'success');
+      }
+
+      // 35% 확률로 퇴근 직후 돌발 이벤트 발생
+      if (Math.random() < 0.35) {
+        setTimeout(() => triggerPostWorkEvent(job), 600);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 9. 돌발 이벤트 시스템 (야근 제안, 시급 인상 협상, 갑작스러운 지출 등)
+     * ============================================================================
+     */
+    function openEventModal(icon, title, desc, choices) {
+      document.getElementById('event-icon').textContent = icon;
+      document.getElementById('event-title').textContent = title;
+      document.getElementById('event-desc').textContent = desc;
+
+      const btnColors = {
+        emerald: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+        sky: 'bg-sky-600 hover:bg-sky-500 text-white',
+        amber: 'bg-amber-600 hover:bg-amber-500 text-white',
+        rose: 'bg-rose-600 hover:bg-rose-500 text-white',
+        slate: 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+      };
+
+      const box = document.getElementById('event-choices');
+      box.innerHTML = '';
+      choices.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = `w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition ${btnColors[c.style] || btnColors.sky}`;
+        btn.textContent = c.label;
+        btn.onclick = c.action;
+        box.appendChild(btn);
+      });
+
+      document.getElementById('modal-event').classList.remove('hidden');
+    }
+
+    function closeEventModal() {
+      document.getElementById('modal-event').classList.add('hidden');
+    }
+
+    function closeAllModals() {
+      ['modal-jobs', 'modal-home', 'modal-ledger', 'modal-work', 'modal-event'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function triggerPostWorkEvent(job) {
+      const roll = Math.random();
+
+      if (roll < 0.35 && gameState.hour <= 21 && gameState.hp >= 20) {
+        // 돌발 1: 추가 근무(야근 1.5배 수당) 요청
+        const overtimePay = Math.round(getCareerInfo(job.id).effectiveWage * 2 * 1.5);
+        openEventModal(
+          '⏰',
+          '점장님의 긴급 대타/연장 근무 요청!',
+          `"다음 타임 알바생이 갑자기 못 오게 됐어요! 2시간만 더 일해주면 야근 수당 1.5배(${overtimePay.toLocaleString()}원) 바로 챙겨줄게요!"`,
+          [
+            {
+              label: `수락한다 (+${overtimePay.toLocaleString()}원 · 체력 -15 · 피로도 +20 · 평판 +3)`,
+              style: 'emerald',
+              action: () => {
+                closeEventModal();
+                gameState.hp -= 15;
+                gameState.fatigue += 20;
+                gameState.reputation = Math.min(100, gameState.reputation + 3);
+                addTransaction('income', `${job.name} 연장 근무 수당`, overtimePay);
+                advanceTime(2);
+                showToast(`💪 연장 근무 완료! 야근 수당 ${overtimePay.toLocaleString()}원 획득!`, 'success');
+              }
+            },
+            {
+              label: '체력 관리를 위해 정중히 거절한다',
+              style: 'slate',
+              action: () => {
+                closeEventModal();
+                showToast('🏠 무리하지 않고 퇴근을 선택했습니다.', 'info');
+              }
+            }
+          ]
+        );
+      } else if (roll < 0.65 && gameState.reputation >= 60) {
+        // 돌발 2: 시급 인상 협상 또는 우수 사원 보너스
+        openEventModal(
+          '📈',
+          '성실 근무 인정! 시급 인상 제안',
+          `"평판도 좋고 일 처리가 정말 깔끔하네요! 다음 근무부터 시급을 500원 인상해 드리겠습니다."`,
+          [
+            {
+              label: '감사히 받겠습니다! (시급 +500원 영구 인상)',
+              style: 'emerald',
+              action: () => {
+                closeEventModal();
+                gameState.wageBoosts[job.id] = (gameState.wageBoosts[job.id] || 0) + 500;
+                saveGameState();
+                updateHUD();
+                showToast(`🎊 [${job.name}] 시급이 500원 인상되었습니다!`, 'success');
+              }
+            }
+          ]
+        );
+      } else {
+        // 돌발 3: 우수 근무 보너스 팁
+        const bonus = 15000;
+        openEventModal(
+          '🎁',
+          '사장님 특별 격려 보너스 지급!',
+          `"오늘 바쁜 시간대에 실수 없이 고생 많았어요. 맛있는 거라도 사 드세요!"`,
+          [
+            {
+              label: `보너스 ${bonus.toLocaleString()}원 받기`,
+              style: 'emerald',
+              action: () => {
+                closeEventModal();
+                addTransaction('income', `${job.name} 사장님 특별 보너스`, bonus);
+                showToast(`✨ 특별 보너스 ${bonus.toLocaleString()}원을 받았습니다!`, 'success');
+              }
+            }
+          ]
+        );
+      }
+    }
+
+    function triggerDailyRandomEvent() {
+      const events = [
+        {
+          icon: '🏥',
+          title: '갑작스러운 환절기 감기 몸살',
+          desc: '무리한 일정 탓인지 아침부터 목이 칼칼합니다. 병원에 다녀올까요?',
+          choices: [
+            {
+              label: '병원 진료 및 약 처방 (-15,000원 · 체력 +25)',
+              style: 'sky',
+              action: () => {
+                closeEventModal();
+                addTransaction('expense', '내과 진료 및 감기약', 15000);
+                gameState.hp += 25;
+                updateHUD();
+                saveGameState();
+                showToast('💊 약을 먹고 컨디션을 회복했습니다.', 'info');
+              }
+            },
+            {
+              label: '돈을 아끼기 위해 그냥 참는다 (체력 -15 · 피로도 +15)',
+              style: 'amber',
+              action: () => {
+                closeEventModal();
+                gameState.hp -= 15;
+                gameState.fatigue += 15;
+                updateHUD();
+                saveGameState();
+              }
+            }
+          ]
+        },
+        {
+          icon: '💌',
+          title: '친한 친구의 갑작스러운 경조사비',
+          desc: '대학 동기에게 모바일 청첩장이 도착했습니다. 축의금을 보낼까요?',
+          choices: [
+            {
+              label: '축의금 송금하기 (-50,000원 · 평판 +5)',
+              style: 'emerald',
+              action: () => {
+                closeEventModal();
+                addTransaction('expense', '지인 결혼식 축의금', 50000);
+                gameState.reputation = Math.min(100, gameState.reputation + 5);
+                updateHUD();
+                saveGameState();
+                showToast('🤝 인맥과 평판이 상승했습니다! (평판 +5)', 'success');
+              }
+            },
+            {
+              label: '사정을 설명하고 마음만 전한다 (평판 -2)',
+              style: 'slate',
+              action: () => {
+                closeEventModal();
+                gameState.reputation = Math.max(0, gameState.reputation - 2);
+                updateHUD();
+                saveGameState();
+              }
+            }
+          ]
+        },
+        {
+          icon: '🍀',
+          title: '중고거래 앱에서 안 쓰는 물건 판매 성사!',
+          desc: '방 구석에 있던 구형 전자기기를 직거래로 판매했습니다.',
+          choices: [
+            {
+              label: '판매 대금 35,000원 입금받기',
+              style: 'emerald',
+              action: () => {
+                closeEventModal();
+                addTransaction('income', '중고거래 물품 판매 수익', 35000);
+                showToast('💵 뜻밖의 부수입 35,000원이 생겼습니다!', 'success');
+              }
+            }
+          ]
+        }
+      ];
+
+      const picked = events[Math.floor(Math.random() * events.length)];
+      openEventModal(picked.icon, picked.title, picked.desc, picked.choices);
+    }
+
+    /**
+     * ============================================================================
+     * 10. 초기화 실행
+     * ============================================================================
+     */
+    window.onload = () => {
+      initThreeJS();
+      switch3DScene(gameState.currentScene || 'home');
+      updateHUD();
+      showToast('🎮 PART-TIME LIFE에 오신 것을 환영합니다! [구인구직]에서 첫 알바에 지원해 보세요.', 'info');
+    };
+  </script>
+</body>
+</html>```

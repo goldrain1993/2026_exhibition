@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>달콤한 과수원 경영 시뮬레이션</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR for cozy game feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f7f0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-game {
+            font-family: 'Jua', sans-serif;
+        }
+        
+        /* Custom Animations */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.1); }
+        }
+        .animate-float {
+            animation: floatUp 1.2s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes bounceSlight {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-harvest-ready {
+            animation: bounceSlight 1.5s infinite ease-in-out;
+        }
+
+        /* Soil pattern */
+        .soil-plot {
+            background-color: #e6d5b8;
+            background-image: radial-gradient(#d4be98 15%, transparent 16%),
+                              radial-gradient(#d4be98 15%, transparent 16%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+            box-shadow: inset 0 4px 6px rgba(139, 109, 67, 0.25);
+        }
+
+        .soil-plot-locked {
+            background-color: #dce4d7;
+            background-image: repeating-linear-gradient(45deg, #d0dbca 25%, transparent 25%, transparent 75%, #d0dbca 75%, #d0dbca), repeating-linear-gradient(45deg, #d0dbca 25%, #dce4d7 25%, #dce4d7 75%, #d0dbca 75%, #d0dbca);
+            background-position: 0 0, 10px 10px;
+            background-size: 20px 20px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation & Stats Bar -->
+    <header class="bg-white border-b border-emerald-100 shadow-sm sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Title & Day -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center text-2xl shadow-sm">
+                    🌳
+                </div>
+                <div>
+                    <h1 class="font-game text-xl sm:text-2xl text-emerald-800 tracking-wide">달콤한 과수원</h1>
+                    <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 font-medium">
+                        <span id="day-display" class="text-emerald-700 font-bold">1일차</span>
+                        <span>•</span>
+                        <span id="season-display">봄날 ☀️</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Time Controls -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button onclick="setGameSpeed(0)" id="speed-0" class="speed-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-white">⏸ 일시정지</button>
+                <button onclick="setGameSpeed(1)" id="speed-1" class="speed-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-emerald-500 text-white shadow-sm">▶ 1배속</button>
+                <button onclick="setGameSpeed(2)" id="speed-2" class="speed-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-white">⏩ 2배속</button>
+                <button onclick="setGameSpeed(3)" id="speed-3" class="speed-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-white">⏭ 3배속</button>
+            </div>
+
+            <!-- Money & Quick Actions -->
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-xl flex items-center gap-2 shadow-inner">
+                    <span class="text-xl">💰</span>
+                    <div>
+                        <div class="text-[10px] text-amber-700 font-bold uppercase">보유 자금</div>
+                        <div id="money-display" class="font-game text-lg sm:text-xl text-amber-600">5,000원</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Day Progress Bar -->
+        <div class="w-full h-1.5 bg-slate-100">
+            <div id="day-progress-bar" class="h-full bg-emerald-400 transition-all duration-100" style="width: 0%"></div>
+        </div>
+    </header>
+
+    <!-- Main Game Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Orchard & Planting Shop (7 cols on lg) -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+            
+            <!-- Sapling Shop / Tool Selector -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-game text-lg text-slate-800 flex items-center gap-2">
+                        <span>🌱</span> 묘목 상점 & 관리 도구
+                    </h2>
+                    <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">선택 후 빈 밭을 클릭하세요</span>
+                </div>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5" id="shop-container">
+                    <!-- Shop buttons generated by JS -->
+                </div>
+            </section>
+
+            <!-- Orchard Grid -->
+            <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-100 flex-1 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="font-game text-lg text-slate-800 flex items-center gap-2">
+                            <span>🏡</span> 나의 과수원 (<span id="unlocked-plots-count">6</span>/12칸)
+                        </h2>
+                        <p class="text-xs text-slate-500">다 자란 열매를 클릭해 수확하세요! 수확하지 않으면 나무에서 떨어져 썩을 수 있습니다.</p>
+                    </div>
+                    <button onclick="harvestAll()" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5">
+                        <span>🧺</span> 모두 수확하기
+                    </button>
+                </div>
+
+                <!-- 4x3 Grid -->
+                <div id="orchard-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 flex-1">
+                    <!-- Plots generated by JS -->
+                </div>
+            </section>
+        </div>
+
+        <!-- Right Column: Market Prices & Freshness Inventory (5 cols on lg) -->
+        <div class="lg:col-span-5 flex flex-col gap-5">
+            
+            <!-- Market Prices Panel -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-game text-lg text-slate-800 flex items-center gap-2">
+                        <span>📈</span> 실시간 과일 시세
+                    </h2>
+                    <span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-medium">매일 자정 변동</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5" id="market-container">
+                    <!-- Market cards generated by JS -->
+                </div>
+            </section>
+
+            <!-- Warehouse / Inventory Panel -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="font-game text-lg text-slate-800 flex items-center gap-2">
+                            <span>📦</span> 수확물 창고 (<span id="inventory-count">0</span>개)
+                        </h2>
+                        <p class="text-xs text-slate-500">신선도가 0%가 되면 썩어서 가치가 사라집니다!</p>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button onclick="discardRotten()" id="btn-discard-rotten" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all">
+                            🗑️ 썩은 과일 버리기
+                        </button>
+                        <button onclick="sellAllFresh()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition-all">
+                            💰 전체 판매
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Inventory List -->
+                <div id="inventory-list" class="flex-1 overflow-y-auto max-h-[250px] space-y-2 pr-1">
+                    <!-- Inventory items generated by JS -->
+                </div>
+            </section>
+
+            <!-- Activity Log / Notification Center Panel -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex flex-col">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="font-game text-base sm:text-lg text-slate-800 flex items-center gap-2">
+                        <span>📋</span> 과수원 알림함
+                        <span id="log-count-badge" class="text-[11px] font-sans font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <button onclick="clearLogs()" class="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition-all">
+                        비우기
+                    </button>
+                </div>
+                <div id="activity-log-list" class="h-36 overflow-y-auto space-y-1.5 pr-1 text-xs bg-slate-50/70 p-2.5 rounded-xl border border-slate-100">
+                    <!-- Logs generated by JS -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Custom Modal for Tree Management / Plot Unlock Confirmation -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 transform transition-all">
+            <h3 id="modal-title" class="font-game text-xl text-slate-800 mb-2">확인</h3>
+            <p id="modal-desc" class="text-sm text-slate-600 mb-5">정말 진행하시겠습니까?</p>
+            <div id="modal-actions" class="flex justify-end gap-2">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">취소</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-emerald-500 hover:bg-emerald-600 transition-all">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 게임 데이터 및 설정 (Game Configuration)
+        // ==========================================
+        const FRUITS = {
+            apple: {
+                id: 'apple',
+                name: '사과',
+                emoji: '🍎',
+                treeEmoji: '🌳',
+                saplingCost: 800,
+                growDays: 3,       // 묘목 -> 성목 소요일
+                fruitDays: 2,      // 성목 -> 열매 수확 소요일
+                yieldMin: 2,
+                yieldMax: 3,
+                basePrice: 450,
+                minPrice: 250,
+                maxPrice: 750,
+                shelfLife: 5,      // 수확 후 썩기까지 걸리는 일수
+                color: 'bg-red-50 border-red-200 text-red-700'
+            },
+            peach: {
+                id: 'peach',
+                name: '복숭아',
+                emoji: '🍑',
+                treeEmoji: '🌸',
+                saplingCost: 1500,
+                growDays: 4,
+                fruitDays: 3,
+                yieldMin: 2,
+                yieldMax: 4,
+                basePrice: 750,
+                minPrice: 400,
+                maxPrice: 1300,
+                shelfLife: 3,      // 복숭아는 빨리 썩음! (하이리스크 하이리턴)
+                color: 'bg-pink-50 border-pink-200 text-pink-700'
+            },
+            grape: {
+                id: 'grape',
+                name: '포도',
+                emoji: '🍇',
+                treeEmoji: '🌿',
+                saplingCost: 2500,
+                growDays: 5,
+                fruitDays: 3,
+                yieldMin: 3,
+                yieldMax: 5,
+                basePrice: 1100,
+                minPrice: 650,
+                maxPrice: 1850,
+                shelfLife: 4,
+                color: 'bg-purple-50 border-purple-200 text-purple-700'
+            },
+            mango: {
+                id: 'mango',
+                name: '망고',
+                emoji: '🥭',
+                treeEmoji: '🌴',
+                saplingCost: 4500,
+                growDays: 7,
+                fruitDays: 4,
+                yieldMin: 2,
+                yieldMax: 4,
+                basePrice: 2200,
+                minPrice: 1300,
+                maxPrice: 3600,
+                shelfLife: 6,
+                color: 'bg-amber-50 border-amber-200 text-amber-700'
+            }
+        };
+
+        const PLOT_UNLOCK_COSTS = [
+            0, 0, 0, 0, 0, 0,       // 0~5번 밭은 기본 개방 (6칸)
+            2000, 3500, 5000,       // 6~8번 밭
+            8000, 12000, 18000      // 9~11번 밭
+        ];
+
+        // ==========================================
+        // 2. 게임 상태 (Game State)
+        // ==========================================
+        let state = {
+            money: 5000,
+            day: 1,
+            dayProgress: 0,         // 0 ~ 100 (%)
+            gameSpeed: 1,           // 0: 일시정지, 1: 1배속, 2: 2배속, 3: 3배속
+            selectedTool: 'apple',  // 'apple', 'peach', 'grape', 'mango', 'fertilizer', 'manage'
+            plots: [],              // 12개 밭 정보
+            market: {},             // 현재 시세 및 전일 대비 변동
+            inventory: [],          // 수확된 과일 객체 배열
+            logs: [],               // 알림 로그 배열
+            nextItemId: 1
+        };
+
+        const TICK_MS = 100;        // 0.1초마다 틱 갱신
+        const DAY_DURATION_SEC = 8; // 1배속 기준 하루는 8초
+
+        // ==========================================
+        // 3. 초기화 (Initialization)
+        // ==========================================
+        function initGame() {
+            // 12개 밭 초기화
+            for (let i = 0; i < 12; i++) {
+                state.plots.push({
+                    id: i,
+                    unlocked: i < 6,
+                    unlockCost: PLOT_UNLOCK_COSTS[i],
+                    tree: null // { type, stage: 'sapling'|'growing'|'ready', progress: 0, overripeTimer: 0 }
+                });
+            }
+
+            // 초기 시세 설정
+            Object.keys(FRUITS).forEach(key => {
+                const f = FRUITS[key];
+                state.market[key] = {
+                    currentPrice: f.basePrice,
+                    prevPrice: f.basePrice,
+                    trend: 'same', // 'up', 'down', 'same'
+                    history: [f.basePrice]
+                };
+            });
+
+            // 튜토리얼 느낌으로 첫 번째 밭에 사과나무 한 그루 심어두기 (곧 수확 가능)
+            state.plots[0].tree = {
+                type: 'apple',
+                stage: 'growing',
+                progress: 65,
+                overripeTimer: 0
+            };
+
+            addLog('🌱 달콤한 과수원 운영을 시작합니다!', 'info');
+            renderShop();
+            renderAll();
+            startGameLoop();
+        }
+
+        // ==========================================
+        // 4. 메인 게임 루프 (Game Loop)
+        // ==========================================
+        function startGameLoop() {
+            setInterval(() => {
+                if (state.gameSpeed === 0) return;
+
+                const dayFraction = ((TICK_MS / 1000) / DAY_DURATION_SEC) * state.gameSpeed;
+                state.dayProgress += dayFraction * 100;
+
+                // 나무 성장 & 창고 신선도 감소 업데이트
+                updateTrees(dayFraction);
+                updateInventoryFreshness(dayFraction);
+
+                // 하루가 지남 (자정)
+                if (state.dayProgress >= 100) {
+                    state.dayProgress -= 100;
+                    state.day += 1;
+                    updateMarketPrices();
+                    addLog(`🌅 ${state.day}일차 아침이 밝았습니다! 과일 시세가 변동되었습니다.`, 'info');
+                    renderMarket();
+                    renderInventory();
+                }
+
+                updateProgressUI();
+                renderMoney();
+            }, TICK_MS);
+        }
+
+        // ==========================================
+        // 4-1. 밭 클릭 및 나무 철거/판매 관리
+        // ==========================================
+        function handlePlotClick(plotId, event) {
+            const plot = state.plots[plotId];
+
+            // 1. 잠긴 밭 개간하기
+            if (!plot.unlocked) {
+                if (state.money >= plot.unlockCost) {
+                    openModal(
+                        '새 과수원 부지 개간',
+                        `${plot.unlockCost.toLocaleString()}원을 사용하여 이 밭을 개간하시겠습니까?`,
+                        () => {
+                            state.money -= plot.unlockCost;
+                            plot.unlocked = true;
+                            spawnFloatingText(event, `-${plot.unlockCost.toLocaleString()}원`, 'text-rose-600');
+                            addLog('🎉 새로운 밭을 개간했습니다!', 'success');
+                            renderAll();
+                        }
+                    );
+                } else {
+                    addLog(`자금이 부족합니다! (${plot.unlockCost.toLocaleString()}원 필요)`, 'error');
+                }
+                return;
+            }
+
+            // 2. 열매가 다 열린 나무 수확하기 (도구와 무관하게 최우선 동작)
+            if (plot.tree && plot.tree.stage === 'ready') {
+                harvestPlot(plotId, event);
+                return;
+            }
+
+            // 3. 나무 관리(철거/판매) 도구 사용 시 또는 성장 중인 나무 클릭 시
+            if (state.selectedTool === 'manage') {
+                if (!plot.tree) {
+                    addLog('관리할 나무가 없는 빈 밭입니다.', 'info');
+                    return;
+                }
+                openTreeManageModal(plotId);
+                return;
+            }
+
+            // 4. 비료(성장 촉진) 도구 사용 시
+            if (state.selectedTool === 'fertilizer') {
+                const FERTILIZER_COST = 300;
+                if (!plot.tree) {
+                    addLog('비료를 줄 나무가 없습니다.', 'info');
+                    return;
+                }
+                if (state.money < FERTILIZER_COST) {
+                    addLog('비료 비용(300원)이 부족합니다.', 'error');
+                    return;
+                }
+                state.money -= FERTILIZER_COST;
+                plot.tree.progress += 50;
+                if (plot.tree.progress >= 100) {
+                    if (plot.tree.stage === 'sapling') {
+                        plot.tree.stage = 'growing';
+                        plot.tree.progress = 0;
+                    } else if (plot.tree.stage === 'growing') {
+                        plot.tree.stage = 'ready';
+                        plot.tree.progress = 100;
+                        plot.tree.overripeTimer = 0;
+                    }
+                }
+                spawnFloatingText(event, '✨ 쑥쑥 성장!', 'text-emerald-600');
+                renderAll();
+                return;
+            }
+
+            // 5. 빈 밭에 선택한 묘목 심기
+            if (!plot.tree && FRUITS[state.selectedTool]) {
+                const fruit = FRUITS[state.selectedTool];
+                if (state.money >= fruit.saplingCost) {
+                    state.money -= fruit.saplingCost;
+                    plot.tree = {
+                        type: fruit.id,
+                        stage: 'sapling',
+                        progress: 0,
+                        overripeTimer: 0
+                    };
+                    spawnFloatingText(event, `-${fruit.saplingCost.toLocaleString()}원`, 'text-rose-600');
+                    addLog(`🌱 ${fruit.name} 묘목을 심었습니다. (-${fruit.saplingCost.toLocaleString()}원)`, 'success');
+                    renderAll();
+                } else {
+                    addLog(`자금이 부족합니다! (${fruit.saplingCost.toLocaleString()}원 필요)`, 'error');
+                }
+            } else if (plot.tree) {
+                // 이미 나무가 심어진 밭을 클릭했을 때도 철거/판매 선택창 열기
+                openTreeManageModal(plotId);
+            }
+        }
+
+        // 나무 판매 가격 계산 (묘목 원가의 30%, 성목이면 40%)
+        function getTreeSellPrice(tree) {
+            const fruit = FRUITS[tree.type];
+            const ratio = tree.stage === 'sapling' ? 0.3 : 0.4;
+            return Math.floor((fruit.saplingCost * ratio) / 10) * 10;
+        }
+
+        function openTreeManageModal(plotId) {
+            const plot = state.plots[plotId];
+            if (!plot || !plot.tree) return;
+
+            const fruit = FRUITS[plot.tree.type];
+            const sellPrice = getTreeSellPrice(plot.tree);
+            const stageName = plot.tree.stage === 'sapling' ? '묘목' : '성목';
+
+            document.getElementById('modal-title').textContent = `${fruit.emoji} ${fruit.name} 나무 관리`;
+            document.getElementById('modal-desc').innerHTML = `
+                현재 상태: <strong>${stageName}</strong> (원가 ${fruit.saplingCost.toLocaleString()}원)<br>
+                나무를 판매하면 묘목 가격의 일부인 <strong class="text-emerald-600">${sellPrice.toLocaleString()}원</strong>을 돌려받고, 철거하면 비용 없이 즉시 비워집니다.
+            `;
+
+            const actions = document.getElementById('modal-actions');
+            actions.innerHTML = `
+                <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">취소</button>
+                <button onclick="removeTree(${plotId})" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 transition-all">🪓 철거 (0원)</button>
+                <button onclick="sellTree(${plotId})" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 transition-all">💰 판매 (+${sellPrice.toLocaleString()}원)</button>
+            `;
+
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function removeTree(plotId) {
+            const plot = state.plots[plotId];
+            if (!plot || !plot.tree) return;
+            const fruitName = FRUITS[plot.tree.type].name;
+            plot.tree = null;
+            closeModal();
+            addLog(`🪓 ${fruitName} 나무를 철거했습니다. (0원)`, 'info');
+            renderOrchard();
+        }
+
+        function sellTree(plotId) {
+            const plot = state.plots[plotId];
+            if (!plot || !plot.tree) return;
+            const fruitName = FRUITS[plot.tree.type].name;
+            const sellPrice = getTreeSellPrice(plot.tree);
+            
+            state.money += sellPrice;
+            plot.tree = null;
+            closeModal();
+            addLog(`💰 ${fruitName} 나무를 판매했습니다! (+${sellPrice.toLocaleString()}원)`, 'success');
+            renderAll();
+        }
+
+        // ==========================================
+        // 5. 나무 성장 & 창고 신선도 로직
+        // ==========================================
+        function updateTrees(dayFraction) {
+            let needsRender = false;
+
+            state.plots.forEach(plot => {
+                if (!plot.unlocked || !plot.tree) return;
+                const tree = plot.tree;
+                const fruitData = FRUITS[tree.type];
+
+                if (tree.stage === 'sapling') {
+                    tree.progress += (dayFraction / fruitData.growDays) * 100;
+                    if (tree.progress >= 100) {
+                        tree.stage = 'growing';
+                        tree.progress = 0;
+                        needsRender = true;
+                    }
+                } else if (tree.stage === 'growing') {
+                    tree.progress += (dayFraction / fruitData.fruitDays) * 100;
+                    if (tree.progress >= 100) {
+                        tree.stage = 'ready';
+                        tree.progress = 100;
+                        tree.overripeTimer = 0;
+                        needsRender = true;
+                    }
+                } else if (tree.stage === 'ready') {
+                    // 수확 가능한 상태로 4일 이상 방치하면 열매가 떨어져 사라짐
+                    tree.overripeTimer += dayFraction;
+                    if (tree.overripeTimer >= 4) {
+                        tree.stage = 'growing';
+                        tree.progress = 0;
+                        tree.overripeTimer = 0;
+                        showToast(`🍂 ${fruitData.name} 열매를 제때 수확하지 않아 떨어졌습니다!`, 'warning');
+                        needsRender = true;
+                    }
+                }
+            });
+
+            if (needsRender) {
+                renderOrchard();
+            }
+        }
+
+        function updateInventoryFreshness(dayFraction) {
+            let statusChanged = false;
+
+            state.inventory.forEach(item => {
+                if (item.isRotten) return;
+                const fruitData = FRUITS[item.type];
+                item.age += dayFraction;
+
+                if (item.age >= fruitData.shelfLife) {
+                    item.age = fruitData.shelfLife;
+                    item.isRotten = true;
+                    statusChanged = true;
+                    showToast(`🤢 창고의 ${fruitData.name}이(가) 썩어버렸습니다!`, 'error');
+                }
+            });
+
+            if (statusChanged) {
+                renderInventory();
+            }
+        }
+
+        // ==========================================
+        // 6. 동적 시세 변동 시스템 (Market System)
+        // ==========================================
+        function updateMarketPrices() {
+            Object.keys(FRUITS).forEach(key => {
+                const f = FRUITS[key];
+                const m = state.market[key];
+                m.prevPrice = m.currentPrice;
+
+                // 기본 가격으로 회귀하려는 성향(Mean Reversion) + 랜덤 변동(-25% ~ +28%)
+                const diffFromBase = (f.basePrice - m.currentPrice) / f.basePrice;
+                const randomChange = (Math.random() * 0.50) - 0.24 + (diffFromBase * 0.3);
+                
+                let newPrice = Math.round((m.currentPrice * (1 + randomChange)) / 10) * 10;
+                newPrice = Math.max(f.minPrice, Math.min(f.maxPrice, newPrice));
+
+                m.currentPrice = newPrice;
+                m.history.push(newPrice);
+                if (m.history.length > 7) m.history.shift();
+
+                if (newPrice > m.prevPrice) m.trend = 'up';
+                else if (newPrice < m.prevPrice) m.trend = 'down';
+                else m.trend = 'same';
+            });
+        }
+
+        // ==========================================
+        // 7. 사용자 상호작용 (Actions)
+        // ==========================================
+        function selectTool(toolId) {
+            state.selectedTool = toolId;
+            renderShop();
+        }
+
+        function setGameSpeed(speed) {
+            state.gameSpeed = speed;
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-500', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600');
+            });
+            const activeBtn = document.getElementById(`speed-${speed}`);
+            activeBtn.classList.remove('text-slate-600');
+            activeBtn.classList.add('bg-emerald-500', 'text-white', 'shadow-sm');
+        }
+
+        function harvestPlot(plotId, event) {
+            const plot = state.plots[plotId];
+            if (!plot || !plot.tree || plot.tree.stage !== 'ready') return;
+
+            const fruit = FRUITS[plot.tree.type];
+            const amount = Math.floor(Math.random() * (fruit.yieldMax - fruit.yieldMin + 1)) + fruit.yieldMin;
+
+            for (let i = 0; i < amount; i++) {
+                state.inventory.push({
+                    uid: state.nextItemId++,
+                    type: fruit.id,
+                    age: 0,
+                    isRotten: false
+                });
+            }
+
+            // 수확 후 다시 열매 맺는 단계로 전환
+            plot.tree.stage = 'growing';
+            plot.tree.progress = 0;
+            plot.tree.overripeTimer = 0;
+
+            if (event) {
+                spawnFloatingText(event, `+${fruit.emoji} ${amount}개 수확!`, 'text-emerald-600');
+            }
+            renderOrchard();
+            renderInventory();
+        }
+
+        function harvestAll() {
+            let totalHarvested = 0;
+            state.plots.forEach(plot => {
+                if (plot.unlocked && plot.tree && plot.tree.stage === 'ready') {
+                    const fruit = FRUITS[plot.tree.type];
+                    const amount = Math.floor(Math.random() * (fruit.yieldMax - fruit.yieldMin + 1)) + fruit.yieldMin;
+                    for (let i = 0; i < amount; i++) {
+                        state.inventory.push({
+                            uid: state.nextItemId++,
+                            type: fruit.id,
+                            age: 0,
+                            isRotten: false
+                        });
+                    }
+                    plot.tree.stage = 'growing';
+                    plot.tree.progress = 0;
+                    plot.tree.overripeTimer = 0;
+                    totalHarvested += amount;
+                }
+            });
+
+            if (totalHarvested > 0) {
+                showToast(`🧺 총 ${totalHarvested}개의 과일을 한 번에 수확했습니다!`, 'success');
+                renderOrchard();
+                renderInventory();
+            } else {
+                showToast('수확할 수 있는 열매가 없습니다.', 'info');
+            }
+        }
+
+        function sellItem(uid) {
+            const idx = state.inventory.findIndex(item => item.uid === uid);
+            if (idx === -1) return;
+
+            const item = state.inventory[idx];
+            if (item.isRotten) {
+                state.inventory.splice(idx, 1);
+                showToast('🗑️ 썩은 과일을 폐기했습니다.', 'info');
+                renderInventory();
+                return;
+            }
+
+            const price = state.market[item.type].currentPrice;
+            state.money += price;
+            state.inventory.splice(idx, 1);
+
+            showToast(`💰 ${FRUITS[item.type].name} 판매 완료! (+${price.toLocaleString()}원)`, 'success');
+            renderMoney();
+            renderInventory();
+        }
+
+        function sellAllByType(type) {
+            let count = 0;
+            let earned = 0;
+            const price = state.market[type].currentPrice;
+
+            state.inventory = state.inventory.filter(item => {
+                if (item.type === type && !item.isRotten) {
+                    count++;
+                    earned += price;
+                    return false;
+                }
+                return true;
+            });
+
+            if (count > 0) {
+                state.money += earned;
+                showToast(`💰 ${FRUITS[type].name} ${count}개 일괄 판매! (+${earned.toLocaleString()}원)`, 'success');
+                renderMoney();
+                renderInventory();
+            }
+        }
+
+        function sellAllFresh() {
+            let count = 0;
+            let earned = 0;
+
+            state.inventory = state.inventory.filter(item => {
+                if (!item.isRotten) {
+                    count++;
+                    earned += state.market[item.type].currentPrice;
+                    return false;
+                }
+                return true;
+            });
+
+            if (count > 0) {
+                state.money += earned;
+                showToast(`🎉 신선한 과일 ${count}개 모두 판매! (+${earned.toLocaleString()}원)`, 'success');
+                renderMoney();
+                renderInventory();
+            } else {
+                showToast('판매할 수 있는 신선한 과일이 없습니다.', 'info');
+            }
+        }
+
+        function discardRotten() {
+            const before = state.inventory.length;
+            state.inventory = state.inventory.filter(item => !item.isRotten);
+            const removed = before - state.inventory.length;
+            if (removed > 0) {
+                showToast(`🗑️ 썩은 과일 ${removed}개를 모두 버렸습니다.`, 'info');
+                renderInventory();
+            }
+        }
+
+        // ==========================================
+        // 8. UI 렌더링 함수 (Rendering)
+        // ==========================================
+        function renderAll() {
+            renderMoney();
+            renderShop();
+            renderOrchard();
+            renderMarket();
+            renderInventory();
+        }
+
+        function renderMoney() {
+            document.getElementById('money-display').textContent = `${state.money.toLocaleString()}원`;
+            document.getElementById('day-display').textContent = `${state.day}일차`;
+            
+            const seasons = ['봄날 ☀️', '초여름 🌤️', '한여름 🌻', '가을바람 🍂'];
+            const seasonIdx = Math.floor((state.day - 1) / 7) % seasons.length;
+            document.getElementById('season-display').textContent = seasons[seasonIdx];
+        }
+
+        function updateProgressUI() {
+            document.getElementById('day-progress-bar').style.width = `${state.dayProgress}%`;
+
+            // 밭 진행도 바 부드럽게 업데이트
+            state.plots.forEach(plot => {
+                if (!plot.unlocked || !plot.tree) return;
+                const bar = document.getElementById(`plot-bar-${plot.id}`);
+                if (bar) {
+                    bar.style.width = `${Math.min(100, plot.tree.progress)}%`;
+                }
+            });
+
+            // 창고 신선도 바 부드럽게 업데이트
+            state.inventory.forEach(item => {
+                const bar = document.getElementById(`fresh-bar-${item.uid}`);
+                const text = document.getElementById(`fresh-text-${item.uid}`);
+                if (bar && !item.isRotten) {
+                    const fruit = FRUITS[item.type];
+                    const pct = Math.max(0, Math.round(((fruit.shelfLife - item.age) / fruit.shelfLife) * 100));
+                    bar.style.width = `${pct}%`;
+                    if (pct < 30) {
+                        bar.className = 'h-full bg-rose-500 transition-all duration-100';
+                    } else if (pct < 60) {
+                        bar.className = 'h-full bg-amber-400 transition-all duration-100';
+                    }
+                    if (text) text.textContent = `${pct}%`;
+                }
+            });
+        }
+
+        function renderShop() {
+            const container = document.getElementById('shop-container');
+            let html = '';
+
+            // 과일 묘목 버튼들
+            Object.values(FRUITS).forEach(f => {
+                const isSelected = state.selectedTool === f.id;
+                html += `
+                    <button onclick="selectTool('${f.id}')" 
+                        class="p-2.5 rounded-xl border-2 text-left transition-all flex flex-col justify-between ${isSelected ? 'border-emerald-500 bg-emerald-50/70 shadow-sm scale-[1.02]' : 'border-slate-100 bg-slate-50/50 hover:bg-slate-50'}">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="text-xl">${f.emoji}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-200">${f.growDays + f.fruitDays}일</span>
+                        </div>
+                        <div>
+                            <div class="font-bold text-xs sm:text-sm text-slate-800">${f.name} 묘목</div>
+                            <div class="text-xs font-bold text-emerald-700">${f.saplingCost.toLocaleString()}원</div>
+                        </div>
+                    </button>
+                `;
+            });
+
+            // 관리 도구 (비료 & 나무 철거/판매)
+            const isFert = state.selectedTool === 'fertilizer';
+            const isManage = state.selectedTool === 'manage';
+            html += `
+                <div class="col-span-2 sm:col-span-1 grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+                    <button onclick="selectTool('fertilizer')" 
+                        class="px-2.5 py-1.5 rounded-xl border-2 flex items-center justify-between transition-all ${isFert ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-slate-100 bg-slate-50 hover:bg-slate-100'}">
+                        <span class="text-xs font-bold text-slate-700">✨ 비료</span>
+                        <span class="text-[11px] font-bold text-amber-600">300원</span>
+                    </button>
+                    <button onclick="selectTool('manage')" 
+                        class="px-2.5 py-1.5 rounded-xl border-2 flex items-center justify-between transition-all ${isManage ? 'border-rose-500 bg-rose-50 shadow-sm' : 'border-slate-100 bg-slate-50 hover:bg-slate-100'}">
+                        <span class="text-xs font-bold text-slate-700">🪓 철거/판매</span>
+                        <span class="text-[11px] text-slate-400">나무</span>
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function renderOrchard() {
+            const grid = document.getElementById('orchard-grid');
+            const unlockedCount = state.plots.filter(p => p.unlocked).length;
+            document.getElementById('unlocked-plots-count').textContent = unlockedCount;
+
+            let html = '';
+            state.plots.forEach(plot => {
+                if (!plot.unlocked) {
+                    html += `
+                        <div onclick="handlePlotClick(${plot.id}, event)" 
+                            class="soil-plot-locked rounded-2xl p-3 flex flex-col items-center justify-center text-center cursor-pointer border-2 border-dashed border-slate-300 hover:border-emerald-400 transition-all min-h-[120px] sm:min-h-[135px] group">
+                            <span class="text-2xl mb-1 opacity-60 group-hover:scale-110 transition-transform">🔒</span>
+                            <span class="text-xs font-bold text-slate-600">밭 개간하기</span>
+                            <span class="text-xs font-bold text-emerald-700 bg-white/80 px-2 py-0.5 rounded-full mt-1 shadow-2xs">${plot.unlockCost.toLocaleString()}원</span>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 빈 밭
+                if (!plot.tree) {
+                    html += `
+                        <div onclick="handlePlotClick(${plot.id}, event)" 
+                            class="soil-plot rounded-2xl p-3 flex flex-col items-center justify-center text-center cursor-pointer border-2 border-[#cbb389] hover:border-emerald-500 transition-all min-h-[120px] sm:min-h-[135px] group">
+                            <span class="text-xl opacity-30 group-hover:opacity-80 group-hover:scale-110 transition-all">➕</span>
+                            <span class="text-[11px] font-medium text-[#7a623c] mt-1">빈 밭</span>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 나무가 심어진 밭
+                const tree = plot.tree;
+                const fruit = FRUITS[tree.type];
+                let visual = '';
+                let statusBadge = '';
+                let barColor = 'bg-emerald-400';
+
+                if (tree.stage === 'sapling') {
+                    visual = `<div class="text-3xl sm:text-4xl">🌱</div>`;
+                    statusBadge = `<span class="text-[10px] font-bold bg-white/90 text-slate-600 px-2 py-0.5 rounded-full">묘목 성장중</span>`;
+                    barColor = 'bg-lime-500';
+                } else if (tree.stage === 'growing') {
+                    visual = `<div class="text-4xl sm:text-5xl">${fruit.treeEmoji}</div>`;
+                    statusBadge = `<span class="text-[10px] font-bold bg-white/90 text-emerald-700 px-2 py-0.5 rounded-full">${fruit.name} 개화중</span>`;
+                    barColor = 'bg-emerald-500';
+                } else if (tree.stage === 'ready') {
+                    visual = `
+                        <div class="relative animate-harvest-ready">
+                            <div class="text-4xl sm:text-5xl">${fruit.treeEmoji}</div>
+                            <span class="absolute -top-1 -right-2 text-xl drop-shadow">${fruit.emoji}</span>
+                            <span class="absolute bottom-0 -left-2 text-lg drop-shadow">${fruit.emoji}</span>
+                        </div>
+                    `;
+                    statusBadge = `<span class="text-[10px] font-bold bg-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow-xs animate-pulse">✨ 수확 가능!</span>`;
+                    barColor = 'bg-amber-400';
+                }
+
+                html += `
+                    <div onclick="handlePlotClick(${plot.id}, event)" 
+                        class="soil-plot rounded-2xl p-2.5 flex flex-col items-center justify-between text-center cursor-pointer border-2 ${tree.stage === 'ready' ? 'border-amber-400 ring-2 ring-amber-300/50' : 'border-[#cbb389]'} hover:brightness-105 transition-all min-h-[120px] sm:min-h-[135px] relative overflow-hidden">
+                        <div class="w-full flex justify-between items-center text-[10px] font-bold text-[#6e5633]">
+                            <span>${fruit.name}</span>
+                            <span>${fruit.emoji}</span>
+                        </div>
+                        
+                        <div class="my-1">${visual}</div>
+                        
+                        <div class="w-full space-y-1">
+                            ${statusBadge}
+                            <div class="w-full h-1.5 bg-black/15 rounded-full overflow-hidden">
+                                <div id="plot-bar-${plot.id}" class="h-full ${barColor} transition-all duration-100" style="width: ${tree.progress}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            grid.innerHTML = html;
+        }
+
+        function renderMarket() {
+            const container = document.getElementById('market-container');
+            let html = '';
+
+            Object.values(FRUITS).forEach(f => {
+                const m = state.market[f.id];
+                const diff = m.currentPrice - m.prevPrice;
+                const diffPct = Math.round((diff / m.prevPrice) * 100);
+
+                let trendBadge = `<span class="text-xs font-bold text-slate-400">- 0%</span>`;
+                if (m.trend === 'up') {
+                    trendBadge = `<span class="text-xs font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">▲ +${diffPct}%</span>`;
+                } else if (m.trend === 'down') {
+                    trendBadge = `<span class="text-xs font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">▼ ${diffPct}%</span>`;
+                }
+
+                // 시세 수준 표시 (저점 / 보통 / 고점)
+                const ratio = (m.currentPrice - f.minPrice) / (f.maxPrice - f.minPrice);
+                let statusTag = '<span class="text-[10px] text-slate-500">보통 시세</span>';
+                if (ratio >= 0.75) statusTag = '<span class="text-[10px] font-bold text-rose-600">🔥 최고가 근접!</span>';
+                else if (ratio <= 0.25) statusTag = '<span class="text-[10px] font-bold text-blue-600">❄️ 시세 폭락</span>';
+
+                // 창고에 있는 해당 과일 개수
+                const ownedCount = state.inventory.filter(i => i.type === f.id && !i.isRotten).length;
+
+                html += `
+                    <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/70 flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xl">${f.emoji}</span>
+                                <span class="font-bold text-sm text-slate-800">${f.name}</span>
+                            </div>
+                            ${trendBadge}
+                        </div>
+                        
+                        <div class="flex items-baseline justify-between">
+                            <span class="font-game text-lg text-slate-900">${m.currentPrice.toLocaleString()}원</span>
+                            ${statusTag}
+                        </div>
+
+                        <button onclick="sellAllByType('${f.id}')" ${ownedCount === 0 ? 'disabled' : ''}
+                            class="w-full py-1.5 rounded-lg text-xs font-bold transition-all ${ownedCount > 0 ? 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-2xs cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                            ${ownedCount > 0 ? `${ownedCount}개 일괄 판매 (+${(ownedCount * m.currentPrice).toLocaleString()}원)` : '보유 수량 없음'}
+                        </button>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderInventory() {
+            const list = document.getElementById('inventory-list');
+            document.getElementById('inventory-count').textContent = state.inventory.length;
+
+            const hasRotten = state.inventory.some(i => i.isRotten);
+            const discardBtn = document.getElementById('btn-discard-rotten');
+            if (hasRotten) discardBtn.classList.remove('hidden');
+            else discardBtn.classList.add('hidden');
+
+            if (state.inventory.length === 0) {
+                list.innerHTML = `
+                    <div class="h-40 flex flex-col items-center justify-center text-slate-400 text-center p-4 border-2 border-dashed border-slate-100 rounded-xl">
+                        <span class="text-3xl mb-2">🧺</span>
+                        <p class="text-xs font-medium">창고가 비어 있습니다.<br>과수원에서 다 자란 열매를 수확해 보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 신선도가 낮은(빨리 썩는) 순서대로 정렬해서 보여주기
+            const sorted = [...state.inventory].sort((a, b) => {
+                if (a.isRotten !== b.isRotten) return a.isRotten ? -1 : 1;
+                const remA = FRUITS[a.type].shelfLife - a.age;
+                const remB = FRUITS[b.type].shelfLife - b.age;
+                return remA - remB;
+            });
+
+            let html = '';
+            sorted.forEach(item => {
+                const fruit = FRUITS[item.type];
+                const currentPrice = state.market[item.type].currentPrice;
+
+                if (item.isRotten) {
+                    html += `
+                        <div class="p-2.5 rounded-xl bg-stone-100 border border-stone-300 flex items-center justify-between gap-2 opacity-80">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-2xl grayscale">🤢</span>
+                                <div>
+                                    <div class="text-xs font-bold text-stone-700">썩어버린 ${fruit.name}</div>
+                                    <div class="text-[11px] text-rose-600 font-medium">판매 불가 (폐기 필요)</div>
+                                </div>
+                            </div>
+                            <button onclick="sellItem(${item.uid})" class="px-3 py-1.5 rounded-lg bg-stone-600 hover:bg-stone-700 text-white text-xs font-bold transition-all">
+                                🗑️ 버리기
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    const pct = Math.max(0, Math.round(((fruit.shelfLife - item.age) / fruit.shelfLife) * 100));
+                    let barColor = 'bg-emerald-500';
+                    if (pct < 30) barColor = 'bg-rose-500';
+                    else if (pct < 60) barColor = 'bg-amber-400';
+
+                    html += `
+                        <div class="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 flex items-center justify-between gap-2 transition-all">
+                            <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                                <span class="text-2xl">${fruit.emoji}</span>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs font-bold text-slate-800">${fruit.name}</span>
+                                        <span class="text-[11px] text-slate-500">신선도 <strong id="fresh-text-${item.uid}">${pct}%</strong></span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                        <div id="fresh-bar-${item.uid}" class="h-full ${barColor} transition-all duration-100" style="width: ${pct}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="sellItem(${item.uid})" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-bold shadow-2xs transition-all shrink-0">
+                                +${currentPrice.toLocaleString()}원
+                            </button>
+                        </div>
+                    `;
+                }
+            });
+
+            list.innerHTML = html;
+        }
+
+        // ==========================================
+        // 9. 시각 피드백 및 유틸리티 (Effects & Modals)
+        // ==========================================
+        // 9. 시각 피드백, 알림함 및 모달 (Effects & Logs)
+        // ==========================================
+        function spawnFloatingText(event, text, colorClass) {
+            if (!event) return;
+            const el = document.createElement('div');
+            el.textContent = text;
+            el.className = `fixed z-50 font-game text-base sm:text-lg font-bold drop-shadow-sm animate-float ${colorClass}`;
+            
+            const x = event.clientX || (event.touches && event.touches[0].clientX) || window.innerWidth / 2;
+            const y = event.clientY || (event.touches && event.touches[0].clientY) || window.innerHeight / 2;
+            
+            el.style.left = `${x - 30}px`;
+            el.style.top = `${y - 20}px`;
+            document.body.appendChild(el);
+
+            setTimeout(() => el.remove(), 1200);
+        }
+
+        function addLog(message, type = 'info') {
+            state.logs.unshift({
+                day: state.day,
+                message,
+                type
+            });
+            if (state.logs.length > 40) {
+                state.logs.pop();
+            }
+            renderLogs();
+        }
+
+        // 기존 showToast 호출부를 알림함 기록으로 통합
+        function showToast(message, type = 'info') {
+            addLog(message, type);
+        }
+
+        function clearLogs() {
+            state.logs = [];
+            renderLogs();
+        }
+
+        function renderLogs() {
+            const container = document.getElementById('activity-log-list');
+            const badge = document.getElementById('log-count-badge');
+            if (!container) return;
+
+            badge.textContent = state.logs.length;
+
+            if (state.logs.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex items-center justify-center text-slate-400 text-xs">
+                        기록된 알림이 없습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            const styles = {
+                success: 'text-emerald-700 bg-emerald-50/80 border-emerald-100',
+                error: 'text-rose-700 bg-rose-50/80 border-rose-100',
+                warning: 'text-amber-700 bg-amber-50/80 border-amber-100',
+                info: 'text-slate-600 bg-white border-slate-100'
+            };
+
+            container.innerHTML = state.logs.map(log => `
+                <div class="px-2.5 py-1.5 rounded-lg border flex items-start gap-2 ${styles[log.type] || styles.info}">
+                    <span class="font-bold text-[10px] px-1.5 py-0.5 rounded bg-black/5 shrink-0">${log.day}일차</span>
+                    <span class="leading-relaxed break-keep">${log.message}</span>
+                </div>
+            `).join('');
+        }
+
+        let currentModalCallback = null;
+        function openModal(title, desc, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            currentModalCallback = onConfirm;
+            
+            const actions = document.getElementById('modal-actions');
+            actions.innerHTML = `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">취소</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-emerald-500 hover:bg-emerald-600 transition-all">확인</button>
+            `;
+            document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+                if (currentModalCallback) currentModalCallback();
+                closeModal();
+            });
+
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            currentModalCallback = null;
+        }
+
+        // 게임 시작
+        window.onload = initGame;
+    </script>
+</body>
+</html>

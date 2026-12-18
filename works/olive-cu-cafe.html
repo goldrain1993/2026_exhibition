@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>올리브뷰티 & CU & 카페 3D 시뮬레이션 (완전판)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body { margin: 0; overflow: hidden; background: #dbeafe; font-family: 'Noto Sans KR', sans-serif; }
+        #game-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+        .glass { background: rgba(255,255,255,0.88); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.7); box-shadow: 0 10px 30px rgba(15,23,42,0.14); }
+        .btn-pop { transition: transform .12s ease, box-shadow .12s ease; }
+        .btn-pop:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 상단 HUD -->
+    <div class="fixed top-3 left-3 right-3 z-20 flex items-start justify-between pointer-events-none gap-2">
+        <div class="glass rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-lime-400 flex items-center justify-center text-white font-black text-lg shadow">O</div>
+            <div>
+                <div class="font-black text-slate-800 text-sm sm:text-base leading-tight">올리브뷰티 · CU · BLUSH CAFE</div>
+                <div class="text-[11px] text-slate-500 font-medium">WASD/방향키 이동 · 드래그 회전 · 클릭 상호작용</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div id="money-badge" class="glass rounded-2xl px-3.5 py-2 font-black text-emerald-700 text-sm">💰 50,000원</div>
+            <button id="btn-open-cart" class="btn-pop glass rounded-2xl px-3.5 py-2 font-bold text-slate-800 text-sm flex items-center gap-1.5 cursor-pointer hover:bg-white">
+                🛒 장바구니 <span id="cart-count" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-black">0</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 하단 안내 토스트 -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 glass rounded-full px-5 py-2.5 font-bold text-sm text-slate-800 opacity-0 pointer-events-none transition-all duration-300 text-center max-w-[90vw]"></div>
+
+    <!-- 모바일 방향키 (터치 대응) -->
+    <div class="fixed bottom-4 left-4 z-20 grid grid-cols-3 gap-1.5 md:hidden opacity-85">
+        <div></div>
+        <button data-dir="up" class="touch-btn w-12 h-12 rounded-2xl glass font-black text-lg text-slate-700">▲</button>
+        <div></div>
+        <button data-dir="left" class="touch-btn w-12 h-12 rounded-2xl glass font-black text-lg text-slate-700">◀</button>
+        <button data-dir="down" class="touch-btn w-12 h-12 rounded-2xl glass font-black text-lg text-slate-700">▼</button>
+        <button data-dir="right" class="touch-btn w-12 h-12 rounded-2xl glass font-black text-lg text-slate-700">▶</button>
+    </div>
+
+    <!-- 상품 상세 & 발색 테스트 모달 -->
+    <div id="product-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass rounded-3xl w-full max-w-sm p-5 relative">
+            <button id="btn-close-prod" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 cursor-pointer">✕</button>
+            <div class="flex items-center gap-3.5 mb-3">
+                <canvas id="prod-thumb" width="96" height="96" class="w-20 h-20 rounded-2xl border border-slate-200 bg-white shadow-sm"></canvas>
+                <div>
+                    <div id="prod-badge" class="inline-block text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 mb-1">BEST</div>
+                    <h3 id="prod-name" class="font-black text-slate-800 text-base leading-snug">상품명</h3>
+                    <div id="prod-price" class="font-black text-emerald-600 text-sm mt-0.5">12,000원</div>
+                </div>
+            </div>
+            <p id="prod-desc" class="text-xs text-slate-600 mb-3 bg-slate-50 rounded-xl p-2.5 border border-slate-100"></p>
+            <!-- 발색 테스트 (화장품 전용, 음식/CU는 자동 숨김) -->
+            <div id="swatch-section" class="mb-3">
+                <div class="text-xs font-bold text-slate-700 mb-1.5">✋ 팔뚝 발색 테스트 (문질러 보세요!)</div>
+                <canvas id="swatch-canvas" width="280" height="72" class="w-full h-[72px] rounded-2xl border border-amber-200 cursor-crosshair block"></canvas>
+            </div>
+            <button id="btn-add-cart" class="btn-pop w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-500 text-white font-black text-sm shadow-lg shadow-emerald-500/25 cursor-pointer">
+                장바구니에 담기 🛒
+            </button>
+        </div>
+    </div>
+
+    <!-- 장바구니 & 계산 모달 -->
+    <div id="cart-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass rounded-3xl w-full max-w-sm p-5 relative max-h-[80vh] flex flex-col">
+            <button id="btn-close-cart" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 cursor-pointer">✕</button>
+            <h3 class="font-black text-slate-800 text-lg mb-3">🛍️ 내 장바구니</h3>
+            <div id="cart-list" class="flex-1 overflow-y-auto space-y-2 mb-3 pr-1"></div>
+            <div class="border-t border-slate-200 pt-3 flex items-center justify-between mb-3">
+                <span class="font-bold text-slate-600 text-sm">총 결제 금액</span>
+                <span id="cart-total" class="font-black text-emerald-600 text-lg">0원</span>
+            </div>
+            <button id="btn-pay" class="btn-pop w-full py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-rose-500/25 cursor-pointer">
+                결제하기 💳
+            </button>
+        </div>
+    </div>
+
+    <!-- 직원 / 바리스타 대화 모달 -->
+    <div id="chat-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass rounded-3xl w-full max-w-sm p-5 relative">
+            <button id="btn-close-chat" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 cursor-pointer">✕</button>
+            <div class="flex items-center gap-2.5 mb-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-xl">💬</div>
+                <div>
+                    <div id="chat-name" class="font-black text-slate-800 text-sm">지우 캐셔</div>
+                    <div id="chat-role" class="text-[11px] text-slate-500">올리브뷰티 매니저</div>
+                </div>
+            </div>
+            <div id="chat-log" class="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-xs space-y-2 max-h-44 overflow-y-auto mb-3"></div>
+            <div id="chat-actions" class="flex flex-wrap gap-1.5"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. 상품 카탈로그 (올리브영 화장품 + 간식 + CU 편의점)
+        // ============================================================
+        const PRODUCTS = [
+            { id: 1, cat: 'skincare', name: '시카 진정 토너 300ml', brand: 'ROUND LAB', price: 18000, color: '#a7f3d0', swatch: '#d1fae5', badge: 'BEST', desc: '민감해진 피부를 편안하게 진정시켜 주는 약산성 토너입니다.' },
+            { id: 2, cat: 'skincare', name: '히알루론산 수분 세럼', brand: 'TORRIDEN', price: 22000, color: '#bae6fd', swatch: '#e0f2fe', badge: '1+1', desc: '속건조를 꽉 잡아주는 5중 저분자 히알루론산 세럼.' },
+            { id: 3, cat: 'skincare', name: '비타C 잡티 앰플', brand: 'GOODAL', price: 24000, color: '#fde68a', swatch: '#fef3c7', badge: 'SALE', desc: '맑고 환한 피부 톤으로 가꿔주는 청귤 비타C 앰플.' },
+            { id: 4, cat: 'lip', name: '쥬시 래스팅 틴트 피치', brand: 'ROM&ND', price: 9900, color: '#fda4af', swatch: '#fb7185', badge: 'BEST', desc: '탱글한 과즙 광택이 오래 유지되는 복숭아빛 틴트.' },
+            { id: 5, cat: 'lip', name: '벨벳 로즈 립스틱', brand: 'CLIO', price: 14500, color: '#f43f5e', swatch: '#e11d48', badge: 'NEW', desc: '부드럽게 밀착되는 말린 장미 컬러의 매트 립스틱.' },
+            { id: 6, cat: 'lip', name: '글로우 립밤 체리', brand: 'HINC', price: 11000, color: '#fecdd3', swatch: '#f472b6', badge: 'SALE', desc: '촉촉한 보습감과 은은한 체리 생기를 동시에!' },
+            { id: 7, cat: 'makeup', name: '글로우 커버 쿠션 21호', brand: 'LANEIGE', price: 32000, color: '#f5d0fe', swatch: '#f5e1da', badge: 'BEST', desc: '24시간 무너짐 없는 매끈한 윤광 커버 쿠션.' },
+            { id: 8, cat: 'makeup', name: '볼륨 컬링 마스카라', brand: 'PERIPERA', price: 10500, color: '#c4b5fd', swatch: '#1e293b', badge: '1+1', desc: '처짐 없이 아찔하게 올라가는 워터프루프 마스카라.' },
+            { id: 9, cat: 'snack', name: '베이글 칩 허니버터', brand: 'DELIGHT', price: 3200, color: '#fcd34d', swatch: '#fef08a', badge: 'BEST', desc: '바삭하게 구워낸 달콤짭짤한 인기 다이어트 간식.' },
+            { id: 10, cat: 'snack', name: '프로틴 브라우니 칩', brand: 'DELIGHT', price: 3800, color: '#a8a29e', swatch: '#78350f', badge: 'NEW', desc: '진한 초코 맛에 단백질까지 챙긴 꾸덕한 칩.' },
+            // CU 편의점 전용 상품 (발색 숨김)
+            { id: 101, cat: 'cu', name: '연세우유 생크림빵', brand: 'CU', price: 2900, color: '#fde68a', swatch: '#fef3c7', badge: 'BEST', desc: '부드러운 우유 생크림이 가득 찬 CU 최고 인기 빵!' },
+            { id: 102, cat: 'cu', name: '참치마요 삼각김밥', brand: 'CU', price: 1400, color: '#334155', swatch: '#cbd5e1', badge: '1+1', desc: '고소한 참치마요가 듬뿍 들어있는 든든한 삼각김밥.' },
+            { id: 103, cat: 'cu', name: '바나나맛 우유', brand: 'BING', price: 1700, color: '#facc15', swatch: '#fef08a', badge: 'BEST', desc: '추억의 단지 모양 달콤한 바나나맛 우유.' },
+            { id: 104, cat: 'cu', name: '불닭 볶음면 컵', brand: 'SAMYANG', price: 1500, color: '#ef4444', swatch: '#dc2626', badge: 'HOT', desc: '중독성 있는 화끈한 매운맛의 컵라면.' }
+        ];
+
+        // ============================================================
+        // 2. 전역 상태 변수
+        // ============================================================
+        let scene, camera, renderer, playerGroup;
+        let doorLeftMesh, doorRightMesh, doorOpenAmount = 0;
+        let cuDoorLeftMesh, cuDoorRightMesh, cuDoorOpenAmount = 0;
+        let cafeDoorLeftMesh, cafeDoorRightMesh, cafeDoorOpenAmount = 0;
+        let alarmLightL, alarmLightR;
+        let basketMesh, bagMesh, heldCafeMesh;
+        let baristaObj = null, baristaOrder = null, cafeServedMesh = null;
+        let isSitting = false, eatTimer = 0;
+        let selectedProduct = null;
+        let money = 50000;
+        let cart = [];
+        let colliders = [];
+        let productMeshes = [];
+        let npcs = [];
+        let cars = [];
+        let walkers = [];
+        let toastTimer = null, alarmCooldown = 0;
+
+        // 카메라 회전 & 입력 상태
+        let camYaw = 0, camPitch = 0.35, isDragging = false, lastMX = 0, lastMY = 0;
+        const keys = {};
+
+        // Web Audio 효과음
+        let audioCtx = null;
+        function playTone(freq = 440, dur = 0.12, type = 'sine') {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + dur);
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        function addCollider(x, z, w, d) {
+            colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+        }
+
+        function checkCollision(nx, nz, r = 0.45) {
+            for (const c of colliders) {
+                if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) return true;
+            }
+            return false;
+        }
+
+        // ============================================================
+        // 3. 캔버스 텍스처 생성기
+        // ============================================================
+        function createSidewalkTexture() {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#d6cfc2'; ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#b8afa0'; ctx.lineWidth = 4;
+            for (let y = 0; y < 256; y += 64) {
+                const off = (y / 64) % 2 === 0 ? 0 : 32;
+                for (let x = -32; x < 288; x += 64) {
+                    ctx.fillStyle = (x + y) % 128 === 0 ? '#e5dfd3' : '#dcd5c7';
+                    ctx.fillRect(x + off + 2, y + 2, 60, 60);
+                    ctx.strokeRect(x + off, y, 64, 64);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(22, 16);
+            return tex;
+        }
+
+        function createTileTexture(bg = '#f8fafc', line = '#e2e8f0') {
+            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
+            ctx.strokeStyle = line; ctx.lineWidth = 3;
+            ctx.strokeRect(0, 0, 64, 64); ctx.strokeRect(64, 0, 64, 64);
+            ctx.strokeRect(0, 64, 64, 64); ctx.strokeRect(64, 64, 64, 64);
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 10);
+            return tex;
+        }
+
+        function createPosterTexture(title, subtitle, bg1, bg2) {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 512, 256);
+            g.addColorStop(0, bg1); g.addColorStop(1, bg2);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 8; ctx.strokeRect(12, 12, 488, 232);
+            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+            ctx.font = '900 44px "Noto Sans KR", sans-serif';
+            ctx.fillText(title, 256, 118);
+            ctx.font = '700 24px "Noto Sans KR", sans-serif';
+            ctx.fillStyle = '#fef08a';
+            ctx.fillText(subtitle, 256, 174);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function drawProductArt(ctx, prod, size = 128) {
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = prod.color;
+            ctx.fillRect(0, 0, size, size * 0.65);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.fillRect(size * 0.1, size * 0.08, size * 0.16, size * 0.5);
+            ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
+            ctx.font = `900 ${Math.round(size * 0.12)}px sans-serif`;
+            ctx.fillText(prod.brand, size / 2, size * 0.8);
+            ctx.font = `700 ${Math.round(size * 0.095)}px sans-serif`;
+            ctx.fillStyle = '#475569';
+            ctx.fillText(prod.name.slice(0, 8), size / 2, size * 0.93);
+        }
+
+        function createNameTag(text) {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = 'rgba(15,23,42,0.8)';
+            ctx.beginPath(); ctx.roundRect(16, 10, 224, 44, 22); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+            ctx.font = '700 24px "Noto Sans KR", sans-serif';
+            ctx.fillText(text, 128, 40);
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+            sp.scale.set(1.6, 0.4, 1);
+            return sp;
+        }
+
+        // ============================================================
+        // 4. 캐릭터 생성기 (풍성한 3D 헤어스타일 + 남/여 다양화)
+        // ============================================================
+        function createRobloxCharacter(shirtColor, pantsColor, showTag = false, tagText = '', opts = {}) {
+            const g = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde2c4, roughness: 0.7 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.6 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
+            const hairStyle = opts.hairStyle || 'short';
+            const hairMat = new THREE.MeshStandardMaterial({ color: opts.hairColor || 0x2d2323, roughness: 0.8 });
+
+            const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 0.32), pantsMat);
+            legL.position.set(-0.18, 0.36, 0); g.add(legL);
+            const legR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 0.32), pantsMat);
+            legR.position.set(0.18, 0.36, 0); g.add(legR);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.82, 0.4), shirtMat);
+            torso.position.set(0, 1.12, 0); g.add(torso);
+
+            const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.28), shirtMat);
+            armL.position.set(-0.54, 1.14, 0); g.add(armL);
+            const armR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.28), shirtMat);
+            armR.position.set(0.54, 1.14, 0); g.add(armR);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), skinMat);
+            head.position.set(0, 1.84, 0); g.add(head);
+
+            // 눈 & 웃는 입 (앞쪽 +Z 방향)
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+            eyeL.position.set(-0.14, 1.88, 0.31); g.add(eyeL);
+            const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+            eyeR.position.set(0.14, 1.88, 0.31); g.add(eyeR);
+            const smile = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+            smile.position.set(0, 1.72, 0.31); g.add(smile);
+
+            // 풍성한 3D 헤어스타일 (탈모 방지!)
+            const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.68), hairMat);
+            hairTop.position.set(0, 2.18, 0); g.add(hairTop);
+            const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.16, 0.14), hairMat);
+            bangs.position.set(0, 2.08, 0.28); g.add(bangs);
+            const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.66, hairStyle === 'long' ? 0.92 : 0.45, 0.18), hairMat);
+            hairBack.position.set(0, hairStyle === 'long' ? 1.68 : 1.9, -0.28); g.add(hairBack);
+
+            if (hairStyle === 'bob' || hairStyle === 'long') {
+                const h = hairStyle === 'long' ? 0.85 : 0.48;
+                const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.48), hairMat);
+                sideL.position.set(-0.34, 2.02 - h / 2, 0.02); g.add(sideL);
+                const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.48), hairMat);
+                sideR.position.set(0.34, 2.02 - h / 2, 0.02); g.add(sideR);
+            } else if (hairStyle === 'ponytail') {
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.22), hairMat);
+                tail.position.set(0, 1.78, -0.45); g.add(tail);
+            }
+
+            if (showTag && tagText) {
+                const tag = createNameTag(tagText);
+                tag.position.set(0, 2.65, 0);
+                g.add(tag);
+            }
+
+            g.userData = { armL, armR, legL, legR };
+            return g;
+        }
+
+        // ============================================================
+        // 5. 올리브뷰티 매장 구축 (크리스마스 장식 + 포스터 + 보안 센서)
+        // ============================================================
+        function buildOliveStore() {
+            const w = 22, d = 16, h = 5.8;
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(w, d),
+                new THREE.MeshStandardMaterial({ map: createTileTexture('#f8fafc', '#e2e8f0'), roughness: 0.35 })
+            );
+            floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.02, 0); scene.add(floor);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xf0fdf4, roughness: 0.85 });
+            const backW = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), wallMat);
+            backW.position.set(0, h / 2, -d / 2); scene.add(backW); addCollider(0, -d / 2, w, 0.6);
+            const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat);
+            leftW.position.set(-w / 2, h / 2, 0); scene.add(leftW); addCollider(-w / 2, 0, 0.6, d);
+            const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat);
+            rightW.position.set(w / 2, h / 2, 0); scene.add(rightW); addCollider(w / 2, 0, 0.6, d);
+
+            const frontL = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 0.4), wallMat);
+            frontL.position.set(-6.75, h / 2, d / 2); scene.add(frontL); addCollider(-6.75, d / 2, 8.5, 0.6);
+            const frontR = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 0.4), wallMat);
+            frontR.position.set(6.75, h / 2, d / 2); scene.add(frontR); addCollider(6.75, d / 2, 8.5, 0.6);
+
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.45, d + 0.6), new THREE.MeshStandardMaterial({ color: 0x059669 }));
+            roof.position.set(0, h + 0.2, 0); scene.add(roof);
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(11, 1.8),
+                new THREE.MeshBasicMaterial({ map: createPosterTexture('OLIVE BEAUTY', '크리스마스 올영세일 UP TO 70%', '#065f46', '#10b981') })
+            );
+            sign.position.set(0, 5.05, d / 2 + 0.25); scene.add(sign);
+
+            // 매장 내부 양옆/뒷벽 올영세일 포스터
+            const pMat1 = new THREE.MeshBasicMaterial({ map: createPosterTexture('올영세일 UP TO 70%', '12월 홀리데이 대잔치!', '#be123c', '#f43f5e') });
+            const pMat2 = new THREE.MeshBasicMaterial({ map: createPosterTexture('1+1 특가 EVENT', 'BEST 스킨케어 & 립 기획', '#047857', '#10b981') });
+            const pL = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.2), pMat1); pL.position.set(-w / 2 + 0.25, 3.0, 0); pL.rotation.y = Math.PI / 2; scene.add(pL);
+            const pR = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.2), pMat2); pR.position.set(w / 2 - 0.25, 3.0, 0); pR.rotation.y = -Math.PI / 2; scene.add(pR);
+            const pB1 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.0), pMat1); pB1.position.set(-6.5, 3.2, -d / 2 + 0.25); scene.add(pB1);
+            const pB2 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.0), pMat2); pB2.position.set(6.5, 3.2, -d / 2 + 0.25); scene.add(pB2);
+
+            // 자동 유리문
+            const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.35 });
+            doorLeftMesh = new THREE.Mesh(new THREE.BoxGeometry(2.5, 4.1, 0.12), glassMat);
+            doorLeftMesh.position.set(-1.25, 2.05, d / 2); scene.add(doorLeftMesh);
+            doorRightMesh = new THREE.Mesh(new THREE.BoxGeometry(2.5, 4.1, 0.12), glassMat);
+            doorRightMesh.position.set(1.25, 2.05, d / 2); scene.add(doorRightMesh);
+
+            // 도난 방지 보안 센서 게이트
+            const sensorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5 });
+            const gateL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.85, 0.55), sensorMat); gateL.position.set(-2.1, 0.92, d / 2 - 1.2); scene.add(gateL);
+            const gateR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.85, 0.55), sensorMat); gateR.position.set(2.1, 0.92, d / 2 - 1.2); scene.add(gateR);
+            alarmLightL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.58), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+            alarmLightL.position.set(-2.1, 1.9, d / 2 - 1.2); scene.add(alarmLightL);
+            alarmLightR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.58), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+            alarmLightR.position.set(2.1, 1.9, d / 2 - 1.2); scene.add(alarmLightR);
+
+            // 대형 크리스마스 트리
+            const tree = new THREE.Group(); tree.position.set(-8.6, 0, 5.2);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x78350f })); trunk.position.y = 0.45; tree.add(trunk);
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
+            [1.6, 2.5, 3.3].forEach((ty, i) => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(1.4 - i * 0.32, 1.5, 10), leafMat);
+                cone.position.y = ty; tree.add(cone);
+            });
+            const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+            star.position.y = 4.2; tree.add(star);
+            [0xef4444, 0xfacc15, 0x3b82f6, 0xf472b6].forEach((oc, i) => {
+                const ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: oc }));
+                ball.position.set(Math.cos(i * 1.6) * 0.85, 1.8 + (i % 2) * 0.9, Math.sin(i * 1.6) * 0.85);
+                tree.add(ball);
+            });
+            scene.add(tree); addCollider(-8.6, 5.2, 1.6, 1.6);
+
+            buildGondolas();
+            buildCashierCounter();
+        }
+
+        function buildGondolas() {
+            const configs = [
+                { x: -6.2, z: -2.0, cat: 'skincare', color: 0x10b981 },
+                { x: -1.8, z: -2.0, cat: 'lip', color: 0xf43f5e },
+                { x: 2.6, z: -2.0, cat: 'makeup', color: 0x8b5cf6 },
+                { x: 7.0, z: -2.0, cat: 'snack', color: 0xf59e0b }
+            ];
+            configs.forEach(cfg => {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 0.9), new THREE.MeshStandardMaterial({ color: cfg.color }));
+                body.position.set(cfg.x, 0.95, cfg.z); scene.add(body); addCollider(cfg.x, cfg.z, 3.4, 1.2);
+                const prods = PRODUCTS.filter(p => p.cat === cfg.cat);
+                [0.55, 1.2, 1.8].forEach((sy, sIdx) => {
+                    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.07, 1.25), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                    shelf.position.set(cfg.x, sy, cfg.z); scene.add(shelf);
+                    [-0.45, 0.45].forEach(zOff => {
+                        for (let col = 0; col < 6; col++) {
+                            const prod = prods[(col + sIdx) % prods.length];
+                            const ac = document.createElement('canvas'); ac.width = 128; ac.height = 128;
+                            drawProductArt(ac.getContext('2d'), prod, 128);
+                            const item = new THREE.Mesh(
+                                new THREE.BoxGeometry(0.42, 0.46, 0.22),
+                                new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ac) })
+                            );
+                            item.position.set(cfg.x - 1.25 + col * 0.5, sy + 0.26, cfg.z + zOff);
+                            item.userData = { type: 'product', product: prod };
+                            scene.add(item); productMeshes.push(item);
+                        }
+                    });
+                });
+            });
+        }
+
+        function buildCashierCounter() {
+            const desk = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.15, 1.3), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            desk.position.set(0, 0.575, -5.6); scene.add(desk); addCollider(0, -5.6, 4.8, 1.5);
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.12, 1.38), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+            trim.position.set(0, 1.18, -5.6); scene.add(trim);
+            const pos = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            pos.position.set(-0.9, 1.45, -5.6); scene.add(pos);
+
+            // 지우 캐셔 (정면 +Z 방향!)
+            const jiwoo = createRobloxCharacter(0x10b981, 0x1e293b, true, '지우 캐셔', { hairStyle: 'bob', hairColor: 0x3b2f2f });
+            jiwoo.position.set(0, 0, -6.5);
+            jiwoo.rotation.y = 0; // 정면(손님 쪽 +Z)
+            Object.assign(jiwoo.userData, { type: 'npc', role: '올리브뷰티 계산대 매니저', name: '지우 캐셔', isCashier: true });
+            scene.add(jiwoo);
+            npcs.push({ group: jiwoo, name: '지우 캐셔', role: 'cashier' });
+        }
+
+        // ============================================================
+        // 6. 야외 거리 + BLUSH CAFE (CF.jpg 반영)
+        // ============================================================
+        function buildOutdoorWorld() {
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(140, 100),
+                new THREE.MeshStandardMaterial({ map: createSidewalkTexture(), roughness: 0.9 })
+            );
+            ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 16); scene.add(ground);
+
+            const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+            road.rotation.x = -Math.PI / 2; road.position.set(0, 0.0, 24); scene.add(road);
+            for (let rx = -60; rx <= 60; rx += 6) {
+                const dash = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.25), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+                dash.rotation.x = -Math.PI / 2; dash.position.set(rx, 0.01, 24); scene.add(dash);
+            }
+
+            // 달리는 자동차 6대
+            const carColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x10b981, 0xf8fafc, 0xa855f7];
+            carColors.forEach((cc, i) => {
+                const cg = new THREE.Group();
+                const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.7), new THREE.MeshStandardMaterial({ color: cc }));
+                body.position.y = 0.65; cg.add(body);
+                const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 1.45), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+                cabin.position.y = 1.4; cg.add(cabin);
+                const dir = i % 2 === 0 ? 1 : -1;
+                cg.position.set(-40 + i * 16, 0, dir === 1 ? 26.8 : 21.2);
+                scene.add(cg);
+                cars.push({ group: cg, dir, speed: 6 + (i % 3) * 2.5 });
+            });
+
+            // BLUSH CAFE (사진 CF.jpg 반영)
+            const fx = 21, fz = 2.0, fw = 16, fd = 14, fh = 5.8;
+            const cafeFloor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.45 }));
+            cafeFloor.rotation.x = -Math.PI / 2; cafeFloor.position.set(fx, 0.02, fz); scene.add(cafeFloor);
+            const cafeWallMat = new THREE.MeshStandardMaterial({ color: 0xfbf7f0, roughness: 0.92 });
+            const cBack = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 0.4), cafeWallMat); cBack.position.set(fx, fh / 2, fz - fd / 2); scene.add(cBack); addCollider(fx, fz - fd / 2, fw, 0.6);
+            const cLeft = new THREE.Mesh(new THREE.BoxGeometry(0.4, fh, fd), cafeWallMat); cLeft.position.set(fx - fw / 2, fh / 2, fz); scene.add(cLeft); addCollider(fx - fw / 2, fz, 0.6, fd);
+            const cRight = new THREE.Mesh(new THREE.BoxGeometry(0.4, fh, fd), cafeWallMat); cRight.position.set(fx + fw / 2, fh / 2, fz); scene.add(cRight); addCollider(fx + fw / 2, fz, 0.6, fd);
+            const cFrontL = new THREE.Mesh(new THREE.BoxGeometry(6.1, fh, 0.4), cafeWallMat); cFrontL.position.set(fx - 4.95, fh / 2, fz + fd / 2); scene.add(cFrontL); addCollider(fx - 4.95, fz + fd / 2, 6.1, 0.6);
+            const cFrontR = new THREE.Mesh(new THREE.BoxGeometry(6.1, fh, 0.4), cafeWallMat); cFrontR.position.set(fx + 4.95, fh / 2, fz + fd / 2); scene.add(cFrontR); addCollider(fx + 4.95, fz + fd / 2, 6.1, 0.6);
+            const cafeRoof = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.6, 0.45, fd + 0.6), new THREE.MeshStandardMaterial({ color: 0x8d5524 }));
+            cafeRoof.position.set(fx, fh + 0.2, fz); scene.add(cafeRoof);
+            const cafeSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(10.5, 1.7),
+                new THREE.MeshBasicMaterial({ map: createPosterTexture('BLUSH CAFE', 'SPECIALTY COFFEE & BAKERY', '#7c4d2b', '#c08552') })
+            );
+            cafeSign.position.set(fx, 5.1, fz + fd / 2 + 0.25); scene.add(cafeSign);
+
+            const cafeGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xfecdd3, transparent: true, opacity: 0.35 });
+            cafeDoorLeftMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.9, 0.12), cafeGlassMat);
+            cafeDoorLeftMesh.position.set(fx - 0.95, 1.95, fz + fd / 2); scene.add(cafeDoorLeftMesh);
+            cafeDoorRightMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.9, 0.12), cafeGlassMat);
+            cafeDoorRightMesh.position.set(fx + 0.95, 1.95, fz + fd / 2); scene.add(cafeDoorRightMesh);
+
+            // 원형 펜던트 조명 3개
+            [-3.2, 0, 3.2].forEach(lx => {
+                const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 6), new THREE.MeshBasicMaterial({ color: 0xd97706 }));
+                cord.position.set(fx + lx, 5.0, fz - 3.6); scene.add(cord);
+                const globe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfff7ed }));
+                globe.position.set(fx + lx, 4.2, fz - 3.6); scene.add(globe);
+            });
+
+            // 우드 카운터 & 디저트 쇼케이스
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.7 });
+            const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f4e37, roughness: 0.7 });
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.15, 1.3), woodMat);
+            counter.position.set(fx - 1.1, 0.575, fz - 3.8); scene.add(counter); addCollider(fx - 1.1, fz - 3.8, 7.0, 1.5);
+            const showBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 1.2), woodMat);
+            showBase.position.set(fx + 3.6, 0.425, fz - 3.8); scene.add(showBase); addCollider(fx + 3.6, fz - 3.8, 2.8, 1.4);
+            const showGlass = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.9, 1.1), new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.35 }));
+            showGlass.position.set(fx + 3.6, 1.3, fz - 3.8); scene.add(showGlass);
+
+            // 제조기계 (에스프레소 / 그라인더 / 블렌더)
+            const espresso = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 }));
+            espresso.position.set(fx - 2.6, 1.58, fz - 3.8); scene.add(espresso);
+            const grinder = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, 0.45), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+            grinder.position.set(fx - 1.45, 1.56, fz - 3.85); scene.add(grinder);
+            const blender = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.65, 10), new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.7 }));
+            blender.position.set(fx + 1.4, 1.5, fz - 3.85); scene.add(blender);
+
+            // 가죽 소파
+            const sofaMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.55 });
+            const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 1.1), sofaMat); sofaSeat.position.set(fx + 5.8, 0.275, fz + 0.6); scene.add(sofaSeat);
+            const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 0.3), sofaMat); sofaBack.position.set(fx + 5.8, 0.65, fz + 0.05); scene.add(sofaBack);
+            addCollider(fx + 5.8, fz + 0.5, 2.6, 1.3);
+
+            // 메뉴판
+            const menuBoard = new THREE.Mesh(
+                new THREE.PlaneGeometry(7.2, 1.9),
+                new THREE.MeshBasicMaterial({ map: createPosterTexture('CAFE MENU', '아메리카노 4.0 · 카페라떼 4.5 · 딸기케이크 6.0', '#451a03', '#78350f') })
+            );
+            menuBoard.position.set(fx - 0.5, 4.0, fz - fd / 2 + 0.25); scene.add(menuBoard);
+
+            // 카페 원형 테이블 (앉아서 먹기 가능!)
+            [[-4.2, 1.6], [0.2, 1.6]].forEach(([tx, tz]) => {
+                const table = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.09, 18), darkWoodMat);
+                table.position.set(fx + tx, 0.85, fz + tz);
+                table.userData = { type: 'cafe_table', seatX: fx + tx, seatZ: fz + tz + 1.05, tableX: fx + tx, tableZ: fz + tz };
+                scene.add(table); productMeshes.push(table);
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 0.85, 8), darkWoodMat);
+                leg.position.set(fx + tx, 0.425, fz + tz); scene.add(leg);
+                const chair = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), woodMat);
+                chair.position.set(fx + tx, 0.48, fz + tz + 1.05);
+                chair.userData = { type: 'cafe_table', seatX: fx + tx, seatZ: fz + tz + 1.05, tableX: fx + tx, tableZ: fz + tz };
+                scene.add(chair); productMeshes.push(chair);
+                addCollider(fx + tx, fz + tz, 1.85, 1.85);
+            });
+
+            // 카페 바리스타 NPC
+            baristaObj = createRobloxCharacter(0x7c4d2b, 0x1e293b, true, '카페 바리스타', { hairStyle: 'ponytail', hairColor: 0x3b2f2f });
+            baristaObj.position.set(fx - 0.8, 0, fz - 4.9);
+            Object.assign(baristaObj.userData, { type: 'barista', name: '카페 바리스타', role: 'BLUSH CAFE' });
+            scene.add(baristaObj);
+
+            buildCUStore();
+        }
+
+        // ============================================================
+        // 7. CU 24시 편의점 (WSWS.jpg 반영)
+        // ============================================================
+        function buildCUStore() {
+            const cx = -21, cz = 2.0, w = 16, d = 14, h = 5.6;
+            const purpleMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9 });
+            const greenMat = new THREE.MeshStandardMaterial({ color: 0x84cc16 });
+            const darkShelfMat = new THREE.MeshStandardMaterial({ color: 0x374151 });
+
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: createTileTexture('#f7f3ea', '#e2d9c8'), roughness: 0.4 }));
+            floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.02, cz); scene.add(floor);
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5f3ff, roughness: 0.85 });
+            const backW = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), wallMat); backW.position.set(cx, h / 2, cz - d / 2); scene.add(backW); addCollider(cx, cz - d / 2, w, 0.6);
+            const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat); leftW.position.set(cx - w / 2, h / 2, cz); scene.add(leftW); addCollider(cx - w / 2, cz, 0.6, d);
+            const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, d), wallMat); rightW.position.set(cx + w / 2, h / 2, cz); scene.add(rightW); addCollider(cx + w / 2, cz, 0.6, d);
+            const frontL = new THREE.Mesh(new THREE.BoxGeometry(6.1, h, 0.4), wallMat); frontL.position.set(cx - 4.95, h / 2, cz + d / 2); scene.add(frontL); addCollider(cx - 4.95, cz + d / 2, 6.1, 0.6);
+            const frontR = new THREE.Mesh(new THREE.BoxGeometry(6.1, h, 0.4), wallMat); frontR.position.set(cx + 4.95, h / 2, cz + d / 2); scene.add(frontR); addCollider(cx + 4.95, cz + d / 2, 6.1, 0.6);
+
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.45, d + 0.6), purpleMat); roof.position.set(cx, h + 0.2, cz); scene.add(roof);
+            const cuSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(10.5, 1.7),
+                new THREE.MeshBasicMaterial({ map: createPosterTexture('CU 24시 편의점', 'NICE TO CU · 연세우유빵 · 삼각김밥', '#5b21b6', '#84cc16') })
+            );
+            cuSign.position.set(cx, 5.0, cz + d / 2 + 0.25); scene.add(cuSign);
+
+            const cuGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xddd6fe, transparent: true, opacity: 0.35 });
+            cuDoorLeftMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.9, 0.12), cuGlassMat); cuDoorLeftMesh.position.set(cx - 0.95, 1.95, cz + d / 2); scene.add(cuDoorLeftMesh);
+            cuDoorRightMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.9, 0.12), cuGlassMat); cuDoorRightMesh.position.set(cx + 0.95, 1.95, cz + d / 2); scene.add(cuDoorRightMesh);
+
+            // CU 다크 그레이 진열대 2줄 & 입체 상품
+            const cuProds = PRODUCTS.filter(p => p.cat === 'cu');
+            [cz - 1.3, cz + 1.5].forEach(sz => {
+                const cuShelf = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.8, 0.9), darkShelfMat);
+                cuShelf.position.set(cx + 0.5, 0.9, sz); scene.add(cuShelf); addCollider(cx + 0.5, sz, 4.6, 1.1);
+                [0.5, 1.15, 1.75].forEach((sy, sIdx) => {
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.07, 1.25), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                    board.position.set(cx + 0.5, sy, sz); scene.add(board);
+                    [-0.45, 0.45].forEach(zOff => {
+                        for (let col = 0; col < 6; col++) {
+                            const prod = cuProds[(col + sIdx) % cuProds.length];
+                            let item;
+                            if (prod.id === 101) {
+                                item = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+                                item.scale.set(1.15, 0.78, 0.95);
+                            } else if (prod.id === 102) {
+                                item = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 3), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                            } else if (prod.id === 103) {
+                                item = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                            } else {
+                                item = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                            }
+                            item.position.set(cx + 0.5 - 1.65 + col * 0.66, sy + 0.22, sz + zOff);
+                            item.userData = { type: 'product', product: prod };
+                            scene.add(item); productMeshes.push(item);
+                        }
+                    });
+                });
+            });
+
+            // WSWS.jpg 참고: 취식 테이블 & 연두색 의자
+            const eatWoodMat = new THREE.MeshStandardMaterial({ color: 0xd4a373 });
+            [cz - 0.6, cz + 1.8].forEach(tz => {
+                const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.1), eatWoodMat); tTop.position.set(cx + 5.6, 0.82, tz); scene.add(tTop);
+                const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.82, 8), darkShelfMat); tLeg.position.set(cx + 5.6, 0.41, tz); scene.add(tLeg);
+                const lChair = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), greenMat); lChair.position.set(cx + 4.8, 0.46, tz); scene.add(lChair);
+                const lBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.55), greenMat); lBack.position.set(cx + 4.55, 0.72, tz); scene.add(lBack);
+                addCollider(cx + 5.6, tz, 1.6, 1.2);
+            });
+
+            // 생수 팔레트 & 냉동고
+            const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 1.4), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+            pallet.position.set(cx - 5.2, 0.08, cz + 4.6); scene.add(pallet);
+            const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75 });
+            for (let wx = 0; wx < 3; wx++) {
+                for (let wz = 0; wz < 2; wz++) {
+                    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.55), waterMat);
+                    pack.position.set(cx - 5.8 + wx * 0.6, 0.53, cz + 4.3 + wz * 0.6); scene.add(pack);
+                }
+            }
+            addCollider(cx - 5.2, cz + 4.6, 2.2, 1.6);
+
+            // CU 알바생
+            const cuStaff = createRobloxCharacter(0x6d28d9, 0x1e293b, true, 'CU 알바생', { hairStyle: 'short', hairColor: 0x1e293b });
+            cuStaff.position.set(cx - 4.5, 0, cz - 4.8);
+            Object.assign(cuStaff.userData, { type: 'npc', name: 'CU 알바생', role: 'CU 24시 편의점' });
+            scene.add(cuStaff); npcs.push({ group: cuStaff, name: 'CU 알바생', role: 'cu' });
+        }
+
+        // ============================================================
+        // 8. 플레이어, 순찰 직원 & 거리 행인 NPC
+        // ============================================================
+        function buildPlayer() {
+            playerGroup = createRobloxCharacter(0xec4899, 0x1e293b, false, '', { hairStyle: 'long', hairColor: 0x3b2f2f });
+            // 야외 거리에서 시작!
+            playerGroup.position.set(0, 0, 15.0);
+
+            // 3D 장바구니 & 쇼핑백
+            basketMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.36), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+            basketMesh.position.set(-0.62, 0.85, 0.25); basketMesh.visible = false; playerGroup.add(basketMesh);
+            bagMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.16), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+            bagMesh.position.set(0.62, 0.8, 0.22); bagMesh.visible = false; playerGroup.add(bagMesh);
+
+            scene.add(playerGroup);
+        }
+
+        function buildNPCs() {
+            const staffConfigs = [
+                { name: '민지 직원', shirt: 0x34d399, hair: 'ponytail', pts: [[-4, 1], [-4, 4.5], [4, 4.5], [4, 1]] },
+                { name: '수진 매니저', shirt: 0x60a5fa, hair: 'bob', pts: [[5, -4], [8, 2], [5, 4]] },
+                { name: '하은 어드바이저', shirt: 0xf472b6, hair: 'long', pts: [[-8, -3], [-8, 2], [-3, 2]] }
+            ];
+            staffConfigs.forEach((sc, i) => {
+                const g = createRobloxCharacter(sc.shirt, 0x1e293b, true, sc.name, { hairStyle: sc.hair, hairColor: 0x3b2f2f });
+                g.position.set(sc.pts[0][0], 0, sc.pts[0][1]);
+                Object.assign(g.userData, { type: 'npc', name: sc.name, role: '올리브뷰티 스태프' });
+                scene.add(g);
+                npcs.push({ group: g, name: sc.name, role: 'patrol', pts: sc.pts, idx: 0, speed: 1.5 + i * 0.25 });
+            });
+
+            // 야외 거리 행인 NPC 6명
+            const colors = [0xf59e0b, 0x3b82f6, 0xec4899, 0x10b981, 0x8b5cf6, 0xf97316];
+            const styles = ['short', 'bob', 'long', 'ponytail'];
+            colors.forEach((cc, i) => {
+                const wg = createRobloxCharacter(cc, 0x334155, false, '', { hairStyle: styles[i % styles.length] });
+                wg.position.set(-28 + i * 11, 0, i % 2 === 0 ? 12.5 : 16.5);
+                scene.add(wg);
+                walkers.push({ group: wg, dir: i % 2 === 0 ? 1 : -1, speed: 1.6 + (i % 3) * 0.4 });
+            });
+        }
+
+        // ============================================================
+        // 9. UI & 상호작용 (상품 클릭, 발색 테스트, 장바구니, 카페 주문)
+        // ============================================================
+        function openProductModal(prod) {
+            selectedProduct = prod;
+            document.getElementById('prod-name').textContent = prod.name;
+            document.getElementById('prod-price').textContent = prod.price.toLocaleString() + '원';
+            document.getElementById('prod-badge').textContent = prod.badge;
+            document.getElementById('prod-desc').textContent = prod.desc;
+            const tCtx = document.getElementById('prod-thumb').getContext('2d');
+            drawProductArt(tCtx, prod, 96);
+
+            // CU/간식이면 발색 테스트 숨김!
+            const swSec = document.getElementById('swatch-section');
+            if (prod.cat === 'cu' || prod.cat === 'snack') {
+                swSec.classList.add('hidden');
+            } else {
+                swSec.classList.remove('hidden');
+                const sc = document.getElementById('swatch-canvas');
+                const sCtx = sc.getContext('2d');
+                sCtx.fillStyle = '#f5d0b5'; sCtx.fillRect(0, 0, sc.width, sc.height);
+                sCtx.fillStyle = '#b45309'; sCtx.font = 'bold 11px sans-serif'; sCtx.fillText('여기 문질러서 발색 테스트!', 10, 18);
+            }
+            document.getElementById('product-modal').classList.remove('hidden');
+            document.getElementById('product-modal').classList.add('flex');
+        }
+
+        function updateCartUI() {
+            document.getElementById('cart-count').textContent = cart.length;
+            document.getElementById('money-badge').textContent = `💰 ${money.toLocaleString()}원`;
+            basketMesh.visible = cart.length > 0;
+            const list = document.getElementById('cart-list');
+            list.innerHTML = '';
+            let total = 0;
+            cart.forEach((p, idx) => {
+                total += p.price;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-50 rounded-xl p-2.5 text-xs';
+                row.innerHTML = `<span class="font-bold text-slate-700">${p.name}</span><div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">${p.price.toLocaleString()}원</span><button data-i="${idx}" class="text-rose-500 font-black cursor-pointer">✕</button></div>`;
+                row.querySelector('button').onclick = () => { cart.splice(idx, 1); updateCartUI(); };
+                list.appendChild(row);
+            });
+            if (cart.length === 0) list.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">장바구니가 비어 있어요.</div>';
+            document.getElementById('cart-total').textContent = total.toLocaleString() + '원';
+        }
+
+        function openChatModal(name, role, isBarista = false) {
+            document.getElementById('chat-name').textContent = name;
+            document.getElementById('chat-role').textContent = role;
+            const log = document.getElementById('chat-log');
+            const actions = document.getElementById('chat-actions');
+            log.innerHTML = `<div class="bg-white p-2 rounded-xl border border-slate-100"><b>${name}:</b> 어서오세요! 무엇을 도와드릴까요? 😊</div>`;
+            actions.innerHTML = '';
+
+            if (isBarista) {
+                const menus = [
+                    { item: '아메리카노', price: 4000, color: 0x3b2f2f },
+                    { item: '카페라떼', price: 4500, color: 0xd6a57c },
+                    { item: '딸기케이크', price: 6000, color: 0xfb7185 }
+                ];
+                menus.forEach(m => {
+                    const btn = document.createElement('button');
+                    btn.className = 'px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs cursor-pointer';
+                    btn.textContent = `☕ ${m.item} (${m.price.toLocaleString()}원)`;
+                    btn.onclick = () => {
+                        if (money < m.price) { showToast('잔액이 부족해요!'); return; }
+                        money -= m.price; updateCartUI();
+                        baristaOrder = { item: m.item, color: m.color, state: 'to_grinder', timer: 0 };
+                        log.innerHTML += `<div class="bg-rose-50 p-2 rounded-xl"><b>${name}:</b> 네! <b>${m.item}</b> 여러 머신으로 정성껏 만들어 드릴게요! (약 5초 소요)</div>`;
+                        showToast(`☕ 바리스타가 ${m.item}를 만들고 있어요! (약 5초)`);
+                        setTimeout(() => document.getElementById('chat-modal').classList.add('hidden'), 600);
+                    };
+                    actions.appendChild(btn);
+                });
+            } else {
+                const btn = document.createElement('button');
+                btn.className = 'px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer';
+                btn.textContent = '올영세일 추천템 알려줘!';
+                btn.onclick = () => {
+                    log.innerHTML += `<div class="bg-emerald-50 p-2 rounded-xl"><b>${name}:</b> 요즘 시카 토너랑 쥬시 래스팅 틴트가 제일 잘 나가요! 🎄</div>`;
+                };
+                actions.appendChild(btn);
+            }
+            document.getElementById('chat-modal').classList.remove('hidden');
+            document.getElementById('chat-modal').classList.add('flex');
+        }
+
+        function bindEvents() {
+            window.addEventListener('keydown', e => { keys[e.code] = true; });
+            window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+            document.querySelectorAll('.touch-btn').forEach(btn => {
+                const dir = btn.dataset.dir;
+                const map = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+                btn.addEventListener('touchstart', e => { e.preventDefault(); keys[map[dir]] = true; });
+                btn.addEventListener('touchend', e => { e.preventDefault(); keys[map[dir]] = false; });
+            });
+
+            const cv = renderer.domElement;
+            cv.addEventListener('mousedown', e => { isDragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+            window.addEventListener('mousemove', e => {
+                if (!isDragging) return;
+                camYaw -= (e.clientX - lastMX) * 0.005;
+                camPitch = Math.max(0.12, Math.min(1.0, camPitch + (e.clientY - lastMY) * 0.004));
+                lastMX = e.clientX; lastMY = e.clientY;
+            });
+
+            // 클릭 레이캐스팅 (상품, NPC, 바리스타, 카페 음식, 테이블)
+            const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+            cv.addEventListener('click', e => {
+                mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                ray.setFromCamera(mouse, camera);
+
+                const prodHits = ray.intersectObjects(productMeshes, false);
+                if (prodHits.length > 0) {
+                    const ud = prodHits[0].object.userData;
+                    if (ud.type === 'product') { openProductModal(ud.product); playTone(660, 0.08); return; }
+                    if (ud.type === 'cafe_pickup') {
+                        if (heldCafeMesh) playerGroup.remove(heldCafeMesh);
+                        heldCafeMesh = prodHits[0].object.clone();
+                        heldCafeMesh.position.set(0.55, 1.0, 0.35);
+                        playerGroup.add(heldCafeMesh);
+                        scene.remove(prodHits[0].object);
+                        productMeshes = productMeshes.filter(m => m !== prodHits[0].object);
+                        cafeServedMesh = null;
+                        showToast(`☕ ${ud.item}를 들었어요! 카페 원형 테이블을 클릭해 앉아서 드세요.`);
+                        return;
+                    }
+                    if (ud.type === 'cafe_table') {
+                        isSitting = true;
+                        playerGroup.position.set(ud.seatX, -0.18, ud.seatZ);
+                        playerGroup.rotation.y = Math.PI;
+                        eatTimer = heldCafeMesh ? 2.5 : 0;
+                        showToast(heldCafeMesh ? '😋 맛있게 먹는 중이에요!' : '🪑 의자에 앉았어요! 이동키로 일어날 수 있어요.');
+                        return;
+                    }
+                }
+
+                const npcGroups = [...npcs.map(n => n.group)];
+                if (baristaObj) npcGroups.push(baristaObj);
+                const npcHits = ray.intersectObjects(npcGroups, true);
+                if (npcHits.length > 0) {
+                    let obj = npcHits[0].object;
+                    while (obj && !obj.userData.type) obj = obj.parent;
+                    if (obj && obj.userData.type === 'barista') {
+                        openChatModal(obj.userData.name, obj.userData.role, true);
+                    } else if (obj && obj.userData.type === 'npc') {
+                        openChatModal(obj.userData.name, obj.userData.role, false);
+                    }
+                }
+            });
+
+            // 팔뚝 발색 테스트 그리기
+            const sc = document.getElementById('swatch-canvas');
+            const sCtx = sc.getContext('2d');
+            let painting = false;
+            sc.addEventListener('pointerdown', () => painting = true);
+            window.addEventListener('pointerup', () => painting = false);
+            sc.addEventListener('pointermove', e => {
+                if (!painting || !selectedProduct) return;
+                const r = sc.getBoundingClientRect();
+                const x = (e.clientX - r.left) * (sc.width / r.width);
+                const y = (e.clientY - r.top) * (sc.height / r.height);
+                sCtx.fillStyle = selectedProduct.swatch || '#fb7185';
+                sCtx.beginPath(); sCtx.arc(x, y, 10, 0, Math.PI * 2); sCtx.fill();
+            });
+
+            document.getElementById('btn-close-prod').onclick = () => document.getElementById('product-modal').classList.add('hidden');
+            document.getElementById('btn-add-cart').onclick = () => {
+                if (!selectedProduct) return;
+                cart.push(selectedProduct); updateCartUI(); playTone(880, 0.09);
+                showToast(`🛒 ${selectedProduct.name} 담기 완료!`);
+                document.getElementById('product-modal').classList.add('hidden');
+            };
+            document.getElementById('btn-open-cart').onclick = () => { updateCartUI(); document.getElementById('cart-modal').classList.remove('hidden'); document.getElementById('cart-modal').classList.add('flex'); };
+            document.getElementById('btn-close-cart').onclick = () => document.getElementById('cart-modal').classList.add('hidden');
+            document.getElementById('btn-close-chat').onclick = () => document.getElementById('chat-modal').classList.add('hidden');
+            document.getElementById('btn-pay').onclick = () => {
+                if (cart.length === 0) return;
+                const total = cart.reduce((s, p) => s + p.price, 0);
+                if (money < total) { showToast('잔액이 부족해요!'); return; }
+                money -= total; cart = []; bagMesh.visible = true; updateCartUI(); playTone(1040, 0.16);
+                showToast('💳 결제 완료! 핑크 쇼핑백을 받았어요.');
+                document.getElementById('cart-modal').classList.add('hidden');
+            };
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // ============================================================
+        // 10. 메인 애니메이션 루프
+        // ============================================================
+        let lastTime = 0;
+        function animate(time = 0) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (time - lastTime) / 1000 || 0.016);
+            lastTime = time;
+
+            // 플레이어 이동
+            let mx = 0, mz = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+            if (mx !== 0 || mz !== 0) {
+                if (isSitting) { isSitting = false; playerGroup.position.y = 0; }
+                const len = Math.hypot(mx, mz); mx /= len; mz /= len;
+                const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+                const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+                const vx = rx * mx - fx * mz, vz = rz * mx - fz * mz;
+                const speed = 7.2 * dt;
+                const nx = playerGroup.position.x + vx * speed;
+                const nz = playerGroup.position.z + vz * speed;
+
+                // 미결제 도난 방지 경보음 체크 (올리브영 출구)
+                if (cart.length > 0 && playerGroup.position.z < 7.4 && nz >= 7.4 && Math.abs(nx) < 2.6) {
+                    if (alarmCooldown <= 0) {
+                        playTone(980, 0.2, 'sawtooth');
+                        showToast('🚨 삐빅! 미결제 상품이 있습니다. 계산대에서 결제해 주세요!');
+                        alarmCooldown = 1.6;
+                    }
+                    alarmLightL.material.color.setHex(0xef4444);
+                    alarmLightR.material.color.setHex(0xef4444);
+                } else {
+                    if (!checkCollision(nx, playerGroup.position.z)) playerGroup.position.x = nx;
+                    if (!checkCollision(playerGroup.position.x, nz)) playerGroup.position.z = nz;
+                }
+
+                playerGroup.rotation.y = Math.atan2(vx, vz);
+                const sw = Math.sin(time * 0.012) * 0.55;
+                playerGroup.userData.legL.rotation.x = sw; playerGroup.userData.legR.rotation.x = -sw;
+                playerGroup.userData.armL.rotation.x = -sw * 0.7; playerGroup.userData.armR.rotation.x = sw * 0.7;
+            } else {
+                playerGroup.userData.legL.rotation.x = 0; playerGroup.userData.legR.rotation.x = 0;
+            }
+
+            if (alarmCooldown > 0) { alarmCooldown -= dt; if (alarmCooldown <= 0) { alarmLightL.material.color.setHex(0x22c55e); alarmLightR.material.color.setHex(0x22c55e); } }
+
+            // 앉아서 먹는 애니메이션
+            if (eatTimer > 0 && isSitting) {
+                eatTimer -= dt;
+                playerGroup.userData.armR.rotation.x = -1.2 + Math.sin(time * 0.015) * 0.3;
+                if (eatTimer <= 0 && heldCafeMesh) {
+                    playerGroup.remove(heldCafeMesh); heldCafeMesh = null;
+                    playerGroup.userData.armR.rotation.x = 0;
+                    showToast('✨ 다 마셨어요! 기분이 상쾌해졌습니다!');
+                }
+            }
+
+            // 자동 유리문 3개
+            const nearOlive = Math.hypot(playerGroup.position.x, playerGroup.position.z - 8) < 4.5;
+            doorOpenAmount += ((nearOlive ? 2.1 : 0) - doorOpenAmount) * 0.1;
+            doorLeftMesh.position.x = -1.25 - doorOpenAmount; doorRightMesh.position.x = 1.25 + doorOpenAmount;
+
+            const nearCU = Math.hypot(playerGroup.position.x + 21, playerGroup.position.z - 9) < 4.5;
+            cuDoorOpenAmount += ((nearCU ? 1.8 : 0) - cuDoorOpenAmount) * 0.1;
+            cuDoorLeftMesh.position.x = -21 - 0.95 - cuDoorOpenAmount; cuDoorRightMesh.position.x = -21 + 0.95 + cuDoorOpenAmount;
+
+            const nearCafe = Math.hypot(playerGroup.position.x - 21, playerGroup.position.z - 9) < 4.5;
+            cafeDoorOpenAmount += ((nearCafe ? 1.8 : 0) - cafeDoorOpenAmount) * 0.1;
+            cafeDoorLeftMesh.position.x = 21 - 0.95 - cafeDoorOpenAmount; cafeDoorRightMesh.position.x = 21 + 0.95 + cafeDoorOpenAmount;
+
+            // 직원 순찰 & 손 흔들기
+            npcs.forEach(n => {
+                if (n.role === 'cashier' && n.group.userData.armR) {
+                    n.group.userData.armR.rotation.z = Math.sin(time * 0.005) * 0.28 + 2.4;
+                } else if (n.role === 'patrol' && n.pts) {
+                    const target = n.pts[n.idx];
+                    const dx = target[0] - n.group.position.x, dz = target[1] - n.group.position.z;
+                    const dist = Math.hypot(dx, dz);
+                    if (dist < 0.2) n.idx = (n.idx + 1) % n.pts.length;
+                    else {
+                        n.group.position.x += (dx / dist) * n.speed * dt;
+                        n.group.position.z += (dz / dist) * n.speed * dt;
+                        n.group.rotation.y = Math.atan2(dx, dz);
+                        const sw = Math.sin(time * 0.009) * 0.45;
+                        n.group.userData.legL.rotation.x = sw; n.group.userData.legR.rotation.x = -sw;
+                    }
+                }
+            });
+
+            // 카페 바리스타 5초 멀티 머신 제조
+            if (baristaObj && baristaOrder) {
+                const fx = 21, fz = 2.0;
+                const walkTo = (tx, nextState, nextTimer) => {
+                    const dx = tx - baristaObj.position.x;
+                    if (Math.abs(dx) < 0.15) { baristaOrder.state = nextState; baristaOrder.timer = nextTimer; return true; }
+                    baristaObj.position.x += Math.sign(dx) * 2.8 * dt;
+                    baristaObj.rotation.y = dx < 0 ? -Math.PI / 2 : Math.PI / 2;
+                    return false;
+                };
+                const useMachine = (nextState) => {
+                    baristaObj.rotation.y = 0;
+                    baristaObj.userData.armR.rotation.x = -1.1 + Math.sin(time * 0.016) * 0.28;
+                    baristaOrder.timer -= dt;
+                    if (baristaOrder.timer <= 0) baristaOrder.state = nextState;
+                };
+                if (baristaOrder.state === 'to_grinder') walkTo(fx - 1.45, 'grinding', 1.5);
+                else if (baristaOrder.state === 'grinding') useMachine('to_machine');
+                else if (baristaOrder.state === 'to_machine') walkTo(fx - 2.6, 'brewing', 2.0);
+                else if (baristaOrder.state === 'brewing') useMachine('to_blender');
+                else if (baristaOrder.state === 'to_blender') walkTo(fx + 1.4, 'blending', 1.5);
+                else if (baristaOrder.state === 'blending') useMachine('to_counter');
+                else if (baristaOrder.state === 'to_counter' && walkTo(fx - 0.8, 'done', 0)) {
+                    baristaObj.rotation.y = 0; baristaObj.userData.armR.rotation.x = 0;
+                    playTone(1040, 0.14);
+                    if (cafeServedMesh) scene.remove(cafeServedMesh);
+                    cafeServedMesh = new THREE.Mesh(
+                        baristaOrder.item === '딸기케이크' ? new THREE.BoxGeometry(0.45, 0.32, 0.45) : new THREE.CylinderGeometry(0.14, 0.1, 0.32, 12),
+                        new THREE.MeshStandardMaterial({ color: baristaOrder.color })
+                    );
+                    cafeServedMesh.position.set(fx - 0.8, 1.38, fz - 3.6);
+                    cafeServedMesh.userData = { type: 'cafe_pickup', item: baristaOrder.item, color: baristaOrder.color };
+                    scene.add(cafeServedMesh); productMeshes.push(cafeServedMesh);
+                    showToast(`🎉 ${baristaOrder.item} 나왔습니다! 카운터 위 음식을 클릭해 책상에서 드세요!`);
+                    baristaOrder = null;
+                }
+            }
+
+            // 자동차 & 거리 행인 이동
+            cars.forEach(c => {
+                c.group.position.x += c.dir * c.speed * dt;
+                if (c.group.position.x > 65) c.group.position.x = -65;
+                if (c.group.position.x < -65) c.group.position.x = 65;
+            });
+            walkers.forEach(w => {
+                w.group.position.x += w.dir * w.speed * dt;
+                w.group.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                const sw = Math.sin(time * 0.008) * 0.4;
+                w.group.userData.legL.rotation.x = sw; w.group.userData.legR.rotation.x = -sw;
+                if (w.group.position.x > 36) w.dir = -1;
+                if (w.group.position.x < -36) w.dir = 1;
+            });
+
+            // 3인칭 카메라 추적
+            const dist = 7.5;
+            camera.position.set(
+                playerGroup.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+                playerGroup.position.y + 2.2 + Math.sin(camPitch) * dist,
+                playerGroup.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist
+            );
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.5, playerGroup.position.z);
+
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================
+        // 11. 초기화 실행
+        // ============================================================
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xbae6fd);
+            scene.fog = new THREE.Fog(0xbae6fd, 35, 110);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+            const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+            sun.position.set(18, 30, 20); scene.add(sun);
+
+            buildOliveStore();
+            buildOutdoorWorld();
+            buildPlayer();
+            buildNPCs();
+            bindEvents();
+            updateCartUI();
+            showToast('🎄 올리브뷰티 · CU · BLUSH CAFE에 오신 걸 환영해요!');
+        }
+
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+</html>

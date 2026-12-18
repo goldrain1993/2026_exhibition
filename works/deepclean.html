@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>딥클린 – 해양 청소 로봇 시뮬레이터</title>
+<meta name="claude:search" content="바다 속 쓰레기 청소 로봇의 1인칭 시점에서 병, 비닐, 그물, 위험 폐기물을 수거하는 해양 정화 시뮬레이션 게임입니다. 수거할 때마다 쓰레기 설명이 나오고, 부식되면 수리 정거장에서 정비하며 여러 바다 월드를 청소합니다. 어두운 심해 콕핏 화면 스타일의 교육용 게임입니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#021626;--fg:#d9f4ff;--ac:#3de0ff;--warn:#ff5a4d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(2,18,32,.88);gap:12px}
+#ov h1{margin:0;font-size:clamp(26px,5vw,44px);color:var(--ac)}
+#ov p{max-width:560px;margin:0;line-height:1.6;font-size:15px}
+#ov button{margin-top:8px;padding:12px 30px;font-size:17px;border:0;border-radius:10px;background:var(--ac);color:#012;font-weight:700;cursor:pointer}
+#ov.h{display:none}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(620px,92vw);box-sizing:border-box;background:rgba(2,30,48,.88);border:1px solid var(--ac);border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.55;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}#toast.w{border-color:var(--warn);background:rgba(50,8,6,.9)}
+#toast b{display:block;font-size:16px;margin-bottom:2px}
+small{opacity:.7}
+</style></head><body>
+<canvas id="c"></canvas><div id="toast"></div><div id="ov"></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),ts=document.getElementById('toast');
+let W,H,F;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;F=H*.9}addEventListener('resize',rs);rs();
+const R=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const INFO={
+bottle:['🍾 플라스틱 병','분해되는 데 약 450년. 잘게 부서진 미세플라스틱은 플랑크톤과 물고기 몸속에 쌓여 결국 우리 식탁까지 돌아옵니다.'],
+bag:['🛍️ 비닐봉지','바다거북은 둥둥 떠다니는 비닐을 해파리로 착각해 삼킵니다. 분해에는 10~20년 이상이 걸립니다.'],
+can:['🥫 알루미늄 캔','자연 분해에 약 200년. 하지만 재활용하면 95%의 에너지를 아껴 새 캔으로 되살아납니다.'],
+net:['🕸️ 유령 그물','버려진 어망은 주인 없이 수십 년간 물고기, 거북, 고래를 계속 가둡니다. 해양 플라스틱의 큰 비중을 차지합니다.'],
+tire:['🛞 폐타이어','해저에서 중금속과 화학물질을 천천히 녹여내 퇴적물과 산호를 오염시킵니다.'],
+barrel:['🛢️ 폐기물 드럼','⚠ 위험! 새어 나온 부식성 물질이 로봇 장갑을 갉아먹습니다. 장갑 부식 +30%'],
+battery:['🔋 폐배터리','⚠ 위험! 납·카드뮴 같은 중금속이 새어 나옵니다. 장갑 부식 +20%']};
+const EMO={bottle:'🍾',bag:'🛍️',can:'🥫',net:'🕸️',tire:'🛞',barrel:'🛢️',battery:'🔋'},HAZ={barrel:30,battery:20};
+const WORLDS=[
+{n:'햇살 산호초 연안',top:[40,170,200],bot:[4,48,74],c:{bottle:6,bag:5,can:4},d:['🪸','🌿','🪨','🐚'],f:['🐠','🐟','🐢'],j:2,t:'얕고 맑은 바다지만, 파도에 밀려온 쓰레기가 산호 사이에 쌓여 있습니다.'},
+{n:'어촌 앞바다',top:[20,110,150],bot:[3,30,52],c:{bottle:5,net:5,can:4,tire:3},d:['🪨','🌿','🦀','🪸'],f:['🐟','🐡','🦑'],j:4,t:'조업 구역입니다. 유령 그물과 폐타이어가 해저를 뒤덮고 있어요. 해파리 주의!'},
+{n:'위험 폐기물 해구',top:[12,60,80],bot:[1,10,18],c:{barrel:6,battery:6,tire:3,bag:4},d:['🪨','🦴','🪨','🐚'],f:['🐙','🐟','🦈'],j:3,t:'불법 투기된 유해 폐기물이 모인 깊은 해구. 부식 관리에 각별히 주의하세요.'}];
+let S='title',wi=0,items=[],decor=[],fish=[],jel=[],stn,cam,yaw,pitch,vel,cor=0,en=100,keys={},tot=0,rep=0,time=0,flash=0,fixT=0,fixWhy='',tgt=null,snow=[],cur={x:0,z:0},curT=0,nextCur=20,total=0,startN=0,tt;
+for(let i=0;i<90;i++)snow.push({x:R(0,80),y:R(0,80),z:R(0,80)});
+function say(t,d,w){ts.innerHTML='<b>'+t+'</b>'+d;ts.className='on'+(w?' w':'');clearTimeout(tt);tt=setTimeout(()=>ts.className='',7500)}
+function show(h,b,cb){ov.className='';ov.innerHTML=h+'<button>'+b+'</button>';ov.querySelector('button').onclick=()=>{ov.className='h';cb()}}
+function load(i){wi=i;const w=WORLDS[i];items=[];for(const k in w.c)for(let n=0;n<w.c[k];n++)items.push({k,x:R(-55,55),y:R(-21,-3),z:R(-30,60),r:1.6,hz:!!HAZ[k]});
+total=startN=items.length;
+decor=[...Array(70)].map(()=>({e:pick(w.d),x:R(-80,80),y:-24.5,z:R(-80,80),r:R(2,4)}));
+fish=[...Array(12)].map(()=>({e:pick(w.f),x:R(-70,70),y:R(-20,0),z:R(-70,70),vx:R(-3,3),vz:R(-3,3),r:1.6}));
+jel=[...Array(w.j)].map(()=>({x:R(-50,50),y:R(-18,-4),z:R(-20,55),ph:R(0,6),cd:0}));
+stn={x:0,y:-23,z:-30};yaw=0;pitch=0;vel={x:0,y:0,z:0};en=100;nextCur=R(15,25);curT=0;
+if(i===0){cor=0;cam={x:0,y:-10,z:-45}}else{cor=60;cam={x:0,y:-20,z:-38}}
+S='play';
+if(i>0)say('🔧 수리 정거장 도착','항해 중 위험 폐기물 지대를 지나며 장갑이 부식되었습니다. 정거장 근처에서 자동 정비됩니다.',true);
+else say('🌊 '+w.n,w.t);
+if(i>0)setTimeout(()=>{if(S==='play')say('🌊 '+w.n,w.t)},7800)}
+function startFix(why){S='fix';fixT=4;fixWhy=why;rep++;say('🚨 긴급 귀환',why+' – 수리 정거장으로 자동 이동합니다.',true)}
+function collect(){if(S!=='play'||!tgt)return;const it=tgt;items.splice(items.indexOf(it),1);tgt=null;tot++;flash=.35;const i=INFO[it.k];say(i[0],i[1],it.hz);
+if(it.hz){cor+=HAZ[it.k];if(cor>=100)startFix('장갑 부식 한계')}
+if(!items.length&&S==='play'){S='wait';setTimeout(clear,2500)}}
+function clear(){const last=wi===WORLDS.length-1;S='menu';
+if(last)show('<h1>🌊 바다가 깨끗해졌어요!</h1><p>총 '+tot+'개의 쓰레기를 수거했고, 수리 정거장에는 '+rep+'번 들렀습니다.<br>하지만 현실의 바다에는 매년 약 800만 톤의 플라스틱이 새로 흘러듭니다. 가장 좋은 청소는 버리지 않는 것입니다.</p>','다시 시작',()=>{tot=0;rep=0;load(0)});
+else show('<h1>✅ '+WORLDS[wi].n+' 정화 완료</h1><p>'+startN+'개의 쓰레기를 모두 수거했습니다. 다음 해역: <b>'+WORLDS[wi+1].n+'</b><br><small>가는 길의 위험 폐기물 지대에서 장갑이 부식될 예정입니다. 수리 정거장에서 정비하세요.</small></p>','다음 바다로 출발',()=>load(wi+1))}
+function pr(x,y,z){const rx=x-cam.x,ry=y-cam.y,rz=z-cam.z,sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+const a=rx*cy-rz*sy,f=rx*sy+rz*cy,b=ry*cp-f*sp,d=ry*sp+f*cp;return d<.5?null:[W/2+a/d*F,H/2-b/d*F,d]}
+function upd(dt){if(S==='title'||S==='menu')return;
+const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+for(const f of fish){f.x+=f.vx*dt;f.z+=f.vz*dt;if(Math.abs(f.x)>80)f.vx*=-1;if(Math.abs(f.z)>80)f.vz*=-1}
+for(const j of jel){j.ph+=dt;j.y+=Math.sin(j.ph)*dt*2;j.x+=Math.cos(j.ph*.4)*dt;j.cd-=dt}
+if(S==='fix'){fixT-=dt;const k=Math.min(1,dt*2);cam.x+=(stn.x-cam.x)*k;cam.y+=(stn.y+3-cam.y)*k;cam.z+=(stn.z-8-cam.z)*k;vel={x:0,y:0,z:0};cor=Math.max(0,cor-dt*30);en=Math.min(100,en+dt*25);
+if(fixT<=0){cor=0;en=100;S='play';say('🔧 수리 완료','장갑과 배터리가 복구되었습니다. 다시 출발!')}return}
+if(S!=='play')return;time+=dt;
+const ls=1.7*dt;if(keys.ArrowLeft)yaw-=ls;if(keys.ArrowRight)yaw+=ls;if(keys.ArrowUp)pitch=cl(pitch+ls,-1.3,1.3);if(keys.ArrowDown)pitch=cl(pitch-ls,-1.3,1.3);
+let m=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),u=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
+const ax=(sy*cp*m+cy*s)*16,ay=(sp*m+u)*16,az=(cy*cp*m-sy*s)*16;
+curT-=dt;nextCur-=dt;if(nextCur<=0){nextCur=R(20,32);curT=5;cur={x:R(-4,4),z:R(-4,4)};say('🌀 강한 해류','해류가 로봇을 밀어냅니다. 방향을 유지하세요!',true)}
+vel.x+=ax*dt;vel.y+=ay*dt;vel.z+=az*dt;const dm=Math.pow(.15,dt);vel.x*=dm;vel.y*=dm;vel.z*=dm;
+cam.x=cl(cam.x+(vel.x+(curT>0?cur.x:0))*dt,-85,85);cam.z=cl(cam.z+(vel.z+(curT>0?cur.z:0))*dt,-85,85);cam.y=cl(cam.y+vel.y*dt,-23,3);
+en-=dt*(.7+Math.hypot(vel.x,vel.y,vel.z)*.06);
+const nd=Math.hypot(cam.x-stn.x,cam.y-stn.y,cam.z-stn.z);
+if(nd<10){cor=Math.max(0,cor-dt*20);en=Math.min(100,en+dt*20)}
+let danger=false;for(const it of items)if(it.hz&&Math.hypot(it.x-cam.x,it.y-cam.y,it.z-cam.z)<10)danger=true;
+if(danger){cor+=dt*4;if(Math.random()<dt*.5)say('⚠ 부식 위험 구역','유해 물질이 새고 있습니다. 빨리 수거하고 벗어나세요!',true)}
+for(const j of jel)if(j.cd<=0&&Math.hypot(j.x-cam.x,j.y-cam.y,j.z-cam.z)<3.5){j.cd=3;en-=15;flash=.4;vel.x+=(cam.x-j.x)*3;vel.z+=(cam.z-j.z)*3;say('🪼 해파리 접촉','전기 충격으로 배터리 −15%. 해파리를 피해 가세요.',true)}
+if(cor>=100)startFix('장갑 부식 한계');else if(en<=0)startFix('배터리 방전');
+tgt=null;let best=1e9;for(const it of items){const p=pr(it.x,it.y,it.z);if(p&&p[2]<10&&Math.hypot(p[0]-W/2,p[1]-H/2)<H*.14&&p[2]<best){best=p[2];tgt=it}}
+flash=Math.max(0,flash-dt)}
+function sprite(e,x,y,z,r,al){const p=pr(x,y,z);if(!p)return null;const sz=r*2*F/p[2];if(sz<3||p[0]<-sz||p[0]>W+sz||p[1]<-sz||p[1]>H+sz)return null;return{e,p,sz,al:al??cl(1.1-p[2]/95,.1,1)}}
+function draw(){const w=WORLDS[wi],dp=cl((-cam.y+3)/26,0,1),L=(a,b,t)=>Math.round(a+(b-a)*t);
+const c1=`rgb(${L(w.top[0],w.bot[0],dp)},${L(w.top[1],w.bot[1],dp)},${L(w.top[2],w.bot[2],dp)})`,c2=`rgb(${L(w.top[0],w.bot[0],dp+.3)},${L(w.top[1],w.bot[1],dp+.3)},${L(w.top[2],w.bot[2],dp+.3)})`;
+let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,c1);gr.addColorStop(1,c2);g.fillStyle=gr;g.fillRect(0,0,W,H);
+const hy=H/2+Math.tan(pitch)*F;if(hy<H){gr=g.createLinearGradient(0,Math.max(hy,0),0,H);gr.addColorStop(0,c2);gr.addColorStop(1,'#6d6a52');g.fillStyle=gr;g.fillRect(0,Math.max(hy,0),W,H)}
+g.fillStyle='rgba(255,255,255,.5)';for(const s of snow){const x=((s.x-cam.x)%80+120)%80-40+cam.x,y=((s.y-cam.y)%80+120)%80-40+cam.y,z=((s.z-cam.z)%80+120)%80-40+cam.z,p=pr(x,y,z);if(p)g.fillRect(p[0],p[1],2,2)}
+const L2=[];for(const d of decor)L2.push(sprite(d.e,d.x,d.y,d.z,d.r));for(const f of fish)L2.push(sprite(f.e,f.x,f.y,f.z,f.r));
+for(const j of jel)L2.push(sprite('🪼',j.x,j.y,j.z,2.2));L2.push(sprite('🛠️',stn.x,stn.y,stn.z,5));
+for(const it of items){const s=sprite(EMO[it.k],it.x,it.y,it.z,it.r);if(s){s.it=it;L2.push(s)}}
+const ls=L2.filter(Boolean).sort((a,b)=>b.p[2]-a.p[2]);g.textAlign='center';g.textBaseline='middle';
+for(const s of ls){g.globalAlpha=s.al;if(s.it&&s.it.hz){g.fillStyle='rgba(255,60,40,'+(.2+.12*Math.sin(time*5))+')';g.beginPath();g.arc(s.p[0],s.p[1],s.sz*.8,0,7);g.fill()}
+g.font=s.sz+'px serif';g.fillText(s.e,s.p[0],s.p[1]);if(s.it&&s.it===tgt){g.globalAlpha=1;g.strokeStyle='#3de0ff';g.lineWidth=3;g.beginPath();g.arc(s.p[0],s.p[1],s.sz*.7,0,7);g.stroke()}}
+g.globalAlpha=1;
+const v=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,8,14,.85)');g.fillStyle=v;g.fillRect(0,0,W,H);
+const rd=cor>60?(cor-60)/80:0;if(rd>0||flash>0){g.fillStyle='rgba(255,40,30,'+Math.min(.35,rd*.4+flash*.6)+')';g.fillRect(0,0,W,H)}
+g.strokeStyle=tgt?'#3de0ff':'rgba(61,224,255,.6)';g.lineWidth=2;g.beginPath();g.arc(W/2,H/2,16,0,7);g.moveTo(W/2-26,H/2);g.lineTo(W/2-8,H/2);g.moveTo(W/2+8,H/2);g.lineTo(W/2+26,H/2);g.stroke();
+if(tgt){g.fillStyle='#3de0ff';g.font='bold 15px system-ui';g.fillText('[Space / 클릭] 수거 – '+INFO[tgt.k][0],W/2,H/2+44)}
+hud()}
+function bar(x,y,wd,val,col,lb){g.fillStyle='rgba(0,20,30,.7)';g.fillRect(x,y,wd,14);g.fillStyle=col;g.fillRect(x,y,wd*cl(val/100,0,1),14);g.strokeStyle='#3de0ff';g.strokeRect(x,y,wd,14);g.fillStyle='#d9f4ff';g.font='12px system-ui';g.textAlign='left';g.fillText(lb,x+wd+8,y+8)}
+function hud(){g.textAlign='left';g.fillStyle='#d9f4ff';g.font='bold 16px system-ui';g.fillText('🌊 '+WORLDS[wi].n+'  ('+(wi+1)+'/'+WORLDS.length+')',16,24);
+g.font='13px system-ui';g.fillText('남은 쓰레기 '+items.length+' / '+startN+'   깊이 '+Math.round(3-cam.y)+'m',16,44);
+bar(16,56,150,100*(startN-items.length)/startN,'#3de07a','정화도');bar(16,76,150,cor,cor>70?'#ff5a4d':'#ffb84d','부식 '+Math.round(cor)+'%');bar(16,96,150,en,'#3de0ff','배터리 '+Math.round(en)+'%');
+const cx=W-80,cy=90,k=.8;g.fillStyle='rgba(0,25,40,.7)';g.beginPath();g.arc(cx,cy,64,0,7);g.fill();g.strokeStyle='#3de0ff';g.stroke();
+const sy=Math.sin(yaw),c=Math.cos(yaw),dot=(o,col,sq)=>{const rx=o.x-cam.x,rz=o.z-cam.z,a=rx*c-rz*sy,f=rx*sy+rz*c,px=a*k,py=-f*k;if(Math.hypot(px,py)>60)return;g.fillStyle=col;sq?g.fillRect(cx+px-4,cy+py-4,8,8):g.fillRect(cx+px-2,cy+py-2,4,4)};
+for(const it of items)dot(it,it.hz?'#ff5a4d':'#ffe14d');for(const j of jel)dot(j,'#d28cff');dot(stn,'#3de0ff',1);
+g.fillStyle='#fff';g.beginPath();g.moveTo(cx,cy-6);g.lineTo(cx-4,cy+4);g.lineTo(cx+4,cy+4);g.fill();g.textAlign='center';g.font='11px system-ui';g.fillStyle='#d9f4ff';g.fillText('레이더',cx,cy+78);
+if(S==='fix'){g.fillStyle='rgba(60,0,0,.55)';g.fillRect(0,H/2-50,W,100);g.fillStyle='#fff';g.font='bold 22px system-ui';g.fillText('🔧 '+fixWhy+' – 수리 중... '+Math.max(0,fixT).toFixed(1)+'초',W/2,H/2)}}
+addEventListener('keydown',e=>{keys[e.code]=1;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space')collect()});
+addEventListener('keyup',e=>keys[e.code]=0);
+cv.onclick=()=>{if(S!=='play')return;if(document.pointerLockElement!==cv)cv.requestPointerLock&&cv.requestPointerLock();else collect()};
+addEventListener('mousemove',e=>{if(document.pointerLockElement===cv&&S!=='menu'){yaw+=e.movementX*.0022;pitch=cl(pitch-e.movementY*.0022,-1.3,1.3)}});
+let last=performance.now();function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;upd(dt);if(cam)draw();else{g.fillStyle='#021626';g.fillRect(0,0,W,H)}requestAnimationFrame(loop)}
+show('<h1>🤖 딥클린</h1><p>당신은 해양 청소 로봇 <b>DC-01</b>. 바다 속을 헤엄치며 쓰레기를 수거해 바다를 되살리세요.<br><br><small>W/A/S/D 이동 · Q/E 하강/상승 · 마우스(클릭 후) 또는 방향키로 시점 · Space/클릭 수거<br>🟡 일반 쓰레기 🔴 위험 폐기물(부식!) 🟣 해파리 🔷 수리 정거장</small></p>','임무 시작',()=>load(0));
+requestAnimationFrame(loop);
+</script><script src="../vpad.js" data-vpad='{"stick": "wasd", "buttons": [{"label": "수거<br><small>Space</small>", "code": "Space"}, {"label": "상승<br><small>E</small>", "code": "KeyE"}, {"label": "하강<br><small>Q</small>", "code": "KeyQ"}, {"label": "◀ 시점", "code": "ArrowLeft"}, {"label": "시점 ▶", "code": "ArrowRight"}, {"label": "▲ 시점", "code": "ArrowUp"}, {"label": "▼ 시점", "code": "ArrowDown"}]}'></script>
+</body></html>

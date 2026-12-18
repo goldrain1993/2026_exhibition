@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>에코 윙 3D (ECO WING 3D)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #061816;
+      color: #f0fdf4;
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .font-title { font-family: 'Black Han Sans', sans-serif; letter-spacing: 0.04em; }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass {
+      background: rgba(6, 26, 24, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    /* Warning Stripes Animation */
+    @keyframes warnStripe {
+      0% { background-position: 0 0; }
+      100% { background-position: 80px 0; }
+    }
+    .warning-stripes {
+      background: repeating-linear-gradient(-45deg, #dc2626, #dc2626 20px, #111827 20px, #111827 40px);
+      background-size: 56px 56px;
+      animation: warnStripe 0.45s linear infinite;
+    }
+
+    /* Cut-in Slide Animation */
+    @keyframes cutinSlide {
+      0% { transform: translateX(-115%) skewX(-12deg); opacity: 0; }
+      16% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+      84% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+      100% { transform: translateX(115%) skewX(-12deg); opacity: 0; }
+    }
+    .cutin-anim {
+      animation: cutinSlide 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Speed Lines */
+    @keyframes speedLines {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-120px); }
+    }
+    .speed-lines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(167, 243, 208, 0.3) 0px,
+        rgba(167, 243, 208, 0.3) 2px,
+        transparent 2px,
+        transparent 16px
+      );
+      animation: speedLines 0.1s linear infinite;
+    }
+
+    /* Screen Flash */
+    @keyframes flashScreen {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .screen-flash {
+      animation: flashScreen 0.55s ease-out forwards;
+    }
+
+    /* Ultimate Ready Glow */
+    @keyframes ultGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(74, 222, 128, 0.55); }
+      50% { box-shadow: 0 0 30px rgba(74, 222, 128, 1); }
+    }
+    .ult-ready { animation: ultGlow 0.75s ease-in-out infinite; }
+
+    /* Floating 3D Enemy Labels */
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+    .enemy-label {
+      position: absolute;
+      transform: translate(-50%, -130%);
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Three.js Canvas -->
+    <canvas id="threeCanvas"></canvas>
+
+    <!-- Floating Enemy Name Tags -->
+    <div id="labels-layer"></div>
+
+    <!-- Screen Flash Overlay -->
+    <div id="flash-overlay" class="pointer-events-none absolute inset-0 bg-emerald-100 opacity-0 z-30"></div>
+
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden pointer-events-none absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-col gap-2">
+      <div class="flex items-start justify-between gap-2">
+        <!-- Player HP & Ultimate Bar -->
+        <div class="glass rounded-2xl px-3.5 py-2.5 min-w-[200px] sm:min-w-[265px] shadow-xl">
+          <div class="flex items-center justify-between text-xs font-bold text-emerald-300 mb-1">
+            <span>에코 윙 기체 체력</span>
+            <span id="player-hp-text">100 / 100</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-900/90 rounded-full overflow-hidden border border-emerald-400/50">
+            <div id="player-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 transition-all duration-150" style="width: 100%"></div>
+          </div>
+
+          <!-- Ultimate Gauge Bar -->
+          <div class="flex items-center justify-between text-[11px] font-bold text-lime-300 mt-1.5 mb-0.5">
+            <span>궁극기 (그린 리셋)</span>
+            <span id="ult-hud-pct">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-lime-400/40">
+            <div id="ult-hud-bar" class="h-full bg-gradient-to-r from-lime-400 via-emerald-300 to-yellow-300 transition-all duration-150" style="width: 0%"></div>
+          </div>
+
+          <div class="flex items-center justify-between mt-1.5 text-[11px] sm:text-xs font-bold text-slate-200">
+            <span>점수: <span id="score-text" class="text-yellow-300">0</span></span>
+            <span id="diff-badge" class="px-2 py-0.5 rounded-full bg-emerald-600/80 text-white text-[10px]">보통</span>
+          </div>
+        </div>
+
+        <!-- Wave / Controls -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <div class="glass rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-emerald-200/80 font-bold">정화 진행도</div>
+            <div id="wave-text" class="text-xs sm:text-sm font-black text-white">0 / 20</div>
+          </div>
+          <button id="autofire-btn" class="glass hover:bg-emerald-900/60 active:scale-95 transition rounded-xl px-2.5 py-2 text-[11px] font-bold text-emerald-200 shadow-lg" title="자동 발사 켜기/끄기">
+            자동: <span id="autofire-state" class="text-lime-300">ON</span>
+          </button>
+          <button id="mute-btn" class="glass hover:bg-emerald-900/60 active:scale-95 transition rounded-xl p-2.5 text-white shadow-lg" title="소리 켜기/끄기">
+            <span id="mute-icon" class="text-sm leading-none">🔊</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Boss HP Bar -->
+      <div id="boss-hp-container" class="hidden w-full max-w-2xl mx-auto mt-1 glass rounded-2xl px-4 py-2.5 border-red-500/60 shadow-[0_0_30px_rgba(239,68,68,0.45)]">
+        <div class="flex items-center justify-between mb-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-black bg-red-600 text-white rounded-full animate-pulse">BOSS</span>
+            <span id="boss-name-text" class="font-title text-base sm:text-xl text-red-200 tracking-wide">오염 메가 코어</span>
+          </div>
+          <span id="boss-phase-text" class="text-xs font-black text-amber-300">1페이즈</span>
+        </div>
+        <div class="relative w-full h-4 bg-slate-950 rounded-full overflow-hidden border border-red-500/70">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-yellow-400 transition-all duration-100" style="width: 100%"></div>
+          <div class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-white/80"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Always-Visible Bottom Key Guide & Skill Buttons -->
+    <div id="hud-bottom" class="absolute bottom-2.5 left-0 right-0 z-20 flex flex-col items-center gap-1.5 px-2 pointer-events-none">
+      <div class="flex flex-wrap justify-center items-center gap-2 sm:gap-2.5 pointer-events-auto">
+        <!-- Move Key Indicator -->
+        <div class="glass rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-bold text-slate-100 shadow-lg">
+          <span class="px-1.5 py-0.5 rounded bg-slate-700 text-emerald-300 font-black text-[10px]">방향키</span>
+          <span>이동</span>
+        </div>
+
+        <!-- Basic Attack Indicator -->
+        <div class="glass rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-bold text-slate-100 shadow-lg">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-[10px]">Space</span>
+          <span>기본 공격</span>
+        </div>
+
+        <!-- Skill Q: 재활용 빔 -->
+        <button id="btn-skill-q" class="relative glass hover:bg-cyan-900/50 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 border-cyan-400/60 shadow-lg overflow-hidden">
+          <div id="cd-q-overlay" class="absolute inset-0 bg-slate-950/80 origin-bottom transition-all duration-100" style="transform: scaleY(0)"></div>
+          <span class="relative z-10 px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 font-black text-[10px]">Q</span>
+          <div class="relative z-10 text-left leading-tight">
+            <div class="text-xs font-black text-cyan-200">재활용 빔</div>
+            <div id="cd-q-text" class="text-[9px] font-bold text-cyan-300">준비 완료</div>
+          </div>
+        </button>
+
+        <!-- Skill W: 공기청정 쉴드 -->
+        <button id="btn-skill-w" class="relative glass hover:bg-emerald-900/50 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 border-emerald-400/60 shadow-lg overflow-hidden">
+          <div id="cd-w-overlay" class="absolute inset-0 bg-slate-950/80 origin-bottom transition-all duration-100" style="transform: scaleY(0)"></div>
+          <span class="relative z-10 px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[10px]">W</span>
+          <div class="relative z-10 text-left leading-tight">
+            <div class="text-xs font-black text-emerald-200">공기청정 쉴드</div>
+            <div id="cd-w-text" class="text-[9px] font-bold text-emerald-300">준비 완료</div>
+          </div>
+        </button>
+
+        <!-- Ultimate E: 그린 리셋 -->
+        <button id="btn-skill-e" class="relative glass hover:bg-lime-900/50 active:scale-95 transition rounded-xl px-3.5 py-2 flex items-center gap-2 border-lime-400/70 shadow-lg overflow-hidden">
+          <div id="ult-fill-bg" class="absolute inset-0 bg-gradient-to-t from-lime-500/45 via-emerald-400/35 to-yellow-300/25 origin-bottom transition-all duration-150" style="transform: scaleY(0)"></div>
+          <span class="relative z-10 px-1.5 py-0.5 rounded bg-lime-400 text-slate-950 font-black text-[10px]">E</span>
+          <div class="relative z-10 text-left leading-tight">
+            <div class="text-xs font-black text-lime-200">궁극기 그린 리셋</div>
+            <div id="ult-pct-text" class="text-[9px] font-black text-lime-300">0%</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Boss Entrance Cutscene -->
+    <div id="boss-cutscene" class="hidden pointer-events-none absolute inset-0 z-40 flex flex-col justify-center items-center bg-black/55">
+      <div class="w-full h-6 warning-stripes mb-3 shadow-lg"></div>
+      <div class="w-full bg-gradient-to-r from-red-950/95 via-red-700/95 to-red-950/95 py-6 sm:py-9 border-y-4 border-yellow-400 flex flex-col items-center shadow-[0_0_55px_rgba(220,38,38,0.9)]">
+        <div class="font-title text-yellow-300 text-2xl sm:text-4xl tracking-widest animate-pulse">⚠ POLLUTION WARNING!! ⚠</div>
+        <div id="boss-cutscene-name" class="font-title text-white text-3xl sm:text-6xl mt-2 drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">오염 메가 코어</div>
+        <div class="text-red-100 text-xs sm:text-base font-bold mt-2">"하늘과 바다를 다시 잿빛으로 뒤덮어 주마!"</div>
+      </div>
+      <div class="w-full h-6 warning-stripes mt-3 shadow-lg"></div>
+    </div>
+
+    <!-- Ultimate Cutscene ('그린 리셋') -->
+    <div id="ult-cutscene" class="hidden pointer-events-none absolute inset-0 z-40 overflow-hidden bg-emerald-950/70 flex items-center justify-center">
+      <div class="absolute inset-0 speed-lines opacity-80"></div>
+      <div class="cutin-anim relative w-[112%] max-w-5xl bg-gradient-to-r from-emerald-500 via-teal-500 to-lime-400 border-y-4 border-yellow-200 py-6 sm:py-10 px-6 shadow-[0_0_70px_rgba(74,222,128,0.95)] flex items-center justify-center gap-6 sm:gap-10">
+        <div class="w-24 h-24 sm:w-36 sm:h-36 shrink-0 rounded-full bg-emerald-950/85 border-4 border-yellow-200 flex items-center justify-center shadow-2xl">
+          <svg viewBox="0 0 120 120" class="w-20 h-20 sm:w-28 sm:h-28">
+            <path d="M60 15 C25 35, 20 80, 60 105 C100 80, 95 35, 60 15 Z" fill="#4ade80" stroke="#fef08a" stroke-width="5"/>
+            <path d="M60 25 L60 95" stroke="#064e3b" stroke-width="5" stroke-linecap="round"/>
+            <path d="M60 55 L42 42 M60 70 L80 56" stroke="#064e3b" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="text-left">
+          <div class="inline-block px-3 py-1 bg-yellow-200 text-emerald-950 font-black text-xs sm:text-sm rounded-full mb-1">ULTIMATE ECO RESET</div>
+          <div class="font-title text-white text-3xl sm:text-6xl leading-tight drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">궁극기 발동!</div>
+          <div class="font-title text-yellow-200 text-4xl sm:text-7xl leading-tight drop-shadow-[0_4px_14px_rgba(0,0,0,0.8)]">그린 리셋 (GREEN RESET)!!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center p-4 pb-20 bg-emerald-950/60 backdrop-blur-sm">
+      <div class="max-w-xl w-full glass rounded-3xl p-6 sm:p-8 text-center border-emerald-400/50 shadow-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold mb-3">
+          <span>🌱 환경 정화 3D 슈팅 액션</span>
+        </div>
+        <h1 class="font-title text-4xl sm:text-6xl text-transparent bg-clip-text bg-gradient-to-r from-lime-300 via-emerald-200 to-cyan-300 drop-shadow">
+          에코 윙 3D
+        </h1>
+        <p class="text-xs sm:text-sm font-bold tracking-widest text-emerald-300 mt-1">ECO WING 3D</p>
+        <p class="text-slate-200 text-xs sm:text-sm mt-3 leading-relaxed">
+          3D 전투기 <span class="text-emerald-300 font-bold">에코 윙</span>을 타고 바다와 하늘의<br class="hidden sm:inline" />
+          플라스틱 쓰레기, 미세먼지 구름, 기름통과 보스 <span class="text-red-300 font-bold">「오염 메가 코어」</span>를 정화하세요!
+        </p>
+
+        <!-- Difficulty Buttons -->
+        <div class="mt-6">
+          <div class="text-xs font-bold text-emerald-200/80 mb-2.5">난이도를 선택해 바로 출격하세요!</div>
+          <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <button data-diff="easy" class="diff-btn rounded-2xl p-3 bg-emerald-600/25 hover:bg-emerald-600/50 border border-emerald-400/60 text-left transition active:scale-95">
+              <div class="font-black text-emerald-300 text-base sm:text-lg">쉬움</div>
+              <div class="text-[11px] text-emerald-100/85">가벼운 산책 비행</div>
+            </button>
+            <button data-diff="normal" class="diff-btn rounded-2xl p-3 bg-sky-600/25 hover:bg-sky-600/50 border border-sky-400/60 text-left transition active:scale-95">
+              <div class="font-black text-sky-300 text-base sm:text-lg">보통</div>
+              <div class="text-[11px] text-sky-100/85">표준 환경 정화</div>
+            </button>
+            <button data-diff="hard" class="diff-btn rounded-2xl p-3 bg-amber-600/25 hover:bg-amber-600/50 border border-amber-400/60 text-left transition active:scale-95">
+              <div class="font-black text-amber-300 text-base sm:text-lg">어려움</div>
+              <div class="text-[11px] text-amber-100/85">심각한 오염 경보</div>
+            </button>
+            <button data-diff="extreme" class="diff-btn rounded-2xl p-3 bg-red-600/30 hover:bg-red-600/60 border border-red-400/80 text-left transition active:scale-95 shadow-[0_0_18px_rgba(239,68,68,0.35)]">
+              <div class="font-black text-red-300 text-base sm:text-lg">극악 🔥</div>
+              <div class="text-[11px] text-red-100/95">최악의 탄막·초고속!</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Screen (Victory / Game Over) -->
+    <div id="result-screen" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 pb-20 bg-slate-950/75 backdrop-blur-sm">
+      <div class="max-w-md w-full glass rounded-3xl p-6 sm:p-8 text-center border-emerald-400/40 shadow-2xl">
+        <div id="result-badge" class="inline-block px-3 py-1 rounded-full text-xs font-black mb-2">RESULT</div>
+        <h2 id="result-title" class="font-title text-4xl sm:text-5xl text-white">정화 완료!</h2>
+        <p id="result-subtitle" class="text-slate-200 text-xs sm:text-sm mt-2">맑고 푸른 하늘과 바다를 되찾았습니다!</p>
+
+        <div class="mt-5 bg-slate-900/80 rounded-2xl p-4 border border-slate-700/60 flex justify-around">
+          <div>
+            <div class="text-[11px] text-slate-400 font-bold">최종 점수</div>
+            <div id="result-score" class="text-2xl font-black text-yellow-300 mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400 font-bold">정화 수</div>
+            <div id="result-kills" class="text-2xl font-black text-emerald-300 mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400 font-bold">난이도</div>
+            <div id="result-diff" class="text-xl font-black text-white mt-1">보통</div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex gap-3">
+          <button id="retry-btn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 font-black text-slate-950 shadow-lg active:scale-95 transition">다시 정화하기</button>
+          <button id="menu-btn" class="flex-1 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-white shadow-lg active:scale-95 transition">난이도 선택</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    //  에코 윙 3D (ECO WING 3D) - Three.js Environmental Protection Shooter
+    // =========================================================================
+
+    const DIFFICULTIES = {
+      easy: {
+        name: '쉬움', badge: 'bg-emerald-600/80',
+        playerMaxHp: 140, waveKills: 16, spawnInterval: 0.95,
+        enemySpeed: 19, enemyHpMult: 0.8, bulletSpeed: 32,
+        bossHp: 900, bossFireRate: 1.25, bossBulletCount: 6
+      },
+      normal: {
+        name: '보통', badge: 'bg-sky-600/80',
+        playerMaxHp: 100, waveKills: 22, spawnInterval: 0.74,
+        enemySpeed: 25, enemyHpMult: 1.0, bulletSpeed: 42,
+        bossHp: 1600, bossFireRate: 0.92, bossBulletCount: 9
+      },
+      hard: {
+        name: '어려움', badge: 'bg-amber-600/80',
+        playerMaxHp: 90, waveKills: 28, spawnInterval: 0.54,
+        enemySpeed: 33, enemyHpMult: 1.35, bulletSpeed: 54,
+        bossHp: 2600, bossFireRate: 0.65, bossBulletCount: 12
+      },
+      extreme: {
+        name: '극악', badge: 'bg-red-600/90',
+        playerMaxHp: 80, waveKills: 34, spawnInterval: 0.36,
+        enemySpeed: 44, enemyHpMult: 1.7, bulletSpeed: 68,
+        bossHp: 4200, bossFireRate: 0.42, bossBulletCount: 16
+      }
+    };
+
+    const ENEMY_TYPES = [
+      { id: 'bottle', name: '플라스틱 페트병', color: 0x38bdf8, hp: 30, score: 120 },
+      { id: 'dust', name: '미세먼지 구름', color: 0x64748b, hp: 42, score: 150 },
+      { id: 'oil', name: '폐기름통', color: 0x1e293b, hp: 52, score: 180 }
+    ];
+
+    // DOM References
+    const canvas = document.getElementById('threeCanvas');
+    const labelsLayer = document.getElementById('labels-layer');
+    const flashOverlay = document.getElementById('flash-overlay');
+    const hudTop = document.getElementById('hud-top');
+    const startScreen = document.getElementById('start-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const bossCutsceneEl = document.getElementById('boss-cutscene');
+    const ultCutsceneEl = document.getElementById('ult-cutscene');
+    const bossHpContainer = document.getElementById('boss-hp-container');
+    const bossPhaseText = document.getElementById('boss-phase-text');
+    const bossHpBar = document.getElementById('boss-hp-bar');
+
+    const playerHpBar = document.getElementById('player-hp-bar');
+    const playerHpText = document.getElementById('player-hp-text');
+    const ultHudBar = document.getElementById('ult-hud-bar');
+    const ultHudPct = document.getElementById('ult-hud-pct');
+    const scoreText = document.getElementById('score-text');
+    const diffBadge = document.getElementById('diff-badge');
+    const waveText = document.getElementById('wave-text');
+
+    const btnSkillQ = document.getElementById('btn-skill-q');
+    const btnSkillW = document.getElementById('btn-skill-w');
+    const btnSkillE = document.getElementById('btn-skill-e');
+    const cdQOverlay = document.getElementById('cd-q-overlay');
+    const cdQText = document.getElementById('cd-q-text');
+    const cdWOverlay = document.getElementById('cd-w-overlay');
+    const cdWText = document.getElementById('cd-w-text');
+    const ultFillBg = document.getElementById('ult-fill-bg');
+    const ultPctText = document.getElementById('ult-pct-text');
+
+    // Procedural Web Audio API
+    let audioCtx = null;
+    let isMuted = false;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function playTone(f1, f2, dur, type = 'sine', vol = 0.065) {
+      if (isMuted || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, audioCtx.currentTime);
+        if (f2 !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    const sfx = {
+      shoot: () => playTone(880, 360, 0.055, 'triangle', 0.025),
+      hit: () => playTone(200, 75, 0.09, 'square', 0.05),
+      explode: () => playTone(160, 30, 0.24, 'sawtooth', 0.08),
+      beam: () => playTone(1100, 240, 0.55, 'sawtooth', 0.08),
+      shield: () => playTone(360, 780, 0.3, 'sine', 0.08),
+      warning: () => {
+        playTone(660, 400, 0.28, 'sawtooth', 0.09);
+        setTimeout(() => playTone(660, 400, 0.28, 'sawtooth', 0.09), 340);
+      },
+      ult: () => {
+        playTone(260, 880, 0.48, 'triangle', 0.12);
+        setTimeout(() => playTone(520, 1520, 0.72, 'sawtooth', 0.1), 220);
+      },
+      win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f, 0.22, 'triangle', 0.09), i * 110)),
+      lose: () => [330, 262, 220, 165].forEach((f, i) => setTimeout(() => playTone(f, f * 0.85, 0.28, 'sawtooth', 0.08), i * 140))
+    };
+
+    // =========================================================================
+    //  Three.js Scene Setup (Polluted -> Bright Sky & Ocean)
+    // =========================================================================
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const pollutedSkyColor = new THREE.Color(0x1f2933);
+    const brightSkyColor = new THREE.Color(0x0ea5e9);
+    const currentSkyColor = pollutedSkyColor.clone();
+
+    const scene = new THREE.Scene();
+    scene.background = currentSkyColor;
+    scene.fog = new THREE.FogExp2(0x1f2933, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 280);
+    const BASE_CAM_POS = new THREE.Vector3(0, 3.2, 16);
+    camera.position.copy(BASE_CAM_POS);
+    camera.lookAt(0, 0.5, -20);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xd1fae5, 0.9);
+    scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xfef08a, 1.4);
+    sunLight.position.set(12, 28, 16);
+    scene.add(sunLight);
+    const rimLight = new THREE.PointLight(0x34d399, 1.4, 90);
+    rimLight.position.set(0, 8, -35);
+    scene.add(rimLight);
+
+    // Ocean Grid Floor
+    const oceanGrid1 = new THREE.GridHelper(220, 44, 0x2dd4bf, 0x0f766e);
+    oceanGrid1.position.set(0, -10.5, -50);
+    scene.add(oceanGrid1);
+
+    const oceanGrid2 = new THREE.GridHelper(220, 44, 0x38bdf8, 0x0369a1);
+    oceanGrid2.position.set(0, -10.5, -270);
+    scene.add(oceanGrid2);
+
+    // Floating Cloud / Air Stream Particles
+    const particleCount = 240;
+    const pPositions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      pPositions[i * 3] = (Math.random() - 0.5) * 90;
+      pPositions[i * 3 + 1] = (Math.random() - 0.5) * 44;
+      pPositions[i * 3 + 2] = -Math.random() * 190;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0xa7f3d0, size: 0.45, transparent: true, opacity: 0.78 });
+    const airParticles = new THREE.Points(pGeo, pMat);
+    scene.add(airParticles);
+
+    // Build 3D Eco Wing Jet
+    function createEcoJet() {
+      const jet = new THREE.Group();
+
+      // Main white/emerald fuselage
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35, metalness: 0.55, roughness: 0.25 });
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.8, 6), bodyMat);
+      body.rotation.x = -Math.PI / 2;
+      jet.add(body);
+
+      // Cockpit
+      const cockpit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.5, metalness: 0.9, roughness: 0.1 })
+      );
+      cockpit.scale.set(0.85, 0.55, 1.5);
+      cockpit.position.set(0, 0.34, -0.2);
+      jet.add(cockpit);
+
+      // Swept Eco Wings
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0xecfdf5, metalness: 0.4, roughness: 0.3 });
+      const leftWing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 1.25), wingMat);
+      leftWing.position.set(-1.4, -0.04, 0.45);
+      leftWing.rotation.y = 0.26;
+      jet.add(leftWing);
+
+      const rightWing = leftWing.clone();
+      rightWing.position.x = 1.4;
+      rightWing.rotation.y = -0.26;
+      jet.add(rightWing);
+
+      // Tail Fins
+      const finMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.35 });
+      const leftFin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.8), finMat);
+      leftFin.position.set(-0.68, 0.45, 1.2);
+      leftFin.rotation.z = 0.22;
+      jet.add(leftFin);
+
+      const rightFin = leftFin.clone();
+      rightFin.position.x = 0.68;
+      rightFin.rotation.z = -0.22;
+      jet.add(rightFin);
+
+      // Eco Engine Glow
+      const thruster = new THREE.Mesh(
+        new THREE.ConeGeometry(0.38, 1.5, 8),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9 })
+      );
+      thruster.rotation.x = Math.PI / 2;
+      thruster.position.set(0, 0, 2.3);
+      thruster.name = 'thruster';
+      jet.add(thruster);
+
+      // Air Purifier Shield Sphere [W]
+      const shieldMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.9, 24, 16),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.28, wireframe: true })
+      );
+      shieldMesh.visible = false;
+      shieldMesh.name = 'shield';
+      jet.add(shieldMesh);
+
+      // Recycling Laser Beam [Q]
+      const beamMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.3, 1.3, 130, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      beamMesh.rotation.x = Math.PI / 2;
+      beamMesh.position.set(0, 0, -66);
+      beamMesh.visible = false;
+      beamMesh.name = 'beam';
+      jet.add(beamMesh);
+
+      return jet;
+    }
+
+    const playerJet = createEcoJet();
+    playerJet.position.set(0, -1, 6);
+    scene.add(playerJet);
+
+    // Massive Green Reset Shockwave Ring
+    const shockwaveMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.42, 12, 48),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0 })
+    );
+    shockwaveMesh.visible = false;
+    scene.add(shockwaveMesh);
+
+    // Distinct 3D Environmental Enemy Builders
+    function createEnemyMesh(typeId) {
+      const group = new THREE.Group();
+      if (typeId === 'bottle') {
+        // Rotating Plastic Bottle
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 0.85, 2.6, 10),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.2 })
+        );
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.4, 0.4, 0.55, 8),
+          new THREE.MeshStandardMaterial({ color: 0xef4444 })
+        );
+        cap.position.y = 1.55;
+        group.add(body, cap);
+      } else if (typeId === 'dust') {
+        // Dark Micro-Dust Cloud Sphere Cluster
+        const dustMat = new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x1e293b, emissiveIntensity: 0.5, roughness: 0.9 });
+        const main = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), dustMat);
+        const s1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), dustMat);
+        s1.position.set(-1.0, 0.5, 0.2);
+        const s2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), dustMat);
+        s2.position.set(1.0, -0.35, -0.2);
+        group.add(main, s1, s2);
+      } else {
+        // Toxic Oil Barrel
+        const barrel = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.15, 2.5, 12),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.35 })
+        );
+        const stripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.19, 1.19, 0.65, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        group.add(barrel, stripe);
+      }
+      return group;
+    }
+
+    // 3D Boss Mesh: 오염 메가 코어
+    function createBossMesh() {
+      const group = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(4.4, 1),
+        new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0xdc2626, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.3 })
+      );
+      group.add(core);
+
+      const ring1 = new THREE.Mesh(
+        new THREE.TorusGeometry(6.9, 0.5, 12, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 })
+      );
+      ring1.name = 'ring1';
+      group.add(ring1);
+
+      const ring2 = new THREE.Mesh(
+        new THREE.TorusGeometry(8.5, 0.35, 10, 36),
+        new THREE.MeshStandardMaterial({ color: 0x7c2d12, emissive: 0xef4444, emissiveIntensity: 0.5 })
+      );
+      ring2.rotation.x = Math.PI / 3;
+      ring2.name = 'ring2';
+      group.add(ring2);
+
+      // Glowing Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 10), eyeMat);
+      leftEye.position.set(-1.6, 0.7, 3.8);
+      const rightEye = leftEye.clone();
+      rightEye.position.x = 1.6;
+      group.add(leftEye, rightEye);
+
+      return group;
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    //  Game State
+    // =========================================================================
+    let currentDiffKey = 'normal';
+    let diff = DIFFICULTIES.normal;
+    let gameState = 'menu';
+    let lastTime = 0;
+    let score = 0;
+    let kills = 0;
+    let spawnTimer = 0;
+    let shakeTime = 0;
+    let shakePower = 0;
+    let bossSpawned = false;
+    let shockwaveTimer = 0;
+    let greenSkyTimer = 0;
+    let autoFire = true;
+
+    let player = null;
+    let boss = null;
+    let bullets = [];
+    let enemyBullets = [];
+    let enemies = [];
+    let explosions = [];
+
+    const keys = {};
+
+    function triggerFlash() {
+      flashOverlay.classList.remove('screen-flash');
+      void flashOverlay.offsetWidth;
+      flashOverlay.classList.add('screen-flash');
+    }
+
+    function addShake(time, power) {
+      shakeTime = Math.max(shakeTime, time);
+      shakePower = Math.max(shakePower, power);
+    }
+
+    function spawnExplosion(pos, colorHex, count = 12) {
+      const geo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos);
+        scene.add(mesh);
+        explosions.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 24,
+          vy: (Math.random() - 0.5) * 24,
+          vz: (Math.random() - 0.5) * 24,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    function clearAllEntities() {
+      bullets.forEach(b => scene.remove(b.mesh));
+      bullets = [];
+      enemyBullets.forEach(b => scene.remove(b.mesh));
+      enemyBullets = [];
+      enemies.forEach(e => {
+        scene.remove(e.mesh);
+        if (e.labelEl) e.labelEl.remove();
+      });
+      enemies = [];
+      explosions.forEach(p => scene.remove(p.mesh));
+      explosions = [];
+      if (boss) {
+        scene.remove(boss.mesh);
+        boss = null;
+      }
+      labelsLayer.innerHTML = '';
+    }
+
+    function startGame(diffKey) {
+      initAudio();
+      currentDiffKey = diffKey;
+      diff = DIFFICULTIES[diffKey];
+      clearAllEntities();
+
+      score = 0;
+      kills = 0;
+      spawnTimer = 0.35;
+      bossSpawned = false;
+      shockwaveTimer = 0;
+      greenSkyTimer = 0;
+      shockwaveMesh.visible = false;
+
+      player = {
+        x: 0, y: -1, z: 6,
+        hp: diff.playerMaxHp, maxHp: diff.playerMaxHp,
+        fireCd: 0, invuln: 0,
+        beamCd: 0, beamMaxCd: 6.0, beamActive: 0,
+        shieldCd: 0, shieldMaxCd: 9.0, shieldActive: 0,
+        ultCharge: 0
+      };
+      playerJet.position.set(0, -1, 6);
+      playerJet.rotation.set(0, 0, 0);
+      playerJet.visible = true;
+
+      startScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      bossHpContainer.classList.add('hidden');
+      hudTop.classList.remove('hidden');
+
+      diffBadge.textContent = diff.name;
+      diffBadge.className = `px-2 py-0.5 rounded-full text-white text-[10px] ${diff.badge}`;
+      updateHUD();
+      gameState = 'playing';
+      lastTime = performance.now();
+    }
+
+    function spawnEnemy() {
+      const t = ENEMY_TYPES[Math.floor(Math.random() * ENEMY_TYPES.length)];
+      const mesh = createEnemyMesh(t.id);
+      mesh.position.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 9 + 1, -95);
+      scene.add(mesh);
+
+      const labelEl = document.createElement('div');
+      labelEl.className = 'enemy-label';
+      labelEl.textContent = t.name;
+      labelsLayer.appendChild(labelEl);
+
+      enemies.push({
+        mesh, labelEl, color: t.color,
+        hp: Math.round(t.hp * diff.enemyHpMult),
+        score: t.score, radius: 1.95,
+        vz: diff.enemySpeed * (0.85 + Math.random() * 0.3),
+        fireCd: 0.8 + Math.random() * 1.1,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function triggerBossEntrance() {
+      bossSpawned = true;
+      gameState = 'cutscene';
+      sfx.warning();
+      triggerFlash();
+      addShake(0.8, 0.45);
+      bossCutsceneEl.classList.remove('hidden');
+
+      enemyBullets.forEach(b => scene.remove(b.mesh));
+      enemyBullets = [];
+
+      setTimeout(() => {
+        bossCutsceneEl.classList.add('hidden');
+        triggerFlash();
+        const mesh = createBossMesh();
+        mesh.position.set(0, 11, -48);
+        scene.add(mesh);
+        boss = {
+          mesh, hp: diff.bossHp, maxHp: diff.bossHp,
+          phase: 1, fireCd: 1.0, moveDir: 1, patternIdx: 0, radius: 5.8
+        };
+        bossHpContainer.classList.remove('hidden');
+        if (gameState === 'cutscene') gameState = 'playing';
+      }, 2200);
+    }
+
+    function activateBeam() {
+      if (gameState !== 'playing' || !player || player.beamCd > 0) return;
+      player.beamCd = player.beamMaxCd;
+      player.beamActive = 1.4;
+      sfx.beam();
+      addShake(0.3, 0.25);
+    }
+
+    function activateShield() {
+      if (gameState !== 'playing' || !player || player.shieldCd > 0) return;
+      player.shieldCd = player.shieldMaxCd;
+      player.shieldActive = 3.2;
+      sfx.shield();
+      enemyBullets = enemyBullets.filter(b => {
+        if (b.mesh.position.distanceTo(playerJet.position) < 10) {
+          spawnExplosion(b.mesh.position, 0x4ade80, 4);
+          scene.remove(b.mesh);
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function activateUltimate() {
+      if (gameState !== 'playing' || !player || player.ultCharge < 100) return;
+      player.ultCharge = 0;
+      gameState = 'cutscene';
+      sfx.ult();
+      ultCutsceneEl.classList.remove('hidden');
+
+      setTimeout(() => {
+        ultCutsceneEl.classList.add('hidden');
+        triggerFlash();
+        addShake(0.75, 0.65);
+
+        // Temporarily brighten polluted sky to pure blue/emerald!
+        greenSkyTimer = 4.5;
+
+        // Expanding 3D Green Shockwave
+        shockwaveMesh.visible = true;
+        shockwaveMesh.position.copy(playerJet.position);
+        shockwaveMesh.scale.set(1, 1, 1);
+        shockwaveMesh.material.opacity = 1;
+        shockwaveTimer = 0.9;
+
+        // Clear all enemy bullets & enemies
+        enemyBullets.forEach(b => scene.remove(b.mesh));
+        enemyBullets = [];
+        enemies.forEach(e => {
+          spawnExplosion(e.mesh.position, 0x4ade80, 14);
+          scene.remove(e.mesh);
+          if (e.labelEl) e.labelEl.remove();
+          score += e.score;
+          kills++;
+        });
+        enemies = [];
+
+        if (boss) {
+          const dmg = Math.round(boss.maxHp * 0.25);
+          boss.hp = Math.max(0, boss.hp - dmg);
+          spawnExplosion(boss.mesh.position, 0x4ade80, 36);
+          if (boss.hp <= 0) {
+            handleBossDefeated();
+            return;
+          }
+        }
+        if (gameState === 'cutscene') gameState = 'playing';
+      }, 1850);
+    }
+
+    function handleBossDefeated() {
+      if (!boss) return;
+      sfx.explode();
+      sfx.win();
+      triggerFlash();
+      addShake(0.9, 0.7);
+      greenSkyTimer = 999; // Permanent bright sky on victory!
+      spawnExplosion(boss.mesh.position, 0x4ade80, 55);
+      scene.remove(boss.mesh);
+      boss = null;
+      score += 3500;
+      kills++;
+      bossHpContainer.classList.add('hidden');
+      showResult(true);
+    }
+
+    function damagePlayer(amount) {
+      if (!player || player.invuln > 0 || player.shieldActive > 0) return;
+      player.hp = Math.max(0, player.hp - amount);
+      player.invuln = 0.65;
+      sfx.hit();
+      addShake(0.28, 0.45);
+      spawnExplosion(playerJet.position, 0xef4444, 12);
+      if (player.hp <= 0) {
+        sfx.lose();
+        playerJet.visible = false;
+        showResult(false);
+      }
+    }
+
+    function showResult(isVictory) {
+      gameState = isVictory ? 'victory' : 'gameover';
+      const badge = document.getElementById('result-badge');
+      const title = document.getElementById('result-title');
+      const subtitle = document.getElementById('result-subtitle');
+      if (isVictory) {
+        badge.textContent = 'ECO CLEAR';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-black mb-2 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+        title.textContent = '지구 정화 완료!';
+        title.className = 'font-title text-4xl sm:text-5xl text-lime-300';
+        subtitle.textContent = '오염 메가 코어를 물리치고 맑은 하늘과 바다를 되찾았습니다!';
+      } else {
+        badge.textContent = 'GAME OVER';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-black mb-2 bg-red-500/20 text-red-300 border border-red-400/50';
+        title.textContent = '기체 파손...';
+        title.className = 'font-title text-4xl sm:text-5xl text-red-400';
+        subtitle.textContent = '오염이 너무 심했네요. 다시 출격해 지구를 지켜주세요!';
+      }
+      document.getElementById('result-score').textContent = score.toLocaleString();
+      document.getElementById('result-kills').textContent = kills;
+      document.getElementById('result-diff').textContent = diff.name;
+      resultScreen.classList.remove('hidden');
+    }
+
+    function updateHUD() {
+      if (!player) return;
+      playerHpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+      playerHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      scoreText.textContent = score.toLocaleString();
+      waveText.textContent = boss ? 'BOSS전!' : `${Math.min(kills, diff.waveKills)} / ${diff.waveKills}`;
+
+      if (boss) {
+        bossHpBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+        bossPhaseText.textContent = boss.phase === 1 ? '1페이즈' : '2페이즈 (심각!)';
+      }
+
+      cdQOverlay.style.transform = `scaleY(${Math.max(0, player.beamCd / player.beamMaxCd)})`;
+      cdQText.textContent = player.beamCd > 0 ? `${player.beamCd.toFixed(1)}초` : '준비 완료';
+
+      cdWOverlay.style.transform = `scaleY(${Math.max(0, player.shieldCd / player.shieldMaxCd)})`;
+      cdWText.textContent = player.shieldCd > 0 ? `${player.shieldCd.toFixed(1)}초` : '준비 완료';
+
+      const ultPct = Math.min(100, Math.floor(player.ultCharge));
+      ultHudBar.style.width = `${ultPct}%`;
+      ultHudPct.textContent = `${ultPct}%`;
+      ultFillBg.style.transform = `scaleY(${ultPct / 100})`;
+      if (ultPct >= 100) {
+        ultPctText.textContent = '발동 가능! [E]';
+        btnSkillE.classList.add('ult-ready');
+      } else {
+        ultPctText.textContent = `${ultPct}%`;
+        btnSkillE.classList.remove('ult-ready');
+      }
+    }
+
+    const projVec = new THREE.Vector3();
+    function updateEnemyLabel(enemy) {
+      projVec.copy(enemy.mesh.position);
+      projVec.y += 2.1;
+      projVec.project(camera);
+      if (projVec.z > 1 || projVec.z < -1) {
+        enemy.labelEl.style.display = 'none';
+        return;
+      }
+      enemy.labelEl.style.display = 'block';
+      enemy.labelEl.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+      enemy.labelEl.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+
+      // Dynamic Sky Transition (Polluted <-> Bright)
+      const progressRatio = player ? Math.min(1, kills / diff.waveKills) * 0.55 : 0;
+      const targetBright = greenSkyTimer > 0 ? 1.0 : progressRatio;
+      if (greenSkyTimer > 0 && greenSkyTimer < 900) greenSkyTimer -= dt;
+      currentSkyColor.copy(pollutedSkyColor).lerp(brightSkyColor, targetBright);
+      scene.background = currentSkyColor;
+      scene.fog.color.copy(currentSkyColor);
+
+      // Scroll Ocean Grid & Air Particles
+      const worldSpeed = gameState === 'playing' ? 56 : 24;
+      oceanGrid1.position.z += worldSpeed * dt;
+      oceanGrid2.position.z += worldSpeed * dt;
+      if (oceanGrid1.position.z > 110) oceanGrid1.position.z -= 440;
+      if (oceanGrid2.position.z > 110) oceanGrid2.position.z -= 440;
+
+      const sPos = airParticles.geometry.attributes.position.array;
+      for (let i = 0; i < particleCount; i++) {
+        sPos[i * 3 + 2] += worldSpeed * 1.5 * dt;
+        if (sPos[i * 3 + 2] > 18) sPos[i * 3 + 2] = -190;
+      }
+      airParticles.geometry.attributes.position.needsUpdate = true;
+
+      const thruster = playerJet.getObjectByName('thruster');
+      if (thruster) thruster.scale.set(1, 0.85 + Math.random() * 0.55, 1);
+
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+        camera.position.set(
+          BASE_CAM_POS.x + (Math.random() - 0.5) * shakePower,
+          BASE_CAM_POS.y + (Math.random() - 0.5) * shakePower,
+          BASE_CAM_POS.z
+        );
+      } else {
+        camera.position.lerp(BASE_CAM_POS, Math.min(1, dt * 8));
+      }
+
+      if (shockwaveTimer > 0) {
+        shockwaveTimer -= dt;
+        const progress = 1 - shockwaveTimer / 0.9;
+        shockwaveMesh.scale.setScalar(1 + progress * 48);
+        shockwaveMesh.material.opacity = Math.max(0, 1 - progress);
+        if (shockwaveTimer <= 0) shockwaveMesh.visible = false;
+      }
+
+      if (gameState === 'playing' && player) {
+        if (player.invuln > 0) player.invuln -= dt;
+        if (player.beamCd > 0) player.beamCd = Math.max(0, player.beamCd - dt);
+        if (player.beamActive > 0) player.beamActive = Math.max(0, player.beamActive - dt);
+        if (player.shieldCd > 0) player.shieldCd = Math.max(0, player.shieldCd - dt);
+        if (player.shieldActive > 0) player.shieldActive = Math.max(0, player.shieldActive - dt);
+
+        const beamObj = playerJet.getObjectByName('beam');
+        if (beamObj) beamObj.visible = player.beamActive > 0;
+        const shieldObj = playerJet.getObjectByName('shield');
+        if (shieldObj) {
+          shieldObj.visible = player.shieldActive > 0;
+          shieldObj.rotation.y += dt * 3;
+        }
+        playerJet.visible = !(player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0);
+
+        // Arrow Key Movement + Smooth Banking Tilt
+        let dx = 0, dy = 0;
+        if (keys['ArrowLeft']) dx -= 1;
+        if (keys['ArrowRight']) dx += 1;
+        if (keys['ArrowUp']) dy += 1;
+        if (keys['ArrowDown']) dy -= 1;
+
+        player.x = Math.max(-13, Math.min(13, player.x + dx * 21 * dt));
+        player.y = Math.max(-7.5, Math.min(7.5, player.y + dy * 16 * dt));
+        playerJet.position.set(player.x, player.y, player.z);
+        playerJet.rotation.z += (-dx * 0.55 - playerJet.rotation.z) * Math.min(1, dt * 12);
+        playerJet.rotation.x += (dy * 0.28 - playerJet.rotation.x) * Math.min(1, dt * 12);
+
+        // Firing (Space or Auto-Fire)
+        player.fireCd -= dt;
+        if ((autoFire || keys['Space']) && player.fireCd <= 0) {
+          player.fireCd = 0.12;
+          const bGeo = new THREE.BoxGeometry(0.24, 0.24, 2.3);
+          const bMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+          [-0.95, 0.95].forEach(offset => {
+            const bm = new THREE.Mesh(bGeo, bMat);
+            bm.position.set(player.x + offset, player.y, player.z - 1.8);
+            scene.add(bm);
+            bullets.push({ mesh: bm, dmg: 16 });
+          });
+          sfx.shoot();
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          bullets[i].mesh.position.z -= 115 * dt;
+          if (bullets[i].mesh.position.z < -110) {
+            scene.remove(bullets[i].mesh);
+            bullets.splice(i, 1);
+          }
+        }
+
+        // Recycling Beam [Q] Damage
+        if (player.beamActive > 0) {
+          enemies.forEach(e => {
+            if (Math.abs(e.mesh.position.x - player.x) < 3.0 && Math.abs(e.mesh.position.y - player.y) < 3.2) {
+              e.hp -= 400 * dt;
+            }
+          });
+          if (boss && Math.abs(boss.mesh.position.x - player.x) < 6.5 && Math.abs(boss.mesh.position.y - player.y) < 6.5) {
+            boss.hp -= 340 * dt;
+            if (boss.hp <= 0) handleBossDefeated();
+          }
+        }
+
+        if (!bossSpawned) {
+          if (kills >= diff.waveKills) triggerBossEntrance();
+          else {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+              spawnTimer = diff.spawnInterval;
+              spawnEnemy();
+            }
+          }
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          e.wobble += dt * 3;
+          e.mesh.position.z += e.vz * dt;
+          e.mesh.position.x += Math.sin(e.wobble) * 2.4 * dt;
+          e.mesh.rotation.x += dt * 1.7;
+          e.mesh.rotation.y += dt * 2.1;
+          updateEnemyLabel(e);
+
+          e.fireCd -= dt;
+          if (e.fireCd <= 0 && e.mesh.position.z > -75 && e.mesh.position.z < -10) {
+            e.fireCd = currentDiffKey === 'extreme' ? 0.95 : 1.75;
+            const ebMesh = new THREE.Mesh(
+              new THREE.SphereGeometry(0.45, 8, 8),
+              new THREE.MeshBasicMaterial({ color: 0xf97316 })
+            );
+            ebMesh.position.copy(e.mesh.position);
+            scene.add(ebMesh);
+            const dir = new THREE.Vector3().subVectors(playerJet.position, e.mesh.position).normalize();
+            enemyBullets.push({ mesh: ebMesh, vel: dir.multiplyScalar(diff.bulletSpeed) });
+          }
+
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            if (bullets[j].mesh.position.distanceTo(e.mesh.position) < e.radius + 0.85) {
+              e.hp -= bullets[j].dmg;
+              scene.remove(bullets[j].mesh);
+              bullets.splice(j, 1);
+            }
+          }
+
+          if (e.mesh.position.distanceTo(playerJet.position) < e.radius + 1.2) {
+            damagePlayer(18);
+            e.hp = 0;
+          }
+
+          if (e.hp <= 0) {
+            sfx.explode();
+            spawnExplosion(e.mesh.position, 0x4ade80, 12);
+            scene.remove(e.mesh);
+            if (e.labelEl) e.labelEl.remove();
+            enemies.splice(i, 1);
+            score += e.score;
+            kills++;
+            player.ultCharge = Math.min(100, player.ultCharge + 8);
+            continue;
+          }
+
+          if (e.mesh.position.z > 18) {
+            scene.remove(e.mesh);
+            if (e.labelEl) e.labelEl.remove();
+            enemies.splice(i, 1);
+          }
+        }
+
+        if (boss) {
+          boss.mesh.position.y += (1.5 - boss.mesh.position.y) * Math.min(1, dt * 2.5);
+          const moveSpd = boss.phase === 1 ? 8 : 13.5;
+          boss.mesh.position.x += boss.moveDir * moveSpd * dt;
+          if (boss.mesh.position.x > 11) boss.moveDir = -1;
+          if (boss.mesh.position.x < -11) boss.moveDir = 1;
+
+          const r1 = boss.mesh.getObjectByName('ring1');
+          const r2 = boss.mesh.getObjectByName('ring2');
+          if (r1) r1.rotation.z += dt * (boss.phase === 2 ? 3.2 : 1.5);
+          if (r2) r2.rotation.y += dt * (boss.phase === 2 ? 3.8 : 1.8);
+
+          if (boss.hp <= boss.maxHp * 0.5 && boss.phase === 1) {
+            boss.phase = 2;
+            triggerFlash();
+            addShake(0.45, 0.55);
+          }
+
+          boss.fireCd -= dt;
+          if (boss.fireCd <= 0) {
+            boss.fireCd = boss.phase === 2 ? diff.bossFireRate * 0.72 : diff.bossFireRate;
+            boss.patternIdx = (boss.patternIdx + 1) % 2;
+            const ebGeo = new THREE.SphereGeometry(0.55, 8, 8);
+            const ebMat = new THREE.MeshBasicMaterial({ color: boss.phase === 2 ? 0xef4444 : 0xf97316 });
+            const count = diff.bossBulletCount + (boss.phase === 2 ? 4 : 0);
+            for (let k = 0; k < count; k++) {
+              const ebMesh = new THREE.Mesh(ebGeo, ebMat);
+              ebMesh.position.copy(boss.mesh.position);
+              scene.add(ebMesh);
+              const spread = (k - (count - 1) / 2) * (boss.patternIdx === 0 ? 0.14 : 0.09);
+              const dir = new THREE.Vector3(Math.sin(spread), (Math.random() - 0.5) * 0.18, Math.cos(spread)).normalize();
+              enemyBullets.push({ mesh: ebMesh, vel: dir.multiplyScalar(diff.bulletSpeed * 1.05) });
+            }
+          }
+
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            if (bullets[j].mesh.position.distanceTo(boss.mesh.position) < boss.radius) {
+              boss.hp -= bullets[j].dmg;
+              score += 12;
+              player.ultCharge = Math.min(100, player.ultCharge + 0.65);
+              spawnExplosion(bullets[j].mesh.position, 0x4ade80, 2);
+              scene.remove(bullets[j].mesh);
+              bullets.splice(j, 1);
+              if (boss.hp <= 0) {
+                handleBossDefeated();
+                break;
+              }
+            }
+          }
+        }
+
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const b = enemyBullets[i];
+          b.mesh.position.addScaledVector(b.vel, dt);
+
+          if (player.shieldActive > 0 && b.mesh.position.distanceTo(playerJet.position) < 3.6) {
+            spawnExplosion(b.mesh.position, 0x4ade80, 4);
+            scene.remove(b.mesh);
+            enemyBullets.splice(i, 1);
+            continue;
+          }
+          if (b.mesh.position.distanceTo(playerJet.position) < 1.35) {
+            damagePlayer(currentDiffKey === 'extreme' ? 18 : 12);
+            scene.remove(b.mesh);
+            enemyBullets.splice(i, 1);
+            continue;
+          }
+          if (b.mesh.position.z > 20 || b.mesh.position.z < -120) {
+            scene.remove(b.mesh);
+            enemyBullets.splice(i, 1);
+          }
+        }
+
+        updateHUD();
+      }
+
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        const p = explosions[i];
+        p.life -= dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          explosions.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => startGame(btn.dataset.diff));
+    });
+
+    document.getElementById('retry-btn').addEventListener('click', () => startGame(currentDiffKey));
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      clearAllEntities();
+      resultScreen.classList.add('hidden');
+      hudTop.classList.add('hidden');
+      bossHpContainer.classList.add('hidden');
+      startScreen.classList.remove('hidden');
+      gameState = 'menu';
+    });
+
+    document.getElementById('autofire-btn').addEventListener('click', () => {
+      autoFire = !autoFire;
+      document.getElementById('autofire-state').textContent = autoFire ? 'ON' : 'OFF';
+    });
+
+    document.getElementById('mute-btn').addEventListener('click', () => {
+      isMuted = !isMuted;
+      document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    btnSkillQ.addEventListener('click', activateBeam);
+    btnSkillW.addEventListener('click', activateShield);
+    btnSkillE.addEventListener('click', activateUltimate);
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Space') {
+        e.preventDefault();
+      }
+      if (e.code === 'KeyQ') activateBeam();
+      if (e.code === 'KeyW') activateShield();
+      if (e.code === 'KeyE') activateUltimate();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    window.onload = function () {
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+<script src="../vpad.js" data-vpad='{"stick": "arrows", "buttons": [{"label": "공격<br><small>Space</small>", "code": "Space"}, {"label": "재활용빔<br><small>Q</small>", "code": "KeyQ"}, {"label": "쉴드<br><small>W</small>", "code": "KeyW"}, {"label": "궁극기<br><small>E</small>", "code": "KeyE"}]}'></script>
+</body>
+</html>

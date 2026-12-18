@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>유기범을 잡아라!</title>
+    <meta name="claude:search" content="A top-down 2D park chase game. Pick up an abandoned chocolate-brown puppy, catch the fleeing culprit who abandoned it, then escort them to the police station. Move with WASD, sprint with Shift, right-click to pick up the dog. Features stamina, a realistic grass park with trees and a pond, and a minimap. Similar to simple top-down arcade chase games.">
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <!-- 한글 친화적인 둥근 폰트 (Jua) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #2d4c2b;
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI 오버레이 애니메이션 */
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .toast-anim {
+            animation: toastPop 2.4s ease-in-out forwards;
+        }
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translate(-50%, 15px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            85% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -10px); }
+        }
+
+        /* 커스텀 버튼 스타일 */
+        .game-btn {
+            background: linear-gradient(180deg, #ffbe55 0%, #f59e0b 100%);
+            border: 3px solid #78350f;
+            box-shadow: 0 6px 0 #78350f, 0 10px 20px rgba(0,0,0,0.25);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .game-btn:hover {
+            filter: brightness(1.05);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #78350f, 0 12px 24px rgba(0,0,0,0.3);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #78350f, 0 4px 10px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- 메인 게임 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD: 플레이 중에만 표시 -->
+    <div id="hud" class="hidden pointer-events-none fixed inset-0 z-10 p-4 flex flex-col justify-between">
+        <!-- 상단 영역: 미니맵은 캔버스 내부 왼쪽 위에 깔끔하게 직접 그립니다 -->
+        <div class="w-full flex justify-end items-start">
+            <!-- 오른쪽 위: 경과 시간 및 목표 안내 -->
+            <div class="bg-[#fff8e7]/95 border-4 border-[#78350f] rounded-2xl px-5 py-3 shadow-lg text-[#451a03] flex flex-col items-end gap-1 max-w-xs sm:max-w-sm">
+                <div class="flex items-center gap-2 text-lg sm:text-xl">
+                    <span class="inline-block w-3 h-3 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span>경과 시간:</span>
+                    <span id="timerText" class="font-mono font-bold text-[#b45309] min-w-[60px] text-right">00:00</span>
+                </div>
+                <div id="objectiveText" class="text-base sm:text-lg px-3 py-1 rounded-xl bg-amber-100 border-2 border-amber-400 text-[#92400e]">
+                    1단계: 강아지를 안아주세요 (우클릭)
+                </div>
+                <div class="text-xs text-[#78350f]/80 mt-0.5">
+                    WASD 이동 · Shift 달리기 · 우클릭 안기/내려놓기
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 영역: 스태미나 바 -->
+        <div class="w-full flex flex-col items-center pb-2">
+            <div class="bg-[#fff8e7]/95 border-4 border-[#78350f] rounded-full px-4 py-2 shadow-lg flex items-center gap-3 w-64 sm:w-80">
+                <span class="text-sm sm:text-base text-[#451a03] whitespace-nowrap">⚡ 스태미나</span>
+                <div class="flex-1 h-4 bg-[#e5d5b7] rounded-full overflow-hidden border-2 border-[#78350f]/40">
+                    <div id="staminaBar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-500 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 안내 토스트 메시지 컨테이너 -->
+    <div id="toastContainer" class="pointer-events-none fixed bottom-24 left-1/2 z-30 w-full flex justify-center"></div>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+        <div class="fade-in bg-[#fff8e7] border-[5px] border-[#78350f] rounded-3xl p-6 sm:p-10 max-w-md w-full text-center shadow-2xl">
+            <div class="text-5xl mb-2">🐶</div>
+            <h1 class="text-4xl sm:text-5xl text-[#451a03] mb-2 tracking-wide">유기범을 잡아라!</h1>
+            <p class="text-[#78350f] text-base sm:text-lg mb-6">
+                공원에 강아지를 버리고 달아난 범인이 있어요!<br>강아지를 증거로 안고<br>
+                유기범을 잡아 경찰서까지 데려가세요!
+            </p>
+
+            <!-- 조작법 안내 카드 -->
+            <div class="bg-[#fef3c7] border-2 border-[#d97706] rounded-2xl p-4 mb-6 text-left text-[#451a03] space-y-2 text-sm sm:text-base">
+                <div class="flex items-center justify-between">
+                    <span class="bg-white border-2 border-[#78350f] rounded-lg px-2 py-0.5 font-bold">WASD / 방향키</span>
+                    <span>캐릭터 이동</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="bg-white border-2 border-[#78350f] rounded-lg px-2 py-0.5 font-bold">Shift</span>
+                    <span>빠르게 달리기 (스태미나 소모)</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="bg-white border-2 border-[#78350f] rounded-lg px-2 py-0.5 font-bold">마우스 우클릭</span>
+                    <span>강아지 안기 / 내려놓기</span>
+                </div>
+            </div>
+
+            <button id="startBtn" class="game-btn w-full py-3.5 rounded-2xl text-2xl text-[#451a03] cursor-pointer">
+                게임 시작
+            </button>
+        </div>
+    </div>
+
+    <!-- 클리어 화면 오버레이 -->
+    <div id="clearScreen" class="hidden fixed inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div class="fade-in bg-[#fff8e7] border-[5px] border-[#78350f] rounded-3xl p-6 sm:p-10 max-w-md w-full text-center shadow-2xl">
+            <div class="text-5xl mb-2">🚔🐶⚖️</div>
+            <h2 class="text-3xl sm:text-4xl text-[#451a03] mb-2">유기범 검거 완료!</h2>
+            <p class="text-[#78350f] text-base sm:text-lg mb-5">
+                “동물 유기는 명백한 범죄입니다. 엄중히 처벌하겠습니다.”<br>
+                초코는 무사히 구조되어 안전하게 보호받게 되었습니다.
+            </p>
+            <div class="bg-[#fef3c7] border-2 border-[#d97706] rounded-2xl py-3 px-4 mb-6 inline-block">
+                <span class="text-[#78350f] text-base">걸린 시간: </span>
+                <span id="finalTimeText" class="text-2xl text-[#b45309] font-bold">00:00</span>
+            </div>
+            <button id="restartBtn" class="game-btn w-full py-3.5 rounded-2xl text-2xl text-[#451a03] cursor-pointer">
+                다시 하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         *  강아지 주인 찾기 - 2D 탑다운 웹 게임
+         * ==========================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 요소 참조
+        const startScreen = document.getElementById('startScreen');
+        const clearScreen = document.getElementById('clearScreen');
+        const hud = document.getElementById('hud');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const timerText = document.getElementById('timerText');
+        const finalTimeText = document.getElementById('finalTimeText');
+        const objectiveText = document.getElementById('objectiveText');
+        const staminaBar = document.getElementById('staminaBar');
+        const toastContainer = document.getElementById('toastContainer');
+
+        // 월드 크기
+        const WORLD_WIDTH = 2400;
+        const WORLD_HEIGHT = 1800;
+
+        // 게임 상태
+        let gameState = 'START'; // 'START', 'PLAYING', 'CLEAR'
+        let elapsedTime = 0;
+        let lastTimestamp = 0;
+        let toastCooldown = 0;
+
+        // 입력 상태
+        const keys = {};
+
+        // 카메라
+        const camera = { x: 0, y: 0 };
+
+        // 플레이어 객체
+        const player = {
+            x: 350,
+            y: 1450,
+            radius: 20,
+            baseSpeed: 230,
+            sprintSpeed: 390,
+            dirX: 0,
+            dirY: 1,
+            stamina: 100,
+            maxStamina: 100,
+            isSprinting: false,
+            exhausted: false,
+            carryingDog: false,
+            walkCycle: 0
+        };
+
+        // 버려진 강아지 객체
+        const dog = {
+            x: 780,
+            y: 1220,
+            radius: 15,
+            tailWag: 0
+        };
+
+        // 도망치는 주인 객체
+        const owner = {
+            x: 1950,
+            y: 420,
+            radius: 20,
+            speed: 195,
+            fleeSpeed: 305,
+            vx: 0,
+            vy: 0,
+            dirX: -1,
+            dirY: 0,
+            state: 'IDLE', // 'IDLE', 'FLEE'
+            wanderTimer: 0,
+            wanderAngle: 0,
+            bubbleText: '',
+            bubbleTimer: 0,
+            walkCycle: 0,
+            stuckTimer: 0,
+            lastX: 1950,
+            lastY: 420
+        };
+
+        // 현실감용 추가 상태
+        Object.assign(player, { vx: 0, vy: 0 });
+        Object.assign(owner, { stamina: 100, tired: false, reaction: 0 });
+        Object.assign(dog, { face: 1, walk: 0, wanderT: 0, wa: 0, moving: false, hx: dog.x, hy: dog.y });
+        const dust = [];
+        const POLICE_GOAL = { x: 1325, y: 1668, r: 80 };
+        function spawnDust(x, y) {
+            dust.push({ x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 18, life: 0.55, max: 0.55 });
+        }
+        function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+        // 장애물 (건물, 나무, 벤치, 연못)
+        const obstacles = [
+            // --- 건물 (동네 구역) ---
+            { type: 'building', x: 160, y: 160, w: 320, h: 200, color: '#e07a5f', roof: '#c85a3f', label: '빵집' },
+            { type: 'building', x: 580, y: 140, w: 260, h: 180, color: '#f2cc8f', roof: '#d4a359', label: '카페' },
+            { type: 'building', x: 1850, y: 150, w: 340, h: 210, color: '#81b29a', roof: '#5a8f76', label: '도서관' },
+            { type: 'building', x: 1900, y: 1280, w: 300, h: 220, color: '#98c1d9', roof: '#6b9ab8', label: '동물병원' },
+            { type: 'building', x: 180, y: 900, w: 240, h: 240, color: '#e5989b', roof: '#c47175', label: '꽃집' },
+            { type: 'building', x: 1190, y: 1440, w: 270, h: 190, color: '#9db4d6', roof: '#2f4a7a', label: '경찰서' },
+
+            // --- 중앙 연못 ---
+            { type: 'pond', x: 1020, y: 740, w: 360, h: 240 },
+
+            // --- 벤치 ---
+            { type: 'bench', x: 960, y: 660, w: 90, h: 28 },
+            { type: 'bench', x: 1350, y: 660, w: 90, h: 28 },
+            { type: 'bench', x: 1050, y: 1040, w: 90, h: 28 },
+            { type: 'bench', x: 1320, y: 1040, w: 90, h: 28 },
+            { type: 'bench', x: 640, y: 1320, w: 28, h: 90 },
+            { type: 'bench', x: 1680, y: 800, w: 28, h: 90 },
+
+            // --- 나무 (원형 충돌체) ---
+            { type: 'tree', x: 130, y: 550, r: 42 },
+            { type: 'tree', x: 420, y: 520, r: 38 },
+            { type: 'tree', x: 760, y: 490, r: 45 },
+            { type: 'tree', x: 1050, y: 310, r: 40 },
+            { type: 'tree', x: 1360, y: 270, r: 44 },
+            { type: 'tree', x: 1630, y: 340, r: 39 },
+            { type: 'tree', x: 1620, y: 560, r: 42 },
+            { type: 'tree', x: 2180, y: 620, r: 45 },
+            { type: 'tree', x: 2150, y: 950, r: 40 },
+            { type: 'tree', x: 1680, y: 1120, r: 44 },
+            { type: 'tree', x: 1520, y: 1420, r: 46 },
+            { type: 'tree', x: 1140, y: 1490, r: 42 },
+            { type: 'tree', x: 840, y: 1520, r: 38 },
+            { type: 'tree', x: 520, y: 1100, r: 40 },
+            { type: 'tree', x: 660, y: 760, r: 38 },
+            { type: 'tree', x: 140, y: 1340, r: 45 },
+            { type: 'tree', x: 300, y: 1650, r: 40 }
+        ];
+
+        { const R = mulberry32(11);
+          for (const o of obstacles) if (o.type === 'tree') {
+              o.blobs = Array.from({ length: 7 }, (_, i) => ({ dx: (R() - 0.5) * 1.1, dy: (R() - 0.5) * 0.8, s: 0.5 + R() * 0.32 }));
+              o.blobs.sort((a, b) => b.dy - a.dy);
+          } }
+
+        // 바닥 길(산책로) 정의 (충돌 없음, 시각적 배경)
+        const paths = [
+            { x: 0, y: 400, w: WORLD_WIDTH, h: 110 }, // 위쪽 가로 도로
+            { x: 0, y: 1200, w: WORLD_WIDTH, h: 100 }, // 아래쪽 가로 도로
+            { x: 500, y: 0, w: 100, h: WORLD_HEIGHT }, // 왼쪽 세로 도로
+            { x: 1750, y: 0, w: 100, h: WORLD_HEIGHT }, // 오른쪽 세로 도로
+            { x: 930, y: 640, w: 540, h: 440 } // 연못 주변 산책 광장
+        ];
+
+        // 장식용 꽃 좌표 미리 생성
+        const flowers = [];
+        for (let i = 0; i < 85; i++) {
+            flowers.push({
+                x: 80 + Math.random() * (WORLD_WIDTH - 160),
+                y: 80 + Math.random() * (WORLD_HEIGHT - 160),
+                color: ['#fde047', '#f472b6', '#ffffff', '#fb923c'][i % 4],
+                size: 4 + Math.random() * 3
+            });
+        }
+
+        // 화면 크기 조정
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 토스트 메시지 띄우기
+        function showToast(message, bgClass = 'bg-amber-600') {
+            const el = document.createElement('div');
+            el.className = `toast-anim ${bgClass} text-white px-6 py-2.5 rounded-full border-2 border-white shadow-xl text-base sm:text-lg whitespace-nowrap`;
+            el.textContent = message;
+            toastContainer.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 2400);
+        }
+
+        // 시간 포맷 (MM:SS)
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // 게임 초기화
+        function resetGame() {
+            elapsedTime = 0;
+            toastCooldown = 0;
+
+            player.x = 340;
+            player.y = 1480;
+            player.dirX = 0;
+            player.dirY = -1;
+            player.stamina = 100;
+            player.exhausted = false;
+            player.carryingDog = false;
+            player.isSprinting = false;
+
+            dog.x = 820;
+            dog.y = 1250;
+            dog.hx = dog.x; dog.hy = dog.y; dog.moving = false;
+            player.vx = 0; player.vy = 0;
+            owner.stamina = 100; owner.tired = false; owner.reaction = 0;
+            dust.length = 0;
+
+            owner.x = 1950;
+            owner.y = 450;
+            owner.state = 'IDLE';
+            owner.vx = 0;
+            owner.vy = 0;
+            owner.bubbleText = '';
+            owner.bubbleTimer = 0;
+            owner.stuckTimer = 0;
+            owner.lastX = owner.x;
+            owner.lastY = owner.y;
+
+            updateObjectiveUI();
+            timerText.textContent = '00:00';
+            staminaBar.style.width = '100%';
+            toastContainer.innerHTML = '';
+        }
+
+        // 목표 UI 업데이트
+        function updateObjectiveUI() {
+            if (owner.state === 'CUSTODY') {
+                objectiveText.textContent = '3단계: 유기범을 경찰서로 데려가세요!';
+                objectiveText.className = 'text-base sm:text-lg px-3 py-1 rounded-xl bg-sky-100 border-2 border-sky-400 text-sky-800';
+            } else if (player.carryingDog) {
+                objectiveText.textContent = '2단계: 유기범을 잡으세요!';
+                objectiveText.className = 'text-base sm:text-lg px-3 py-1 rounded-xl bg-rose-100 border-2 border-rose-400 text-rose-800';
+            } else {
+                objectiveText.textContent = '1단계: 강아지를 안아주세요 (우클릭)';
+                objectiveText.className = 'text-base sm:text-lg px-3 py-1 rounded-xl bg-amber-100 border-2 border-amber-400 text-[#92400e]';
+            }
+        }
+
+        // 원형-사각형 충돌 보정
+        function resolveCircleRect(entity, rect) {
+            const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+            const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+            const dx = entity.x - closestX;
+            const dy = entity.y - closestY;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < entity.radius * entity.radius) {
+                const dist = Math.sqrt(distSq);
+                if (dist > 0.0001) {
+                    const overlap = entity.radius - dist;
+                    entity.x += (dx / dist) * overlap;
+                    entity.y += (dy / dist) * overlap;
+                } else {
+                    entity.y -= entity.radius;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // 원형-원형 충돌 보정
+        function resolveCircleCircle(entity, cx, cy, cr) {
+            const dx = entity.x - cx;
+            const dy = entity.y - cy;
+            const minDist = entity.radius + cr;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq) || 0.0001;
+                const overlap = minDist - dist;
+                entity.x += (dx / dist) * overlap;
+                entity.y += (dy / dist) * overlap;
+                return true;
+            }
+            return false;
+        }
+
+        // 월드 경계 및 모든 장애물 충돌 해결
+        function resolveWorldCollisions(entity) {
+            // 맵 바깥 경계
+            const margin = entity.radius + 16;
+            if (entity.x < margin) entity.x = margin;
+            if (entity.x > WORLD_WIDTH - margin) entity.x = WORLD_WIDTH - margin;
+            if (entity.y < margin) entity.y = margin;
+            if (entity.y > WORLD_HEIGHT - margin) entity.y = WORLD_HEIGHT - margin;
+
+            // 장애물
+            for (const obs of obstacles) {
+                if (obs.type === 'tree') {
+                    resolveCircleCircle(entity, obs.x, obs.y, obs.r * 0.55); // 나무 기둥 기준
+                } else {
+                    resolveCircleRect(entity, obs);
+                }
+            }
+        }
+
+        // 특정 좌표가 장애물에 막혀있는지 빠르게 검사 (AI 회피용)
+        function isPointBlocked(x, y, r) {
+            const margin = r + 24;
+            if (x < margin || x > WORLD_WIDTH - margin || y < margin || y > WORLD_HEIGHT - margin) return true;
+            for (const obs of obstacles) {
+                if (obs.type === 'tree') {
+                    const dx = x - obs.x;
+                    const dy = y - obs.y;
+                    const minD = r + obs.r * 0.65;
+                    if (dx * dx + dy * dy < minD * minD) return true;
+                } else {
+                    const cx = Math.max(obs.x, Math.min(x, obs.x + obs.w));
+                    const cy = Math.max(obs.y, Math.min(y, obs.y + obs.h));
+                    const dx = x - cx;
+                    const dy = y - cy;
+                    if (dx * dx + dy * dy < r * r) return true;
+                }
+            }
+            return false;
+        }
+
+        // 주인 AI 업데이트
+        function updateOwner(dt) {
+            const dx = owner.x - player.x;
+            const dy = owner.y - player.y;
+            const distToPlayer = Math.hypot(dx, dy);
+
+            if (owner.bubbleTimer > 0) {
+                owner.bubbleTimer -= dt;
+                if (owner.bubbleTimer <= 0) owner.bubbleText = '';
+            }
+
+            // 플레이어가 가까이 오면 도망 모드 전환
+            if (distToPlayer < 390) {
+                if (owner.state !== 'FLEE') {
+                    owner.state = 'FLEE';
+                    owner.reaction = 0.55; // 놀라서 잠깐 얼어붙음
+                    owner.bubbleText = player.carryingDog ? '앗, 증거를 들고 있어! 도망쳐!' : '으악! 들켰다!';
+                    owner.bubbleTimer = 2.0;
+                }
+            } else if (distToPlayer > 560) {
+                owner.state = 'IDLE';
+            }
+
+            let targetAngle = owner.wanderAngle;
+            let currentSpeed = owner.speed;
+
+            // 체력: 도망치면 지치고, 쉬면 회복
+            if (owner.state === 'FLEE' && owner.reaction <= 0) {
+                owner.stamina = Math.max(0, owner.stamina - 20 * dt);
+                if (owner.stamina <= 0 && !owner.tired) {
+                    owner.tired = true;
+                    showToast('유기범이 지쳤어요! 지금이 기회!', 'bg-emerald-600');
+                    owner.bubbleText = '헉헉… 더는 못 뛰겠어…';
+                    owner.bubbleTimer = 2.0;
+                }
+            } else {
+                owner.stamina = Math.min(100, owner.stamina + 14 * dt);
+            }
+            if (owner.tired && owner.stamina >= 35) owner.tired = false;
+
+            if (owner.state === 'FLEE') {
+                currentSpeed = owner.tired ? 185 : owner.fleeSpeed;
+                if (owner.reaction > 0) { owner.reaction -= dt; currentSpeed = 0; }
+                // 플레이어 반대 방향
+                const baseAngle = Math.atan2(dy, dx);
+
+                // 장애물을 피하기 위해 여러 방향 후보 탐색
+                const angles = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, Math.PI];
+                let bestAngle = baseAngle;
+                let bestScore = -Infinity;
+
+                for (const offset of angles) {
+                    const a = baseAngle + offset;
+                    const lookAhead = 75;
+                    const tx = owner.x + Math.cos(a) * lookAhead;
+                    const ty = owner.y + Math.sin(a) * lookAhead;
+
+                    if (!isPointBlocked(tx, ty, owner.radius + 6)) {
+                        const nd = Math.hypot(tx - player.x, ty - player.y);
+                        // 플레이어로부터 멀어지되 맵 중앙 쪽도 살짝 선호하여 구석에 안 갇히게 함
+                        const centerPull = -Math.hypot(tx - WORLD_WIDTH / 2, ty - WORLD_HEIGHT / 2) * 0.08;
+                        const score = nd + centerPull;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestAngle = a;
+                        }
+                    }
+                }
+                targetAngle = bestAngle;
+
+                // 간헐적으로 대사 출력
+                if (owner.bubbleTimer <= 0 && Math.random() < 0.008) {
+                    const lines = ['도망쳐!', '난 아무것도 안 했어!', '잡히기 싫어!', '저리 가요!'];
+                    owner.bubbleText = lines[Math.floor(Math.random() * lines.length)];
+                    owner.bubbleTimer = 1.6;
+                }
+            } else {
+                // 평상시 천천히 배회
+                owner.wanderTimer -= dt;
+                if (owner.wanderTimer <= 0) {
+                    owner.wanderTimer = 1.2 + Math.random() * 2.0;
+                    owner.wanderAngle = Math.random() * Math.PI * 2;
+                }
+                const tx = owner.x + Math.cos(owner.wanderAngle) * 60;
+                const ty = owner.y + Math.sin(owner.wanderAngle) * 60;
+                if (isPointBlocked(tx, ty, owner.radius + 6)) {
+                    owner.wanderAngle += Math.PI * 0.65;
+                }
+                targetAngle = owner.wanderAngle;
+            }
+
+            // 관성: 속도가 서서히 붙고 줄어듦
+            const ok = Math.min(1, (currentSpeed === 0 ? 14 : 5) * dt);
+            owner.vx += (Math.cos(targetAngle) * currentSpeed - owner.vx) * ok;
+            owner.vy += (Math.sin(targetAngle) * currentSpeed - owner.vy) * ok;
+
+            owner.x += owner.vx * dt;
+            owner.y += owner.vy * dt;
+            if (owner.reaction > 0) {
+                owner.dirX = -dx / (distToPlayer || 1);
+                owner.dirY = -dy / (distToPlayer || 1);
+            } else {
+                owner.dirX = Math.cos(targetAngle);
+                owner.dirY = Math.sin(targetAngle);
+            }
+            const ospd = Math.hypot(owner.vx, owner.vy);
+            owner.walkCycle += dt * ospd * 0.045;
+            if (ospd > 250 && Math.random() < 0.5) spawnDust(owner.x, owner.y + 16);
+
+            resolveWorldCollisions(owner);
+
+            // 갇힘 방지 체크
+            const moved = Math.hypot(owner.x - owner.lastX, owner.y - owner.lastY);
+            if (moved < 25 * dt) {
+                owner.stuckTimer += dt;
+                if (owner.stuckTimer > 0.4) {
+                    owner.wanderAngle += Math.PI * 0.75;
+                    owner.stuckTimer = 0;
+                }
+            } else {
+                owner.stuckTimer = 0;
+            }
+            owner.lastX = owner.x;
+            owner.lastY = owner.y;
+        }
+
+        // 검거된 유기범: 플레이어 뒤를 따라 끌려옴
+        function updateCustody(dt) {
+            const bx = player.x - player.dirX * 52, by = player.y - player.dirY * 52;
+            const dx = bx - owner.x, dy = by - owner.y, d = Math.hypot(dx, dy);
+            if (d > 350) { owner.x = bx; owner.y = by; owner.vx = 0; owner.vy = 0; }
+            const sp = Math.min(d * 5, 300);
+            const k = Math.min(1, 8 * dt);
+            owner.vx += ((d > 4 ? dx / d * sp : 0) - owner.vx) * k;
+            owner.vy += ((d > 4 ? dy / d * sp : 0) - owner.vy) * k;
+            owner.x += owner.vx * dt;
+            owner.y += owner.vy * dt;
+            resolveWorldCollisions(owner);
+            const spd = Math.hypot(owner.vx, owner.vy);
+            owner.walkCycle += dt * spd * 0.045;
+            if (spd > 20) { owner.dirX = owner.vx / spd; owner.dirY = owner.vy / spd; }
+            if (owner.bubbleTimer > 0) {
+                owner.bubbleTimer -= dt;
+                if (owner.bubbleTimer <= 0) owner.bubbleText = '';
+            } else if (Math.random() < 0.004) {
+                const l = ['놔 줘요…', '잘못했어요…', '선처해 주세요…'];
+                owner.bubbleText = l[Math.floor(Math.random() * l.length)];
+                owner.bubbleTimer = 1.8;
+            }
+        }
+
+        // 바닥에 있는 강아지: 두리번거리며 거닐고, 사람이 가까이 오면 다가옴
+        function updateDog(dt) {
+            if (player.carryingDog) { dog.moving = false; return; }
+            const dp = Math.hypot(player.x - dog.x, player.y - dog.y);
+            let speed = 0;
+            if (dp < 190 && dp > 55) {
+                dog.wa = Math.atan2(player.y - dog.y, player.x - dog.x);
+                speed = 70;
+            } else {
+                dog.wanderT -= dt;
+                if (dog.wanderT <= 0) {
+                    dog.wanderT = 1.5 + Math.random() * 3;
+                    dog.moving = Math.random() < 0.45;
+                    dog.wa = Math.random() * Math.PI * 2;
+                    if (Math.hypot(dog.hx - dog.x, dog.hy - dog.y) > 140) dog.wa = Math.atan2(dog.hy - dog.y, dog.hx - dog.x);
+                }
+                if (dog.moving && dp > 55) speed = 32;
+            }
+            if (dp <= 55) dog.face = player.x >= dog.x ? 1 : -1;
+            dog.moving = speed > 0 || (dog.moving && dp > 190);
+            if (speed > 0) {
+                dog.x += Math.cos(dog.wa) * speed * dt;
+                dog.y += Math.sin(dog.wa) * speed * dt;
+                dog.face = Math.cos(dog.wa) >= 0 ? 1 : -1;
+                dog.walk += dt * speed * 0.28;
+                resolveWorldCollisions(dog);
+            }
+        }
+
+        // 메인 업데이트 루프
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            elapsedTime += dt;
+            timerText.textContent = formatTime(elapsedTime);
+            if (toastCooldown > 0) toastCooldown -= dt;
+
+            // 1. 플레이어 이동 입력
+            let ix = 0;
+            let iy = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+
+            const isMoving = ix !== 0 || iy !== 0;
+            const shiftPressed = keys['ShiftLeft'] || keys['ShiftRight'];
+
+            // 2. 스태미나 및 달리기 처리
+            if (isMoving && shiftPressed && !player.exhausted && player.stamina > 0) {
+                player.isSprinting = true;
+                player.stamina = Math.max(0, player.stamina - (player.carryingDog ? 40 : 32) * dt);
+                if (player.stamina <= 0) {
+                    player.exhausted = true;
+                    player.isSprinting = false;
+                    showToast('숨이 차요! 잠시 걸으며 숨을 고르세요', 'bg-rose-500');
+                }
+            } else {
+                player.isSprinting = false;
+                const recoverRate = player.exhausted ? 18 : 24;
+                player.stamina = Math.min(player.maxStamina, player.stamina + recoverRate * dt);
+                if (player.exhausted && player.stamina >= 25) {
+                    player.exhausted = false;
+                }
+            }
+
+            staminaBar.style.width = `${(player.stamina / player.maxStamina) * 100}%`;
+            if (player.exhausted) {
+                staminaBar.className = 'h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-75';
+            } else {
+                staminaBar.className = 'h-full bg-gradient-to-r from-emerald-400 to-lime-500 transition-all duration-75';
+            }
+
+            // 3. 플레이어 위치 갱신
+            let tvx = 0, tvy = 0;
+            if (isMoving) {
+                const len = Math.hypot(ix, iy);
+                ix /= len;
+                iy /= len;
+                const turn = Math.min(1, 12 * dt);
+                player.dirX += (ix - player.dirX) * turn;
+                player.dirY += (iy - player.dirY) * turn;
+                let spd = player.isSprinting ? player.sprintSpeed : player.baseSpeed;
+                if (player.carryingDog) spd *= 0.93;  // 강아지 무게
+                if (player.exhausted) spd *= 0.85;    // 지친 상태
+                tvx = ix * spd;
+                tvy = iy * spd;
+            }
+            // 관성: 출발은 서서히, 멈출 때는 조금 미끄러짐
+            const pk = Math.min(1, (isMoving ? 9 : 14) * dt);
+            player.vx += (tvx - player.vx) * pk;
+            player.vy += (tvy - player.vy) * pk;
+            player.x += player.vx * dt;
+            player.y += player.vy * dt;
+            const pspd = Math.hypot(player.vx, player.vy);
+            player.walkCycle += dt * pspd * 0.045;
+            if (pspd > 300 && Math.random() < 0.5) spawnDust(player.x, player.y + 16);
+
+            resolveWorldCollisions(player);
+
+            // 강아지 꼬리 흔들기 애니메이션
+            dog.tailWag += dt * (player.carryingDog ? 14 : 10);
+            updateDog(dt);
+            for (let i = dust.length - 1; i >= 0; i--) {
+                const d = dust[i];
+                d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt;
+                if (d.life <= 0) dust.splice(i, 1);
+            }
+
+            // 4. 주인 AI 업데이트
+            if (owner.state === 'CUSTODY') updateCustody(dt); else updateOwner(dt);
+
+            // 5. 주인과의 충돌(잡기) 판정
+            const distPlayerOwner = Math.hypot(player.x - owner.x, player.y - owner.y);
+            if (owner.state === 'CUSTODY') {
+                // 3단계: 경찰서 앞 도착 판정
+                const gd = Math.hypot(player.x - POLICE_GOAL.x, player.y - POLICE_GOAL.y);
+                const od = Math.hypot(owner.x - POLICE_GOAL.x, owner.y - POLICE_GOAL.y);
+                if (gd < POLICE_GOAL.r && od < POLICE_GOAL.r + 60) {
+                    if (player.carryingDog) {
+                        gameState = 'CLEAR';
+                        finalTimeText.textContent = formatTime(elapsedTime);
+                        hud.classList.add('hidden');
+                        clearScreen.classList.remove('hidden');
+                    } else if (toastCooldown <= 0) {
+                        showToast('강아지도 함께 데려가세요!', 'bg-rose-500');
+                        toastCooldown = 2.0;
+                    }
+                }
+            } else if (distPlayerOwner < player.radius + owner.radius + 8) {
+                if (player.carryingDog) {
+                    // 검거! 이제 경찰서로 연행
+                    owner.state = 'CUSTODY';
+                    owner.vx = 0; owner.vy = 0; owner.tired = false;
+                    owner.bubbleText = '으윽… 잡혔다!';
+                    owner.bubbleTimer = 2.0;
+                    updateObjectiveUI();
+                    showToast('유기범 검거! 경찰서로 데려가세요!', 'bg-sky-600');
+                } else {
+                    if (toastCooldown <= 0) {
+                        showToast('증거가 필요해요! 먼저 강아지를 안고 오세요!', 'bg-rose-500');
+                        toastCooldown = 2.0;
+                    }
+                    owner.bubbleText = '증거 있어? 못 잡을걸!';
+                    owner.bubbleTimer = 1.6;
+                }
+            }
+
+            // 6. 카메라 추적
+            const targetCamX = player.x - canvas.width / 2;
+            const targetCamY = player.y - canvas.height / 2;
+            const cl = Math.min(1, 6 * dt);
+            camera.x += (Math.max(0, Math.min(WORLD_WIDTH - canvas.width, targetCamX)) - camera.x) * cl;
+            camera.y += (Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, targetCamY)) - camera.y) * cl;
+        }
+
+        // ==========================================
+        //  그리기 함수들
+        // ==========================================
+
+        function drawDog(ctx, x, y, scale = 1, wag = 0, face = 1, walk = 0, moving = false, held = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale * face, scale);
+            const sw = moving ? Math.sin(walk) * 4 : 0;
+            const fur = '#6b3f24', furDark = '#4a2a16', cream = '#e7c9a0';
+
+            if (!held) {
+                ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                ctx.beginPath();
+                ctx.ellipse(2, 10, 17, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // 다리 (대각선으로 번갈아 움직임)
+            if (!held) {
+                ctx.fillStyle = furDark;
+                [[-8, 1], [-3, -1], [6, -1], [11, 1]].forEach(([lx, s]) => {
+                    ctx.beginPath();
+                    ctx.roundRect(lx - 2, 3 + sw * s * 0.25, 4, 8, 2);
+                    ctx.fill();
+                });
+            }
+            // 꼬리
+            ctx.strokeStyle = fur;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-12, -1);
+            ctx.quadraticCurveTo(-18, -7, -17 + Math.sin(wag) * 3, -11 + Math.sin(wag) * 2);
+            ctx.stroke();
+            // 몸통
+            const g = ctx.createLinearGradient(0, -8, 0, 9);
+            g.addColorStop(0, '#7d4c2d');
+            g.addColorStop(1, furDark);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(0, 1, 14, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // 가슴 털
+            ctx.fillStyle = cream;
+            ctx.beginPath();
+            ctx.ellipse(10, 4, 4, 5, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            // 머리
+            ctx.fillStyle = fur;
+            ctx.beginPath();
+            ctx.arc(11, -5 + Math.sin(walk * 2) * (moving ? 0.8 : 0), 8.5, 0, Math.PI * 2);
+            ctx.fill();
+            // 주둥이
+            ctx.fillStyle = cream;
+            ctx.beginPath();
+            ctx.ellipse(18, -2.5, 5, 3.6, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1c1917';
+            ctx.beginPath();
+            ctx.arc(22, -3.5, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+            // 눈
+            ctx.beginPath();
+            ctx.arc(14.5, -7.5, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(14.8, -8.2, 0.7, 0.7);
+            // 늘어진 귀
+            ctx.fillStyle = furDark;
+            ctx.beginPath();
+            ctx.ellipse(7.5, -5, 3.3, 6.5, 0.25 + Math.sin(walk * 2) * (moving ? 0.12 : 0), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawCharacter(ctx, x, y, dirX, dirY, color, walkCycle, isPlayer = false, speed = 0) {
+            const m = Math.min(speed / 230, 1.7);
+            const swing = Math.sin(walkCycle) * 7 * m;
+            const bob = Math.abs(Math.sin(walkCycle)) * 2.2 * m;
+            const back = dirY < -0.35;
+            const skin = '#f1c9a0';
+            const pants = isPlayer ? '#1e3a5f' : '#44403c';
+            const hair = isPlayer ? '#3b2314' : '#7a4a22';
+            const outline = '#2b1608';
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.26)';
+            ctx.beginPath();
+            ctx.ellipse(5, 17, 16, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 다리
+            ctx.fillStyle = pants;
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 2;
+            for (const s of [-1, 1]) {
+                ctx.beginPath();
+                ctx.roundRect(s * 5 - 3.5, 6 + s * swing * 0.55, 7, 11, 3);
+                ctx.fill();
+                ctx.stroke();
+            }
+            // 몸통
+            const tg = ctx.createLinearGradient(-12, 0, 12, 0);
+            tg.addColorStop(0, color);
+            tg.addColorStop(1, 'rgba(0,0,0,0.35)');
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(-12, -6 - bob, 24, 17, 7);
+            ctx.fill();
+            ctx.fillStyle = tg;
+            ctx.fill();
+            ctx.stroke();
+            // 팔 (다리와 반대로 흔들림)
+            for (const s of [-1, 1]) {
+                const ay = -4 - bob - s * swing * 0.5;
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.roundRect(s * 14.5 - 3.5, ay, 7, 11, 3.5);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = skin;
+                ctx.beginPath();
+                ctx.arc(s * 14.5, ay + 12, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // 안고 있는 강아지
+            if (isPlayer && player.carryingDog) {
+                drawDog(ctx, dirX * 8, 3 - bob, 0.78, dog.tailWag, dirX >= 0 ? 1 : -1, 0, false, true);
+            }
+            // 머리
+            ctx.fillStyle = skin;
+            ctx.strokeStyle = outline;
+            ctx.beginPath();
+            ctx.arc(0, -17 - bob, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = hair;
+            ctx.beginPath();
+            if (back) {
+                ctx.arc(0, -17 - bob, 11.4, 0, Math.PI * 2);
+            } else {
+                ctx.arc(0, -19 - bob, 11.4, Math.PI * 1.02, Math.PI * 1.98);
+            }
+            ctx.fill();
+            if (!back) {
+                ctx.fillStyle = '#1f2937';
+                ctx.beginPath();
+                ctx.arc(-4 + dirX * 2.5, -15.5 - bob + dirY * 1.5, 1.8, 0, Math.PI * 2);
+                ctx.arc(4 + dirX * 2.5, -15.5 - bob + dirY * 1.5, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                if (!isPlayer && owner.state === 'FLEE') { // 놀란 입
+                    ctx.beginPath();
+                    ctx.ellipse(dirX * 2.5, -9.5 - bob, 2, 2.6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            // 플레이어 모자
+            if (isPlayer) {
+                ctx.fillStyle = '#1d4ed8';
+                ctx.beginPath();
+                ctx.arc(0, -20 - bob, 11.6, Math.PI, Math.PI * 2);
+                ctx.fill();
+                if (!back) {
+                    ctx.beginPath();
+                    ctx.ellipse(dirX * 8, -19 - bob + dirY * 3, 8, 3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            // 지친 주인의 땀방울
+            if (!isPlayer && owner.tired) {
+                ctx.fillStyle = '#7dd3fc';
+                ctx.beginPath();
+                ctx.ellipse(13, -22 - bob + Math.sin(walkCycle * 2) * 2, 2, 3, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawSpeechBubble(ctx, x, y, text) {
+            ctx.save();
+            ctx.font = 'bold 15px Jua, sans-serif';
+            const padX = 12;
+            const textW = ctx.measureText(text).width;
+            const bw = textW + padX * 2;
+            const bh = 30;
+            const bx = x - bw / 2;
+            const by = y - 68;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            // 말풍선 꼬리
+            ctx.beginPath();
+            ctx.moveTo(x - 6, by + bh);
+            ctx.lineTo(x, by + bh + 8);
+            ctx.lineTo(x + 6, by + bh);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#451a03';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, by + bh / 2 + 1);
+            ctx.restore();
+        }
+
+        // 배경(잔디·길)은 한 번만 그려서 재사용
+        const bg = document.createElement('canvas');
+        bg.width = WORLD_WIDTH;
+        bg.height = WORLD_HEIGHT;
+
+        function buildBackground() {
+            const b = bg.getContext('2d');
+            const R = mulberry32(7);
+            const g = b.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
+            g.addColorStop(0, '#6aa940');
+            g.addColorStop(1, '#5a9438');
+            b.fillStyle = g;
+            b.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+            // 잔디 명암 얼룩
+            for (let i = 0; i < 240; i++) {
+                const x = R() * WORLD_WIDTH, y = R() * WORLD_HEIGHT, r = 50 + R() * 120;
+                const c = R() < 0.5 ? '255,255,150' : '15,60,15';
+                const p = b.createRadialGradient(x, y, 0, x, y, r);
+                p.addColorStop(0, `rgba(${c},0.08)`);
+                p.addColorStop(1, `rgba(${c},0)`);
+                b.fillStyle = p;
+                b.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            // 잔디 잎
+            b.lineWidth = 1.2;
+            b.lineCap = 'round';
+            for (let i = 0; i < 16000; i++) {
+                const x = R() * WORLD_WIDTH, y = R() * WORLD_HEIGHT, h = 4 + R() * 7;
+                b.strokeStyle = R() < 0.5 ? 'rgba(35,95,28,0.5)' : 'rgba(160,215,95,0.45)';
+                b.beginPath();
+                b.moveTo(x, y);
+                b.lineTo(x + (R() - 0.5) * 4, y - h);
+                b.stroke();
+            }
+            // 산책길: 가장자리 → 바닥 → 자갈 알갱이
+            b.fillStyle = '#a89368';
+            for (const p of paths) b.fillRect(p.x - 5, p.y - 5, p.w + 10, p.h + 10);
+            b.fillStyle = '#d2bd96';
+            for (const p of paths) b.fillRect(p.x, p.y, p.w, p.h);
+            for (const p of paths) {
+                for (let i = 0; i < p.w * p.h / 55; i++) {
+                    b.fillStyle = R() < 0.5 ? 'rgba(110,85,50,0.35)' : 'rgba(255,248,225,0.4)';
+                    const s = 1.2 + R() * 2;
+                    b.fillRect(p.x + R() * p.w, p.y + R() * p.h, s, s);
+                }
+            }
+            // 들꽃
+            for (const f of flowers) {
+                b.strokeStyle = '#2f6b2a';
+                b.lineWidth = 1.5;
+                b.beginPath();
+                b.moveTo(f.x, f.y + f.size * 2.2);
+                b.lineTo(f.x, f.y);
+                b.stroke();
+                b.fillStyle = f.color;
+                for (let k = 0; k < 5; k++) {
+                    const a = k * Math.PI * 0.4;
+                    b.beginPath();
+                    b.arc(f.x + Math.cos(a) * f.size * 0.8, f.y + Math.sin(a) * f.size * 0.8, f.size * 0.6, 0, Math.PI * 2);
+                    b.fill();
+                }
+                b.fillStyle = '#f59e0b';
+                b.beginPath();
+                b.arc(f.x, f.y, f.size * 0.4, 0, Math.PI * 2);
+                b.fill();
+            }
+        }
+
+        function drawBuilding(o) {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(o.x + 14, o.y + 16, o.w, o.h);
+            const wg = ctx.createLinearGradient(0, o.y, 0, o.y + o.h);
+            wg.addColorStop(0, o.color);
+            wg.addColorStop(1, 'rgba(60,35,20,0.45)');
+            ctx.fillStyle = o.color;
+            ctx.strokeStyle = '#4a2f22';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+            ctx.fill();
+            ctx.fillStyle = wg;
+            ctx.fill();
+            ctx.stroke();
+            // 지붕 + 기와 줄무늬
+            const rh = o.h - 52;
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(o.x + 6, o.y + 6, o.w - 12, rh, 6);
+            ctx.clip();
+            const rg = ctx.createLinearGradient(0, o.y, 0, o.y + rh);
+            rg.addColorStop(0, o.roof);
+            rg.addColorStop(1, 'rgba(50,25,15,0.9)');
+            ctx.fillStyle = o.roof;
+            ctx.fillRect(o.x, o.y, o.w, rh + 12);
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
+            ctx.fillRect(o.x, o.y, o.w, rh + 12);
+            ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+            ctx.lineWidth = 2;
+            for (let yy = o.y + 14; yy < o.y + rh + 6; yy += 13) {
+                ctx.beginPath();
+                ctx.moveTo(o.x, yy);
+                ctx.lineTo(o.x + o.w, yy);
+                ctx.stroke();
+            }
+            ctx.restore();
+            // 1층 정면: 창문 + 문 + 차양
+            const fy = o.y + o.h - 44;
+            ctx.fillStyle = '#bfe3f2';
+            ctx.strokeStyle = '#3b2a20';
+            ctx.lineWidth = 3;
+            for (const wx of [o.x + 24, o.x + o.w - 24 - 46]) {
+                ctx.beginPath();
+                ctx.roundRect(wx, fy + 12, 46, 24, 3);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(wx + 23, fy + 12);
+                ctx.lineTo(wx + 23, fy + 36);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#6b4226';
+            ctx.beginPath();
+            ctx.roundRect(o.x + o.w / 2 - 15, fy + 6, 30, 38, [6, 6, 0, 0]);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(o.x + o.w / 2 + 8, fy + 28, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            // 간판
+            ctx.fillStyle = 'rgba(255,248,231,0.96)';
+            ctx.strokeStyle = '#4a2f22';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(o.x + o.w / 2 - 44, o.y + rh / 2 - 12, 88, 32, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#451a03';
+            ctx.font = 'bold 22px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(o.label, o.x + o.w / 2, o.y + rh / 2 + 5);
+            if (o.label === '경찰서') { // 번쩍이는 경광등
+                const ph = Math.floor(performance.now() / 350) % 2;
+                ctx.fillStyle = ph ? 'rgba(239,68,68,0.25)' : 'rgba(59,130,246,0.25)';
+                ctx.beginPath();
+                ctx.arc(o.x + o.w / 2, o.y + 18, 28, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = ph ? '#ef4444' : '#3b82f6';
+                ctx.beginPath();
+                ctx.arc(o.x + o.w / 2, o.y + 18, 9, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawPond(o, t) {
+            const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+            ctx.fillStyle = '#a8946f';
+            ctx.beginPath();
+            ctx.roundRect(o.x - 12, o.y - 12, o.w + 24, o.h + 24, 70);
+            ctx.fill();
+            // 가장자리 돌
+            const rr = mulberry32(5);
+            for (let i = 0; i < 46; i++) {
+                const a = (i / 46) * Math.PI * 2;
+                const px = cx + Math.cos(a) * (o.w / 2 + 4) * (Math.abs(Math.cos(a)) > 0.8 ? 1 : 0.97);
+                const py = cy + Math.sin(a) * (o.h / 2 + 4);
+                ctx.fillStyle = rr() < 0.5 ? '#9d9a94' : '#b9b5ac';
+                ctx.beginPath();
+                ctx.ellipse(Math.max(o.x - 6, Math.min(o.x + o.w + 6, px)), Math.max(o.y - 6, Math.min(o.y + o.h + 6, py)), 9, 6, a, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(o.x, o.y, o.w, o.h, 60);
+            ctx.clip();
+            const wg = ctx.createRadialGradient(cx - 40, cy - 40, 10, cx, cy, o.w * 0.6);
+            wg.addColorStop(0, '#5cc4e8');
+            wg.addColorStop(1, '#1f7fa8');
+            ctx.fillStyle = wg;
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+            // 퍼지는 물결
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 3; i++) {
+                const ph = (t * 0.35 + i / 3) % 1;
+                const rx = [o.x + 110, o.x + 250, o.x + 190][i], ry = [o.y + 90, o.y + 150, o.y + 60][i];
+                ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ph)})`;
+                ctx.beginPath();
+                ctx.ellipse(rx, ry, 6 + ph * 38, 3 + ph * 18, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            // 반짝임
+            for (let i = 0; i < 9; i++) {
+                const s = Math.sin(t * 1.6 + i * 2.1);
+                if (s > 0.4) {
+                    ctx.fillStyle = `rgba(255,255,255,${(s - 0.4) * 0.9})`;
+                    ctx.fillRect(o.x + 40 + ((i * 97) % (o.w - 80)), o.y + 30 + ((i * 53) % (o.h - 60)), 14, 2);
+                }
+            }
+            // 수련잎
+            ctx.fillStyle = '#3f9a52';
+            for (const [lx, ly] of [[o.x + 290, o.y + 60], [o.x + 70, o.y + 180], [o.x + 310, o.y + 190]]) {
+                ctx.beginPath();
+                ctx.arc(lx, ly + Math.sin(t + lx) * 1.2, 11, 0.4, Math.PI * 2 - 0.2);
+                ctx.lineTo(lx, ly);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawBench(o) {
+            const horiz = o.w > o.h;
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(o.x + 5, o.y + 6, o.w, o.h);
+            ctx.fillStyle = '#3f3a36';
+            if (horiz) { ctx.fillRect(o.x + 6, o.y + o.h - 2, 7, 8); ctx.fillRect(o.x + o.w - 13, o.y + o.h - 2, 7, 8); }
+            else { ctx.fillRect(o.x + o.w - 2, o.y + 6, 8, 7); ctx.fillRect(o.x + o.w - 2, o.y + o.h - 13, 8, 7); }
+            ctx.strokeStyle = '#4a2a10';
+            ctx.lineWidth = 2;
+            const n = 4;
+            for (let i = 0; i < n; i++) {
+                ctx.fillStyle = i % 2 ? '#a9764a' : '#b8845a';
+                ctx.beginPath();
+                if (horiz) ctx.roundRect(o.x, o.y + (o.h / n) * i, o.w, o.h / n - 1, 2);
+                else ctx.roundRect(o.x + (o.w / n) * i, o.y, o.w / n - 1, o.h, 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function drawTree(o, t) {
+            const sway = Math.sin(t * 1.1 + o.x * 0.013) * 1.6;
+            const cy = o.y - o.r * 0.5;
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.beginPath();
+            ctx.ellipse(o.x + o.r * 0.6, o.y + o.r * 0.55, o.r * 1.05, o.r * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#5b3a1e';
+            ctx.beginPath();
+            ctx.moveTo(o.x - o.r * 0.17, o.y + o.r * 0.5);
+            ctx.lineTo(o.x - o.r * 0.1, o.y - o.r * 0.2);
+            ctx.lineTo(o.x + o.r * 0.1, o.y - o.r * 0.2);
+            ctx.lineTo(o.x + o.r * 0.17, o.y + o.r * 0.5);
+            ctx.fill();
+            // 사람이 나무 뒤에 서 있으면 잎을 반투명하게
+            const hidden = [player, owner].some(e => e.y + 16 < o.y + o.r * 0.45 && Math.hypot(e.x - o.x, e.y - cy) < o.r * 1.05);
+            ctx.save();
+            ctx.globalAlpha = hidden ? 0.55 : 1;
+            for (const bl of o.blobs) {
+                const bx = o.x + bl.dx * o.r + sway * (0.5 - bl.dy), by = cy + bl.dy * o.r, s = bl.s * o.r;
+                const g = ctx.createRadialGradient(bx - s * 0.35, by - s * 0.4, s * 0.1, bx, by, s);
+                g.addColorStop(0, '#6cbc5a');
+                g.addColorStop(0.65, '#3a8a45');
+                g.addColorStop(1, '#245d33');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(bx, by, s, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // 연행 중: 플레이어와 유기범을 잇는 줄 + 경찰서 도착 지점 표시
+        function drawCustody(t) {
+            if (owner.state !== 'CUSTODY') return;
+            ctx.strokeStyle = '#3b2a20';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y + 4);
+            ctx.lineTo(owner.x, owner.y + 4);
+            ctx.stroke();
+            const p = 1 + Math.sin(t * 4) * 0.06;
+            ctx.save();
+            ctx.translate(POLICE_GOAL.x, POLICE_GOAL.y);
+            ctx.fillStyle = 'rgba(59,130,246,0.22)';
+            ctx.strokeStyle = 'rgba(37,99,235,0.9)';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([14, 10]);
+            ctx.beginPath();
+            ctx.arc(0, 0, POLICE_GOAL.r * p, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#1e3a8a';
+            ctx.font = 'bold 18px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('여기로!', 0, 6);
+            ctx.restore();
+        }
+
+        function drawDust() {
+            for (const d of dust) {
+                const k = d.life / d.max;
+                ctx.fillStyle = `rgba(214,190,150,${0.4 * k})`;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, 3 + (1 - k) * 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawWorld(t) {
+            const sx = Math.max(0, camera.x), sy = Math.max(0, camera.y);
+            const sw = Math.min(canvas.width, WORLD_WIDTH - sx), sh = Math.min(canvas.height, WORLD_HEIGHT - sy);
+            ctx.drawImage(bg, sx, sy, sw, sh, sx, sy, sw, sh);
+
+            for (const o of obstacles) {
+                if (o.type === 'building') drawBuilding(o);
+                else if (o.type === 'pond') drawPond(o, t);
+            }
+            drawDust();
+            drawCustody(t);
+
+            // 아래쪽에 있는 것일수록 나중에 그려서 앞뒤 관계를 표현
+            const items = [];
+            for (const o of obstacles) {
+                if (o.type === 'tree') items.push({ y: o.y + o.r * 0.45, f: () => drawTree(o, t) });
+                else if (o.type === 'bench') items.push({ y: o.y + o.h, f: () => drawBench(o) });
+            }
+            if (!player.carryingDog) {
+                items.push({ y: dog.y + 10, f: () => drawDog(ctx, dog.x, dog.y, 1.15, dog.tailWag, dog.face, dog.walk, dog.moving) });
+            }
+            items.push({ y: player.y + 16, f: () => drawCharacter(ctx, player.x, player.y, player.dirX, player.dirY, '#3b82f6', player.walkCycle, true, Math.hypot(player.vx, player.vy)) });
+            items.push({ y: owner.y + 16, f: () => drawCharacter(ctx, owner.x, owner.y, owner.dirX, owner.dirY, '#ef4444', owner.walkCycle, false, Math.hypot(owner.vx, owner.vy)) });
+            items.sort((a, b) => a.y - b.y);
+            for (const it of items) it.f();
+
+            // 지나가는 구름 그림자
+            for (let i = 0; i < 3; i++) {
+                const cx = ((t * 14 + i * 900) % (WORLD_WIDTH + 800)) - 400;
+                const cy = 350 + i * 600;
+                const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 260);
+                g.addColorStop(0, 'rgba(10,30,10,0.13)');
+                g.addColorStop(1, 'rgba(10,30,10,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(cx - 260, cy - 260, 520, 520);
+            }
+
+            if (!player.carryingDog) {
+                const dist = Math.hypot(player.x - dog.x, player.y - dog.y);
+                if (dist < 110 && gameState === 'PLAYING') drawSpeechBubble(ctx, dog.x, dog.y + 10, '우클릭해서 안기!');
+            }
+            if (owner.bubbleText) drawSpeechBubble(ctx, owner.x, owner.y, owner.bubbleText);
+            else if (owner.state === 'FLEE' && owner.reaction > 0) drawSpeechBubble(ctx, owner.x, owner.y, '!');
+        }
+
+        // 화면 전체 조명: 오후 햇살 + 가장자리 비네트
+        function drawLighting(t) {
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = 'rgba(255,196,120,0.07)';
+            ctx.fillRect(0, 0, w, h);
+            const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+            v.addColorStop(0, 'rgba(20,30,10,0)');
+            v.addColorStop(1, 'rgba(20,30,10,0.38)');
+            ctx.fillStyle = v;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        // 왼쪽 위(Top-Left) 실시간 미니맵 그리기
+        function drawMinimap() {
+            const mw = Math.min(200, Math.max(140, canvas.width * 0.22));
+            const mh = mw * (WORLD_HEIGHT / WORLD_WIDTH);
+            const mx = 16;
+            const my = 16;
+            const sx = mw / WORLD_WIDTH;
+            const sy = mh / WORLD_HEIGHT;
+
+            ctx.save();
+            ctx.translate(mx, my);
+
+            // 미니맵 배경
+            ctx.fillStyle = 'rgba(255, 248, 231, 0.92)';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(0, 0, mw, mh, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // 클리핑
+            ctx.beginPath();
+            ctx.roundRect(2, 2, mw - 4, mh - 4, 12);
+            ctx.clip();
+
+            // 잔디 베이스
+            ctx.fillStyle = '#95d576';
+            ctx.fillRect(0, 0, mw, mh);
+
+            // 산책로
+            ctx.fillStyle = '#e6ccb2';
+            for (const p of paths) {
+                ctx.fillRect(p.x * sx, p.y * sy, p.w * sx, p.h * sy);
+            }
+
+            // 장애물
+            for (const obs of obstacles) {
+                if (obs.type === 'tree') {
+                    ctx.fillStyle = '#2f855a';
+                    ctx.beginPath();
+                    ctx.arc(obs.x * sx, obs.y * sy, Math.max(2.5, obs.r * sx), 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (obs.type === 'pond') {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(obs.x * sx, obs.y * sy, obs.w * sx, obs.h * sy);
+                } else {
+                    ctx.fillStyle = obs.label === '경찰서' ? '#2563eb' : '#8b5a2b';
+                    ctx.fillRect(obs.x * sx, obs.y * sy, obs.w * sx, obs.h * sy);
+                }
+            }
+
+            // 강아지 (노란색 점 - 안고 있지 않을 때만 표시)
+            if (!player.carryingDog) {
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(dog.x * sx, dog.y * sy, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 주인 (빨간색 점)
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(owner.x * sx, owner.y * sy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 플레이어 (파란색 점)
+            ctx.fillStyle = '#2563eb';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(player.x * sx, player.y * sy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+            drawWorld(performance.now() / 1000);
+            ctx.restore();
+            drawLighting(performance.now() / 1000);
+
+            if (gameState === 'PLAYING') {
+                drawMinimap();
+            }
+        }
+
+        // 메인 루프
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        //  이벤트 리스너
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // 마우스 우클릭으로 강아지 안기 / 내려놓기 (기본 메뉴 방지)
+        window.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+
+            if (player.carryingDog) {
+                // 내려놓기
+                player.carryingDog = false;
+                dog.x = player.x + player.dirX * 32;
+                dog.y = player.y + player.dirY * 32;
+                resolveWorldCollisions(dog);
+                dog.hx = dog.x; dog.hy = dog.y;
+                updateObjectiveUI();
+                showToast('강아지를 내려놓았습니다.', 'bg-amber-600');
+            } else {
+                // 안기 시도
+                const dist = Math.hypot(player.x - dog.x, player.y - dog.y);
+                if (dist <= 95) {
+                    player.carryingDog = true;
+                    updateObjectiveUI();
+                    showToast('강아지를 안았습니다! 이제 유기범을 잡으세요!', 'bg-emerald-600');
+                } else {
+                    showToast('강아지 가까이에서 우클릭하세요!', 'bg-amber-700');
+                }
+            }
+        });
+
+        // 시작 / 다시하기 버튼
+        startBtn.addEventListener('click', () => {
+            resetGame();
+            gameState = 'PLAYING';
+            startScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+        });
+
+        restartBtn.addEventListener('click', () => {
+            resetGame();
+            gameState = 'PLAYING';
+            clearScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+        });
+
+        // 초기화 및 루프 시작
+        window.onload = function () {
+            buildBackground();
+            resetGame();
+            camera.x = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, player.x - canvas.width / 2));
+            camera.y = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, player.y - canvas.height / 2));
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+<script src="../vpad.js" data-vpad='{"stick": "wasd", "buttons": [{"label": "달리기<br><small>Shift</small>", "code": "ShiftLeft"}, {"label": "강아지<br>안기", "ctx": true}]}'></script>
+</body>
+</html>

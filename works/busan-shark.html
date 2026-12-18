@@ -69,14 +69,14 @@
             color: #e0f7fa;
             text-align: center;
             line-height: 1.5;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
             text-shadow: 2px 2px 4px #000;
             width: 100%;
             max-width: 700px;
         }
 
         .controls-box {
-            margin: 10px auto;
+            margin: 8px auto;
             padding: 10px 16px;
             background: rgba(0, 15, 30, 0.65);
             border: 1px solid rgba(0, 245, 212, 0.4);
@@ -97,6 +97,49 @@
         }
 
         .highlight { color: #ffb703; font-weight: bold; }
+
+        /* 난이도 선택 버튼 */
+        .difficulty-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .diff-btn {
+            padding: 8px 20px;
+            border-radius: 24px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: rgba(0, 18, 36, 0.8);
+            color: #cbd5e1;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .diff-btn.active[data-diff="easy"] {
+            background: #2ec4b6;
+            color: #071928;
+            border-color: #fff;
+            box-shadow: 0 0 14px rgba(46, 196, 182, 0.7);
+        }
+
+        .diff-btn.active[data-diff="normal"] {
+            background: #ffd166;
+            color: #071928;
+            border-color: #fff;
+            box-shadow: 0 0 14px rgba(255, 209, 102, 0.7);
+        }
+
+        .diff-btn.active[data-diff="hard"] {
+            background: #ff006e;
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 14px rgba(255, 0, 110, 0.8);
+        }
 
         .lobby-panel {
             display: flex;
@@ -442,6 +485,15 @@
             text-align: right;
         }
 
+        #diff-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
         #sound-toggle {
             position: fixed;
             top: calc(46px + env(safe-area-inset-top));
@@ -735,11 +787,19 @@
         <div id="lobby-title">부캉이 피하기 3D</div>
         <div id="lobby-subtitle">⚡ SURFER EDITION ⚡</div>
         <div id="lobby-desc">
-            황금 코인과 자석을 쓸어담으며 상어를 피해 질주하세요!
+            황금 코인과 자석을 쓸어담으며 장애물을 피해 질주하세요!<br>
+            <span style="color:#ff9e00; font-size:0.9em;">※ 붉은 가로막은 [DOWN]으로 숙여서 통과하세요!</span>
             <div class="controls-box">
                 <div><span class="lang-tag">[PC]</span><span class="highlight">[A / D] 이동 &nbsp;|&nbsp; [Space] 1·2단 점프 &nbsp;|&nbsp; [S / ↓] 급강하·숙이기</span></div>
                 <div><span class="lang-tag">[모바일]</span><span class="highlight">[◀ / ▶] 이동 &nbsp;|&nbsp; [JUMP / DOWN] &nbsp;|&nbsp; 상·하·좌·우 스와이프</span></div>
             </div>
+        </div>
+
+        <!-- 난이도 선택 -->
+        <div class="difficulty-box" id="difficulty-box">
+            <button type="button" class="diff-btn" data-diff="easy">쉬움</button>
+            <button type="button" class="diff-btn active" data-diff="normal">보통</button>
+            <button type="button" class="diff-btn" data-diff="hard">어려움</button>
         </div>
 
         <div class="lobby-panel">
@@ -779,7 +839,7 @@
 
     <div id="ui-layer">
         <div id="exp-display">
-            <div id="player-tag">선장: <span id="current-nickname">항해사</span></div>
+            <div id="player-tag">선장: <span id="current-nickname">항해사</span><span id="diff-badge">보통</span></div>
             <div>점수: <span id="exp-value">0</span></div>
             <div id="coin-hud">🪙 <span id="coin-value">0</span></div>
             <div id="shield-hud">🛡️ 방패: <span id="shield-value">0</span></div>
@@ -830,6 +890,72 @@
                 regs.forEach((r) => r.unregister());
             }).catch(() => {});
         }
+
+        // --- 난이도 설정 ---
+        const DIFFICULTIES = {
+            easy: {
+                label: '쉬움',
+                bg: '#2ec4b6',
+                color: '#071928',
+                baseSpeed: 0.65,
+                maxSpeed: 1.35,
+                speedStep: 0.006,
+                baseSpawn: 48,
+                minSpawn: 28,
+                spawnStep: 0.25,
+                overheadExp: 10,
+                tallExp: 25
+            },
+            normal: {
+                label: '보통',
+                bg: '#ffd166',
+                color: '#071928',
+                baseSpeed: 0.85,
+                maxSpeed: 1.78,
+                speedStep: 0.009,
+                baseSpawn: 38,
+                minSpawn: 21,
+                spawnStep: 0.35,
+                overheadExp: 5,
+                tallExp: 15
+            },
+            hard: {
+                label: '어려움',
+                bg: '#ff006e',
+                color: '#ffffff',
+                baseSpeed: 1.15,
+                maxSpeed: 2.25,
+                speedStep: 0.014,
+                baseSpawn: 29,
+                minSpawn: 16,
+                spawnStep: 0.45,
+                overheadExp: 0,
+                tallExp: 5
+            }
+        };
+
+        let currentDifficulty = 'normal';
+        const diffBadgeEl = document.getElementById('diff-badge');
+        const diffBtns = document.querySelectorAll('.diff-btn');
+
+        function applyDifficultyUI() {
+            const cfg = DIFFICULTIES[currentDifficulty];
+            diffBadgeEl.innerText = cfg.label;
+            diffBadgeEl.style.backgroundColor = cfg.bg;
+            diffBadgeEl.style.color = cfg.color;
+        }
+        applyDifficultyUI();
+
+        diffBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                initAudio();
+                sfx.move();
+                diffBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.dataset.diff;
+                applyDifficultyUI();
+            });
+        });
 
         // --- 효과음 시스템 (Web Audio API) ---
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1005,7 +1131,6 @@
             });
 
             shopItemsList.innerHTML = '';
-            // 방패 1회권
             const shieldRow = document.createElement('div');
             shieldRow.className = 'shop-item';
             shieldRow.innerHTML = `<div class="shop-item-info"><div class="shop-item-name">🛡️ 방패 1회권 (보유: ${shopData.shields}개)</div><div class="shop-item-desc">장애물 충돌 시 1번 무적으로 방어합니다</div></div>`;
@@ -1024,7 +1149,6 @@
             shieldRow.appendChild(shieldBtn);
             shopItemsList.appendChild(shieldRow);
 
-            // 자석 지속시간 UP
             const magRow = document.createElement('div');
             magRow.className = 'shop-item';
             magRow.innerHTML = `<div class="shop-item-info"><div class="shop-item-name">🧲 자석 지속시간 UP</div><div class="shop-item-desc">자석 효과가 7초 → 12초로 영구 연장됩니다</div></div>`;
@@ -1368,7 +1492,7 @@
             seaProps.push({ mesh: prop, phase: Math.random() * Math.PI * 2 });
         }
 
-        // 파티클 시스템 (물보라 & 코인 반짝임)
+        // 파티클 시스템
         const wakeParticles = [];
         const wakeGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
         function spawnParticle(x, y, z, color = 0xffffff, spread = 0.4, speedY = 0.04) {
@@ -1534,23 +1658,15 @@
 
         let magnetTimer = 0;
         function getMagnetDuration() {
-            return shopData.magnetUpgraded ? 720 : 420; // 12초 or 7초
+            return shopData.magnetUpgraded ? 720 : 420;
         }
 
         const keysHeld = { left: false, right: false };
         let laneMoveTimer = 0;
         const laneMoveDelay = 10;
 
-        // 속도 쾌적 + 장애물 조금 더 자주 나오는 밸런스
-        const BASE_OBS_SPEED = 0.85;
-        const MAX_OBS_SPEED = 1.78;
-        const SPEED_STEP = 0.009;
-        const BASE_SPAWN_INTERVAL = 38;
-        const MIN_SPAWN_INTERVAL = 21;
-        const SPAWN_STEP = 0.35;
-
-        let currentObsSpeed = BASE_OBS_SPEED;
-        let spawnInterval = BASE_SPAWN_INTERVAL;
+        let currentObsSpeed = DIFFICULTIES.normal.baseSpeed;
+        let spawnInterval = DIFFICULTIES.normal.baseSpawn;
         let waveScroll = 0;
         let currentWavePower = 1.0;
         let targetSharkZ = 9.0;
@@ -1633,8 +1749,8 @@
                 jumpVelocity = -0.58;
             } else {
                 isDucking = true;
-                duckTimer = 34;
-                player.scale.y = 0.48;
+                duckTimer = 42;
+                player.scale.y = 0.45;
                 for (let i = 0; i < 6; i++) {
                     spawnParticle(player.position.x, 0.1, player.position.z, 0x90e0ef, 1.0, 0.06);
                 }
@@ -1642,10 +1758,11 @@
         }
 
         function addScore(amount) {
+            const cfg = DIFFICULTIES[currentDifficulty];
             exp += amount;
             expValueSpan.innerText = exp;
-            currentObsSpeed = Math.min(MAX_OBS_SPEED, currentObsSpeed + SPEED_STEP * amount);
-            spawnInterval = Math.max(MIN_SPAWN_INTERVAL, spawnInterval - SPAWN_STEP * amount);
+            currentObsSpeed = Math.min(cfg.maxSpeed, currentObsSpeed + cfg.speedStep * amount);
+            spawnInterval = Math.max(cfg.minSpawn, spawnInterval - cfg.spawnStep * amount);
 
             if (camera.fov < baseFov + 10) {
                 camera.fov += 0.06 * amount;
@@ -1661,6 +1778,7 @@
         }
 
         function resetGameWorld() {
+            const cfg = DIFFICULTIES[currentDifficulty];
             obstacles.forEach(o => scene.remove(o.mesh)); obstacles = [];
             coins.forEach(c => scene.remove(c.mesh)); coins = [];
             powerups.forEach(p => scene.remove(p.mesh)); powerups = [];
@@ -1684,8 +1802,9 @@
             setHoldLeft(false);
             setHoldRight(false);
 
-            currentObsSpeed = BASE_OBS_SPEED;
-            spawnInterval = BASE_SPAWN_INTERVAL;
+            currentObsSpeed = cfg.baseSpeed;
+            spawnInterval = cfg.baseSpawn;
+            applyDifficultyUI();
             adjustCameraForScreen();
             applyOceanTheme(oceanThemes[0]);
             applyBoatSkin(shopData.equippedSkin);
@@ -1813,7 +1932,29 @@
             if (key === 'd' || e.key === 'ArrowRight') setHoldRight(false);
         });
 
-        // --- 9. 장애물 & 패턴 생성 (2단 장애물 활성화) ---
+        // --- 9. 장애물 & 패턴 생성 ---
+        function createOverheadBarrier() {
+            const g = new THREE.Group();
+            const poleMat = new THREE.MeshStandardMaterial({ color: '#495057', flatShading: true });
+            const barMat = new THREE.MeshStandardMaterial({ color: '#ff006e', emissive: '#590d22', flatShading: true });
+            const stripeMat = new THREE.MeshBasicMaterial({ color: '#ffd166' });
+
+            const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 6), poleMat);
+            lp.position.set(-1.15, 1.6, 0); g.add(lp);
+            const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 6), poleMat);
+            rp.position.set(1.15, 1.6, 0); g.add(rp);
+
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.85, 0.55), barMat);
+            bar.position.set(0, 1.75, 0); g.add(bar);
+
+            const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.87, 0.57), stripeMat);
+            stripe1.position.set(-0.6, 1.75, 0); g.add(stripe1);
+            const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.87, 0.57), stripeMat);
+            stripe2.position.set(0.6, 1.75, 0); g.add(stripe2);
+
+            return g;
+        }
+
         function createBuoy(isTall) {
             const g = new THREE.Group();
             const redMat = new THREE.MeshStandardMaterial({ color: '#d90429', flatShading: true });
@@ -1853,35 +1994,49 @@
             return g;
         }
 
-        function spawnSingleObstacle(laneIdx, zPos, forceTall = null) {
+        function spawnSingleObstacle(laneIdx, zPos, forceTall = null, forceOverhead = false) {
+            const cfg = DIFFICULTIES[currentDifficulty];
+            if (forceOverhead) {
+                const mesh = createOverheadBarrier();
+                mesh.position.set(lanes[laneIdx], 0, zPos);
+                scene.add(mesh);
+                obstacles.push({ mesh, lane: laneIdx, passed: false, type: '가로막', isTall: false, isOverhead: true });
+                return;
+            }
             const rand = Math.random();
-            const isTall = forceTall !== null ? forceTall : (exp >= 15 && Math.random() < 0.3);
+            const isTall = forceTall !== null ? forceTall : (exp >= cfg.tallExp && Math.random() < 0.3);
             let mesh, type;
             if (rand < 0.33) { mesh = createBuoy(isTall); type = '부표'; }
             else if (rand < 0.66) { mesh = createJellyfish(isTall); type = '해파리'; }
             else { mesh = createObstacleShark(isTall); type = '상어'; }
             mesh.position.set(lanes[laneIdx], 0, zPos);
             scene.add(mesh);
-            obstacles.push({ mesh, lane: laneIdx, passed: false, type, isTall });
+            obstacles.push({ mesh, lane: laneIdx, passed: false, type, isTall, isOverhead: false });
         }
 
         function spawnWavePattern() {
             if (!isGameStarted || isGameOver) return;
+            const cfg = DIFFICULTIES[currentDifficulty];
             const safeLane = Math.floor(Math.random() * 3);
             const pattern = Math.random();
 
-            if (exp >= 10 && pattern < 0.45) {
+            if (exp >= cfg.overheadExp && pattern < 0.28) {
+                spawnSingleObstacle(safeLane, -85, null, true);
+                spawnCoinLine(safeLane, -82, 4, false);
+                const otherLane = (safeLane + 1) % 3;
+                spawnSingleObstacle(otherLane, -85, null, false);
+            } else if (exp >= cfg.tallExp && pattern < 0.65) {
                 for (let l = 0; l < 3; l++) {
-                    if (l !== safeLane) spawnSingleObstacle(l, -85, null);
+                    if (l !== safeLane) spawnSingleObstacle(l, -85, null, false);
                 }
                 spawnCoinLine(safeLane, -82, 5, false);
             } else {
                 const obsLane = (safeLane + 1) % 3;
-                spawnSingleObstacle(obsLane, -85, null);
+                spawnSingleObstacle(obsLane, -85, null, false);
                 spawnCoinLine(safeLane, -82, 5, false);
-                if (exp >= 5 && Math.random() < 0.45) {
+                if (exp >= 5 && Math.random() < (currentDifficulty === 'easy' ? 0.25 : 0.45)) {
                     const thirdLane = (safeLane + 2) % 3;
-                    spawnSingleObstacle(thirdLane, -92, null);
+                    spawnSingleObstacle(thirdLane, -92, null, false);
                 }
             }
 
@@ -1912,7 +2067,7 @@
             if (shopData.shields > 0) {
                 shopData.shields -= 1;
                 saveShopData();
-                invulnTimer = 90; // 약 1.5초 무적
+                invulnTimer = 90;
                 sfx.shieldBreak();
                 showZoneBanner('🛡️ 방패가 충격을 막아냈습니다!');
                 for (let k = 0; k < 14; k++) {
@@ -1932,7 +2087,10 @@
             setHoldLeft(false); setHoldRight(false);
             mobileControls.style.display = 'none';
             magnetBarWrap.style.display = 'none';
-            messageDisplay.innerHTML = obsType === '부표' ? "부표에 걸렸습니다!" : (obsType === '해파리' ? "해파리에 걸렸습니다!" : "상어에게 먹혔습니다!");
+            if (obsType === '가로막') messageDisplay.innerHTML = "가로막에 부딪혔습니다!<br><span style='font-size:0.55em; color:#90e0ef;'>[DOWN]으로 숙여서 피하세요</span>";
+            else if (obsType === '부표') messageDisplay.innerHTML = "부표에 걸렸습니다!";
+            else if (obsType === '해파리') messageDisplay.innerHTML = "해파리에 걸렸습니다!";
+            else messageDisplay.innerHTML = "상어에게 먹혔습니다!";
             messageDisplay.style.color = "#d90429";
             saveShopData();
             saveScoreToRanking(playerNickname, exp);
@@ -2101,7 +2259,7 @@
                     if (p.mesh.position.z > 14) { scene.remove(p.mesh); powerups.splice(i, 1); }
                 }
 
-                // 장애물 업데이트
+                // 장애물 업데이트 & 충돌 판정
                 for (let i = obstacles.length - 1; i >= 0; i--) {
                     const obs = obstacles[i];
                     obs.mesh.position.z += currentObsSpeed * dt;
@@ -2109,13 +2267,22 @@
                         obs.mesh.rotation.z = Math.sin(time * 2 + obs.mesh.position.z) * 0.1;
                         if (!obs.isTall) obs.mesh.position.y = 0.2 + Math.sin(time * 3 + obs.mesh.position.z) * 0.2;
                     }
-                    const requiredClearHeight = obs.isTall ? 3.05 : 1.45;
-                    if (Math.abs(obs.mesh.position.z - player.position.z) < 1.4) {
-                        if (obs.lane === currentLane && player.position.y < requiredClearHeight) {
-                            handleObstacleHit(obs, i);
-                            continue;
+
+                    if (Math.abs(obs.mesh.position.z - player.position.z) < 1.4 && obs.lane === currentLane) {
+                        if (obs.isOverhead) {
+                            if (!isDucking || player.position.y > 0.35) {
+                                handleObstacleHit(obs, i);
+                                continue;
+                            }
+                        } else {
+                            const requiredClearHeight = obs.isTall ? 3.05 : 1.45;
+                            if (player.position.y < requiredClearHeight) {
+                                handleObstacleHit(obs, i);
+                                continue;
+                            }
                         }
                     }
+
                     if (!obs.passed && obs.mesh.position.z > player.position.z + 1.5) {
                         obs.passed = true;
                         addScore(1);

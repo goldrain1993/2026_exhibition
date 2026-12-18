@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>지구 쓰레기 관리자</title>
+<meta name="claude:search" content="인구가 늘며 쓰레기가 쌓이는 지구를 10년간 관리하는 시뮬레이션 게임입니다. 매립지, 소각장, 분리배출센터를 짓고 정책을 골라 쓰레기를 처리하며, 실패하면 지구가 폭발합니다. 어두운 우주 배경의 자원 관리 게임입니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#ece8dd;--ink:#1c2420;--mute:#5d665f;--card:#f7f4ec;--line:#cfc9b8;--btn:#1f6f54;--btnink:#fff;--warn:#b5381f;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1512;--ink:#e6e9e1;--mute:#9aa49b;--card:#18211c;--line:#2b372f;--btn:#4fb58a;--btnink:#0b1410;--warn:#ff7a5c}}
+:root[data-theme="dark"]{--bg:#0f1512;--ink:#e6e9e1;--mute:#9aa49b;--card:#18211c;--line:#2b372f;--btn:#4fb58a;--btnink:#0b1410;--warn:#ff7a5c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 16px 40px}
+h1{font-family:"Gowun Batang",serif;font-size:clamp(26px,5vw,36px);line-height:1.2;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 16px;max-width:62ch}
+.grid{display:grid;gap:18px}
+@media(min-width:840px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}}
+.stage{position:relative;background:#070b10;border-radius:14px;overflow:hidden;aspect-ratio:1/1;max-width:600px;width:100%}
+canvas{display:block;width:100%;height:100%}
+.banner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,5,8,.55);text-align:center;color:#f3ede0;padding:20px}
+.banner.on{display:flex}
+.banner h2{font-family:"Gowun Batang",serif;font-size:clamp(30px,8vw,50px);margin:0}
+.banner p{margin:0;max-width:32ch}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+@media(min-width:520px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat span{display:block;font-size:12px;color:var(--mute)}
+.stat b{font-size:17px;font-variant-numeric:tabular-nums}
+.now{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.now h2{font-family:"Gowun Batang",serif;font-size:20px;margin:0}
+.now p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.meters{display:grid;gap:8px;margin:12px 0}
+.m{display:grid;grid-template-columns:84px 1fr 56px;gap:10px;align-items:center;font-size:14px}
+.m output{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:5px}
+.spdbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.spdbar small{color:var(--mute);margin-left:auto}
+button{font:inherit;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;cursor:pointer;min-height:44px}
+button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-size:17px;padding:10px 22px}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.shop button{text-align:left;display:grid;gap:2px;font-weight:500;padding:8px 10px}
+.shop b{font-size:15px}.shop em{font-style:normal;color:var(--btn);font-weight:700}
+.shop small{color:var(--mute);font-size:12px;line-height:1.35}
+.shop button:disabled small{color:var(--mute)}
+h3{font-size:15px;margin:14px 0 8px}
+ol.log{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:170px;overflow:auto;font-size:14px}
+ol.log li{padding-left:10px;border-left:3px solid var(--warn)}
+ol.log span{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:14px;max-width:64ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>지구 쓰레기 관리자</h1>
+  <p class="sub">인구는 늘고 쓰레기도 늘어요. 시설을 짓고 정책을 골라 10년(120개월) 동안 지구가 폭발하지 않게 지켜내세요.</p>
+  <div class="grid">
+    <div class="stage">
+      <canvas id="cv" aria-label="쓰레기가 쌓이며 변해 가는 지구"></canvas>
+      <div class="banner on" id="banner"><h2 id="bt">지구 관리자</h2><p id="bp"></p><button class="main" id="bb">게임 시작</button></div>
+    </div>
+    <div>
+      <div class="stats">
+        <div class="stat"><span>날짜</span><b id="s_date"></b></div>
+        <div class="stat"><span>인구</span><b id="s_pop"></b></div>
+        <div class="stat"><span>자금</span><b id="s_money"></b></div>
+        <div class="stat"><span>월 발생 / 처리</span><b id="s_prod"></b></div>
+      </div>
+      <div class="spdbar">
+        <button id="sp0" aria-pressed="true">일시정지</button><button id="sp1" aria-pressed="false">1배속</button><button id="sp3" aria-pressed="false">3배속</button>
+        <small>1초 = 1개월</small>
+      </div>
+      <div class="now" aria-live="polite"><h2 id="st"></h2><p id="sd"></p></div>
+      <div class="meters" id="meters"></div>
+      <div class="shop" id="shop"></div>
+      <h3>소식</h3>
+      <ol class="log" id="log"></ol>
+      <p class="note">과장된 시뮬레이션이에요. 현실의 쓰레기 문제는 하나의 정답이 없지만, 줄이고 다시 쓰는 것이 처리 시설보다 효과가 큰 경우가 많아요.</p>
+    </div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const mixc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const rgb=(a,al=1)=>`rgba(${a[0]|0},${a[1]|0},${a[2]|0},${al})`;
+const m3=(p,a,b,d)=>p<.5?mixc(a,b,p*2):mixc(b,d,(p-.5)*2);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MAX=1000,GOAL=120;
+const STAGES=[
+[0,'아직은 푸른 별','바다는 맑고 숲은 푸르러요.'],
+[.12,'해변이 지저분해져요','쓰레기가 해안에 밀려와 쌓이기 시작해요.'],
+[.28,'바다에 플라스틱이 떠다녀요','미세플라스틱이 해류를 타고 퍼져요.'],
+[.45,'기온이 오르기 시작해요','쓰레기가 내뿜는 가스와 열로 지구가 데워져요.'],
+[.62,'산호초와 숲이 죽어가요','생물 종이 빠르게 사라져요.'],
+[.8,'하늘이 연기로 덮여요','대기가 누렇게 변하고 땅이 갈라져요.'],
+[.95,'위험! 지각이 갈라져요','당장 쓰레기를 줄이지 않으면 끝이에요.']
+];
+const SHOP=[
+{id:'lf',name:'매립지',base:30,fac:1,desc:'월 8 처리. 일부가 새고, 갈수록 더 샘'},
+{id:'inc',name:'소각장',base:60,fac:1,desc:'월 6 처리. 지구열이 올라요'},
+{id:'rec',name:'분리배출센터',base:100,fac:1,desc:'월 4 처리, 월 수익 +1.5'},
+{id:'clean',name:'해양 청소',base:80,desc:'쓰레기 더미 −70'},
+{id:'ban',name:'일회용품 금지',base:120,once:1,desc:'발생량 −25%'},
+{id:'bio',name:'생분해 소재',base:200,once:1,desc:'발생량 −20%'},
+{id:'tech',name:'재활용 기술',base:150,once:1,desc:'센터 처리·수익 ↑'}
+];
+const METERS=[['pile','쓰레기 더미'],['heat','지구열'],['bio','생물 다양성'],['hp','지구 건강']];
+$('#meters').innerHTML=METERS.map(m=>`<div class="m"><b style="font-weight:500">${m[1]}</b><div class="bar"><i id="b_${m[0]}"></i></div><output id="o_${m[0]}"></output></div>`).join('');
+$('#shop').innerHTML=SHOP.map(s=>`<button data-id="${s.id}"><b>${s.name}</b><em></em><small>${s.desc}</small></button>`).join('');
+
+const cv=$('#cv'),c=cv.getContext('2d');
+let W=0,H=0;
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+
+const stars=Array.from({length:130},()=>({x:Math.random(),y:Math.random(),s:Math.random()*1.4+.3,a:Math.random()*.6+.3}));
+const LAND=[{lon:0,lat:.3,s:.45},{lon:1.6,lat:-.2,s:.5},{lon:3.2,lat:.4,s:.4},{lon:4.5,lat:-.35,s:.45},{lon:5.6,lat:.2,s:.35},{lon:2.4,lat:.8,s:.25}];
+const LUMP=[[0,0,1],[.5,.25,.7],[-.45,-.2,.75]];
+const cracks=Array.from({length:9},(_,i)=>{const a=i/9*6.283+Math.random()*.5,pts=[];for(let k=0;k<7;k++){const r=.08+k/6*.95,j=(Math.random()-.5)*.35;pts.push([Math.cos(a+j)*r,Math.sin(a+j)*r])}return pts});
+const belt=Array.from({length:260},()=>({a:Math.random()*6.283,r:1.45+Math.random()*.4,v:(Math.random()*.25+.1)*(Math.random()<.5?1:-1),w:Math.random()*2.5+1}));
+const COLS=['#e8e4d8','#c9a227','#4aa3c7','#d9482b','#8b8f94','#7bb06a'];
+const SATS=[['rec','#4fb58a'],['inc','#e8863a'],['lf','#a8895c']];
+const EVENTS=[
+['축제 시즌! 3개월간 쓰레기 발생이 늘어요',()=>{evT=3}],
+['태풍이 해안 쓰레기를 쓸어 왔어요 (더미 +40)',()=>{G.pile+=40}],
+['환경 보조금이 들어왔어요 (+120)',()=>{G.money+=120}],
+['시민 캠페인으로 쓰레기가 줄었어요 (더미 −30)',()=>{G.pile=Math.max(0,G.pile-30)}],
+['경기 호황! 인구가 늘었어요',()=>{G.pop*=1.03}]
+];
+
+let G,rot,fall,landed,sparks,chunks,evT,acc,speed,over,dead,deadT,maxStage,pend,clock=0,last=performance.now(),mode='intro';
+function reset(){
+  G={pop:8,money:120,pile:0,heat:0,month:0,n:{lf:1,inc:0,rec:0},pol:{ban:0,bio:0,tech:0},prod:0,handled:0};
+  rot=0;fall=[];landed=[];sparks=[];chunks=[];evT=0;acc=0;over=false;dead=false;deadT=0;maxStage=0;
+  $('#log').innerHTML='';setSpeed(0);
+}
+function setSpeed(s){speed=s;[0,1,3].forEach(v=>$('#sp'+v).setAttribute('aria-pressed',v===s))}
+function log(t){const m=G.month;$('#log').insertAdjacentHTML('afterbegin',`<li><span>${Math.floor(m/12)}년 ${m%12}개월</span><br>${t}</li>`)}
+function banner(t,p,b){$('#bt').textContent=t;$('#bp').textContent=p;$('#bb').textContent=b;$('#banner').classList.add('on')}
+function spawn(){const R=W*.24;fall.push({a:Math.random()*6.283,r:R+W*.42,v:60+Math.random()*60,w:Math.random()*3+3,col:COLS[Math.random()*COLS.length|0]})}
+const cost=s=>s.fac?Math.round(s.base*Math.pow(1.15,G.n[s.id]-(s.id==='lf'?1:0))):s.base;
+
+function tick(){
+  G.month++;G.pop*=1.002;
+  const mult=(G.pol.ban?.75:1)*(G.pol.bio?.8:1)*(evT>0?1.3:1);if(evT>0)evT--;
+  const prod=G.pop*1.3*mult;let left=prod;
+  const recCap=G.pol.tech?7:4,take=cap=>{const u=Math.min(left,cap);left-=u;return u};
+  take(G.n.rec*recCap);const inc=take(G.n.inc*6),lf=take(G.n.lf*8);
+  const leak=.2+G.month*.0025;
+  G.pile+=left+lf*leak;G.heat=G.heat*.98+inc*.2;
+  G.money+=G.pop*.7+G.n.rec*(G.pol.tech?2.5:1.5);
+  G.prod=prod;G.handled=prod-left;
+  for(let i=0,k=Math.min(25,Math.round(prod/5));i<k;i++)spawn();
+  const t=Math.min(1400,Math.round(G.pile*.6));while(landed.length>t)landed.splice(Math.random()*landed.length|0,1);
+  if(Math.random()<.07){const e=EVENTS[Math.random()*EVENTS.length|0];e[1]();log(e[0])}
+  if(G.pile+G.heat>=MAX)die();
+  else if(G.month>=GOAL)win();
+}
+function die(){dead=true;deadT=0;setSpeed(0);
+  const n=12;let b=[0];for(let i=1;i<n;i++)b.push(Math.random()*6.283);b.sort((x,y)=>x-y);b.push(6.283);
+  chunks=[];for(let i=0;i<n;i++){const m=(b[i]+b[i+1])/2,s=40+Math.random()*60;chunks.push({a0:b[i],a1:b[i+1],vx:Math.cos(m)*s,vy:Math.sin(m)*s,rv:i%2})}
+  sparks=Array.from({length:240},()=>{const a=Math.random()*6.283,s=40+Math.random()*220;return{x:0,y:0,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1+Math.random()*2}});
+  log('지구가 한계를 넘어 폭발했어요')}
+function win(){over=true;setSpeed(0);const sc=Math.round(G.money+(MAX-G.pile-G.heat)*2+G.pop*10);
+  log('10년을 버텨냈어요!');mode='win';banner('지구를 지켜냈어요','10년 동안 폭발 없이 버텼어요. 점수 '+sc,'다시 하기')}
+
+function buy(id){
+  const s=SHOP.find(x=>x.id===id);if(dead||over||mode==='intro')return;
+  const k=cost(s);if(G.money<k||(s.once&&G.pol[id]))return;
+  G.money-=k;
+  if(s.fac)G.n[id]++;else if(s.once)G.pol[id]=1;else if(id==='clean'){G.pile=Math.max(0,G.pile-70);const t=Math.min(1400,Math.round(G.pile*.6));while(landed.length>t)landed.splice(Math.random()*landed.length|0,1)}
+  log(s.name+(s.fac?' 건설':' 실행'));
+}
+
+function draw(dt){
+  const cx=W/2,cy=H/2,R=W*.24,p=clamp((G.pile+G.heat)/MAX);
+  c.clearRect(0,0,W,H);c.fillStyle='#070b10';c.fillRect(0,0,W,H);
+  for(const s of stars){c.fillStyle=`rgba(255,255,255,${s.a})`;c.fillRect(s.x*W,s.y*H,s.s,s.s)}
+  c.save();
+  if(!reduce&&p>.9&&!dead){const k=(p-.9)*60;c.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
+  c.translate(cx,cy);
+  const ocean=m3(p,[28,108,170],[74,92,62],[34,30,26]),land=m3(p,[78,158,92],[146,112,62],[78,70,64]),glow=m3(p,[110,180,255],[230,150,60],[220,60,40]);
+  if(!dead){
+    const g=c.createRadialGradient(0,0,R*.95,0,0,R*(1.3+p*.25));g.addColorStop(0,rgb(glow,.25+p*.5));g.addColorStop(1,rgb(glow,0));
+    c.fillStyle=g;c.beginPath();c.arc(0,0,R*1.6,0,7);c.fill();
+    c.save();c.beginPath();c.arc(0,0,R,0,7);c.clip();
+    c.fillStyle=rgb(ocean);c.fillRect(-R,-R,2*R,2*R);
+    c.fillStyle=rgb(land);
+    for(const l of LAND){const lon=l.lon+rot,cl=Math.cos(lon);if(cl<-.25)continue;
+      const px=R*Math.cos(l.lat)*Math.sin(lon),py=-R*Math.sin(l.lat),rr=l.s*R*.5,sx=Math.max(.12,cl);
+      for(const u of LUMP){c.beginPath();c.ellipse(px+u[0]*rr*sx,py+u[1]*rr,rr*u[2]*sx,rr*u[2],0,0,7);c.fill()}}
+    c.fillStyle=`rgba(110,85,40,${p*.38})`;c.fillRect(-R,-R,2*R,2*R);
+    const sh=c.createRadialGradient(-R*.4,-R*.4,R*.1,0,0,R*1.05);sh.addColorStop(0,'rgba(255,255,255,.2)');sh.addColorStop(.6,'rgba(0,0,0,.1)');sh.addColorStop(1,'rgba(0,0,0,.6)');
+    c.fillStyle=sh;c.fillRect(-R,-R,2*R,2*R);
+    const ct=clamp((p-.78)/.2);
+    if(ct>0){c.strokeStyle=`rgba(255,140,50,${ct})`;c.lineWidth=1.5+ct*2.5;c.shadowColor='#ff7a2a';c.shadowBlur=10*ct;
+      for(const cr of cracks){const n=Math.ceil(ct*cr.length);c.beginPath();for(let i=0;i<n;i++){const q=cr[i];i?c.lineTo(q[0]*R,q[1]*R):c.moveTo(q[0]*R,q[1]*R)}c.stroke()}c.shadowBlur=0}
+    c.restore();
+    const ph=2+p*R*.22;
+    for(const l of landed){const a=l.a+rot,r=R-1+l.h*ph;c.fillStyle=l.col;c.fillRect(Math.cos(a)*r-l.w/2,Math.sin(a)*r-l.w/2,l.w,l.w*.7)}
+    const nb=Math.floor(clamp((p-.55)/.4)*belt.length);
+    c.fillStyle='rgba(200,190,170,.75)';
+    for(let i=0;i<nb;i++){const b=belt[i];b.a+=b.v*dt;c.fillRect(Math.cos(b.a)*R*b.r,Math.sin(b.a)*R*b.r*.55,b.w,b.w)}
+    SATS.forEach((s,ki)=>{const n=Math.min(14,G.n[s[0]]);c.fillStyle=s[1];
+      for(let i=0;i<n;i++){const a=clock*.5*(1+ki*.15)+i*6.283/Math.max(n,1)+ki,r=R*(1.18+ki*.09);c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r*.8,4,0,7);c.fill()}});
+    for(let i=fall.length-1;i>=0;i--){const f=fall[i];f.v+=200*dt;f.r-=f.v*dt;
+      if(f.r<=R+ph*.9){for(let k=0;k<3;k++)landed.length<1400?landed.push({a:f.a-rot+(Math.random()-.5)*.08,h:Math.random(),w:f.w*(.7+Math.random()*.6),col:f.col}):landed[Math.random()*1400|0]={a:f.a-rot,h:Math.random(),w:f.w,col:f.col};fall.splice(i,1);continue}
+      c.fillStyle=f.col;c.fillRect(Math.cos(f.a)*f.r-f.w/2,Math.sin(f.a)*f.r-f.w/2,f.w,f.w*.7)}
+  }else{
+    const al=clamp(1-(deadT-1.5)/2.8);
+    for(const ch of chunks){c.save();c.translate(ch.vx*deadT*.9,ch.vy*deadT*.9);c.rotate(deadT*.4*(ch.rv?1:-1)*(reduce?0:1));
+      c.beginPath();c.moveTo(0,0);c.arc(0,0,R,ch.a0,ch.a1);c.closePath();
+      c.fillStyle=rgb(ch.rv?ocean:land,al);c.fill();c.strokeStyle=`rgba(255,120,40,${al})`;c.lineWidth=2;c.stroke();c.restore()}
+    for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.l-=dt;if(s.l<=0)continue;c.fillStyle=`rgba(255,${150+Math.random()*80|0},60,${clamp(s.l)})`;c.fillRect(s.x,s.y,3,3)}
+  }
+  c.restore();
+  if(dead&&deadT<.45){c.fillStyle=`rgba(255,255,255,${(1-deadT/.45)*.85})`;c.fillRect(0,0,W,H)}
+}
+
+function hud(){
+  const p=clamp((G.pile+G.heat)/MAX),m=G.month;
+  $('#s_date').textContent=`${Math.floor(m/12)}년 ${m%12}개월 / 10년`;
+  $('#s_pop').textContent=(G.pop*10).toFixed(1)+'억';
+  $('#s_money').textContent=Math.floor(G.money);
+  $('#s_prod').textContent=G.prod.toFixed(1)+' / '+G.handled.toFixed(1);
+  const v={pile:[G.pile/MAX,Math.round(G.pile)],heat:[G.heat/MAX,Math.round(G.heat)],bio:[1-Math.pow(p,.85),Math.round(100*(1-Math.pow(p,.85)))+'%'],hp:[1-p,Math.round((1-p)*100)+'%']};
+  for(const k in v){const bar=$('#b_'+k),x=clamp(v[k][0]);bar.style.width=(x*100)+'%';
+    const good=(k==='bio'||k==='hp')?x:1-x;bar.style.background=rgb(m3(1-good,[79,181,138],[230,170,60],[220,70,50]));$('#o_'+k).textContent=v[k][1]}
+  let idx=0;STAGES.forEach((s,i)=>{if(p>=s[0])idx=i});
+  $('#st').textContent=dead?'지구 폭발':STAGES[idx][1];$('#sd').textContent=dead?'모든 것이 우주 먼지가 되었어요.':STAGES[idx][2];
+  if(idx>maxStage){maxStage=idx;if(idx>0)log('<b>'+STAGES[idx][1]+'</b>')}
+  document.querySelectorAll('#shop button').forEach(b=>{const s=SHOP.find(x=>x.id===b.dataset.id),k=cost(s),owned=s.once&&G.pol[s.id];
+    b.querySelector('em').textContent=owned?'완료':(s.fac?`${k}원 · 보유 ${G.n[s.id]}`:k+'원');
+    b.disabled=dead||over||mode==='intro'||owned||G.money<k})
+}
+
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+  if(!dead&&!over&&mode==='play'){rot+=dt*(reduce?0:.18*(1-clamp(G.pile/MAX)*.6));
+    acc+=dt*speed;while(acc>=1&&!dead&&!over){acc-=1;tick()}}
+  else if(dead){deadT+=dt;if(deadT>1.8&&mode!=='lose'){mode='lose';banner('지구 폭발','쓰레기가 한계를 넘었어요. '+Math.floor(G.month/12)+'년 '+G.month%12+'개월을 버텼어요.','다시 도전')}}
+  draw(dt);hud();requestAnimationFrame(loop);
+}
+$('#shop').onclick=e=>{const b=e.target.closest('button');if(b)buy(b.dataset.id)};
+[0,1,3].forEach(v=>$('#sp'+v).onclick=()=>{if(mode==='play')setSpeed(v)});
+$('#bb').onclick=()=>{$('#banner').classList.remove('on');reset();mode='play';setSpeed(1);log('시작! 매립지 1곳이 있어요')};
+reset();
+$('#bp').textContent='인구가 늘면 쓰레기가 늘어요. 처리하지 못한 쓰레기는 쌓여 지구를 망가뜨려요. 시설을 짓고 정책을 골라 10년을 버텨 보세요.';
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

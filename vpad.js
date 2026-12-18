@@ -22,7 +22,10 @@
     Digit1: ['1', 49], Digit2: ['2', 50], Digit3: ['3', 51], Digit4: ['4', 52], Digit5: ['5', 53]
   };
   function sendKey(type, code) {
-    const m = KEYMAP[code] || [code, 0];
+    let m = KEYMAP[code];
+    if (!m && /^Key[A-Z]$/.test(code)) m = [code[3].toLowerCase(), code.charCodeAt(3)];
+    if (!m && code === 'ShiftRight') m = ['Shift', 16];
+    m = m || [code, 0];
     const ev = new KeyboardEvent(type, { key: m[0], code, keyCode: m[1], which: m[1], bubbles: true, cancelable: true, shiftKey: code === 'ShiftLeft' && type === 'keydown' });
     try { Object.defineProperty(ev, 'keyCode', { get: () => m[1] }); Object.defineProperty(ev, 'which', { get: () => m[1] }); } catch (e) {}
     const a = document.activeElement;
@@ -116,8 +119,12 @@
       return b;
     };
     (cfg.buttons || []).forEach(k => {
-      if (k.hold) addBtn(k.label, () => sendKey('keydown', k.code), () => sendKey('keyup', k.code));
-      else addBtn(k.label, () => sendKey('keydown', k.code), () => sendKey('keyup', k.code));
+      if (k.ctx) {   // 위치와 상관없는 우클릭 동작(예: 물건 들기)
+        addBtn(k.label, () => {
+          const x = innerWidth / 2, y = innerHeight / 2, el = document.elementFromPoint(x, y) || document.body;
+          el.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, button: 2, buttons: 2, bubbles: true, cancelable: true, view: window }));
+        });
+      } else addBtn(k.label, () => sendKey('keydown', k.code), () => sendKey('keyup', k.code));
     });
 
     /* ---------- 확대/축소 (휠) ---------- */

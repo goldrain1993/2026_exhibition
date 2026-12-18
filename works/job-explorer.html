@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>직업 탐험대</title>
+<meta name="claude:search" content="중학교 1학년을 위한 진로·직업 탐색 게임입니다. 6개 분야 구역에서 직업 미니 미션을 풀고 점수와 배지를 모으면, 성향 레이더 차트와 어울리는 직업 추천을 볼 수 있습니다. 직업 체험 퀴즈, 진로 탐색 게임이라고도 부를 수 있습니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4f8;--grid:#d6e3ec;--ink:#12263a;--mute:#566b80;--card:#fff;--line:#c4d4e0;--ok:#1f9d57;--bad:#d9382b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1b2a;--grid:#17293c;--ink:#e6eef7;--mute:#9bb0c4;--card:#162538;--line:#2a4058;--ok:#47c783;--bad:#ff6b5e}}
+:root[data-theme="dark"]{--bg:#0e1b2a;--grid:#17293c;--ink:#e6eef7;--mute:#9bb0c4;--card:#162538;--line:#2a4058;--ok:#47c783;--bad:#ff6b5e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif;line-height:1.6;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;margin:0}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{font-size:2.2rem;line-height:1.15}
+header p{margin:4px 0 0;color:var(--mute);font-size:.95rem}
+.sc{background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 14px;font-size:.9rem;white-space:nowrap}
+.sc b{font-family:Jua,sans-serif;font-weight:400;font-size:1.6rem;margin-right:2px}
+.shelf{display:flex;gap:8px;margin:16px 0 20px}
+.bd{width:42px;height:42px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:1.3rem}
+.bd.gold{background:var(--c);border:2px solid var(--ink)}
+.bd.silver{background:var(--card);border:3px solid var(--c)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
+.zone{font:inherit;color:inherit;text-align:left;cursor:pointer;background:var(--card);border:2px solid var(--ink);border-radius:6px 18px 6px 18px;padding:14px;box-shadow:4px 4px 0 var(--c);display:flex;flex-direction:column;gap:2px;min-height:132px}
+.zone:hover{transform:translate(-1px,-1px)}
+.zone .em{font-size:2rem;line-height:1.2}
+.zone h3{font-size:1.2rem}
+.zone small{color:var(--mute)}
+.zone .st{margin-top:auto;font-weight:700;font-size:.85rem}
+.zone.done{box-shadow:none;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.panel{background:var(--card);border:2px solid var(--ink);border-radius:6px 22px 6px 22px;padding:20px;box-shadow:6px 6px 0 var(--c)}
+.panel h2{font-size:1.6rem}
+.tag{display:inline-block;background:var(--c);color:#fff;border-radius:20px;padding:2px 12px;font-size:.85rem;margin-bottom:8px}
+.q{font-size:1.05rem;margin:10px 0 14px;max-width:60ch}
+.opt{display:block;width:100%;font:inherit;color:inherit;text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.opt:hover{border-color:var(--ink)}
+.opt:disabled{opacity:.4;cursor:default}
+.tm{height:14px;background:var(--line);border-radius:8px;margin:12px 0 4px;position:relative;overflow:hidden}.tm i{display:block;height:100%;width:100%;background:var(--c)}.tm b{position:absolute;right:8px;top:-3px;font-size:.8rem;color:var(--ink)}
+.cf{position:fixed;top:-30px;font-size:1.5rem;pointer-events:none;z-index:9;animation:fall 1.7s ease-in forwards}
+@keyframes fall{to{transform:translateY(108vh) rotate(540deg)}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.shake{animation:shake .3s 2}
+@media (prefers-reduced-motion:reduce){.cf{display:none}.shake{animation:none}}
+.fb{border-radius:12px;padding:12px 14px;margin:6px 0 16px;border:2px solid var(--ok)}
+.fb.no{border-color:var(--bad)}
+.rate{display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
+.rate .opt{margin:0;text-align:center;font-size:.9rem}
+.back,.btn{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);padding:8px 16px}
+.btn{background:var(--ink);color:var(--bg);font-family:Jua,sans-serif;font-size:1.15rem;padding:10px 22px}
+.go{margin-top:20px;text-align:center}
+.res{display:grid;gap:16px}
+.res ul{margin:8px 0 0;padding-left:20px}
+.msg{color:var(--mute);font-size:.9rem;margin:0 0 12px}
+svg text{fill:var(--ink);font-family:"Noto Sans KR",sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const Z=[
+{id:"sci",n:"과학·기술",e:"🔬",c:"#3a6df0",job:"게임 개발자",type:"호기심 많은 발명가",jobs:["게임 개발자","로봇 공학자","데이터 분석가"],
+q:"코인 1개를 먹으면 10점이에요. 그런데 코인 3개를 먹었는데 점수가 20점이에요. 버그의 원인은 무엇일까요?",
+o:["코인 하나가 점수에 더해지지 않았다","점수판 글씨가 너무 작다","캐릭터 색깔이 이상하다"],a:0,
+why:"3개면 30점이어야 해요. 개발자는 결과가 예상과 다를 때 어디서 값이 빠졌는지 거꾸로 따라가요."},
+{id:"care",n:"사람 돕기",e:"🩺",c:"#e8467c",job:"수의사",type:"따뜻한 해결사",jobs:["수의사","간호사","상담 교사"],
+q:"강아지가 밥을 안 먹고 기운이 없어요. 만져보니 몸이 뜨거워요. 가장 먼저 할 일은 무엇일까요?",
+o:["바로 맛있는 간식을 준다","체온과 상태를 확인하고 보호자에게 언제부터 그랬는지 묻는다","그냥 하루 더 지켜본다"],a:1,
+why:"치료 전에 상태를 살피고 정보를 모으는 게 먼저예요. 보호자의 설명이 진단의 중요한 단서가 돼요."},
+{id:"art",n:"예술·창작",e:"🎨",c:"#e5a100",job:"디자이너",type:"반짝이는 아이디어 작가",jobs:["웹툰 작가","그래픽 디자이너","영상 감독"],
+q:"연한 노란색 배경에 흰색 글씨로 포스터를 만들었더니 글씨가 잘 안 보여요. 어떻게 고칠까요?",
+o:["글씨를 더 작게 만든다","배경을 더 연하게 바꾼다","글씨 색을 진하게 바꿔 배경과 차이를 크게 만든다"],a:2,
+why:"글씨와 배경의 밝기 차이(대비)가 커야 읽기 쉬워요. 디자이너는 예쁜 것보다 전달이 되는지를 먼저 봐요."},
+{id:"nat",n:"자연·생태",e:"🌱",c:"#2a9d63",job:"생태 연구원",type:"숲을 읽는 탐험가",jobs:["생태 연구원","수목 치료사","해양 생물학자"],
+q:"학교 연못 물이 갑자기 초록색으로 변했고 물고기가 줄었어요. 가장 먼저 할 조사는 무엇일까요?",
+o:["물을 떠서 산소량과 영양분 같은 수질을 측정한다","연못을 흙으로 덮는다","물고기를 더 많이 넣는다"],a:0,
+why:"원인을 모르면 해결도 틀려요. 연구원은 먼저 측정해서 증거를 모은 뒤 원인을 좁혀가요."},
+{id:"media",n:"미디어·기획",e:"🎬",c:"#8a4fe0",job:"영상 크리에이터",type:"무대 위의 기획자",jobs:["영상 크리에이터","PD","마케터"],
+q:"내 영상은 조회수가 낮아요. 사람들이 처음 몇 초 만에 나가버려요. 어떻게 바꿀까요?",
+o:["가장 재미있는 장면을 영상 맨 앞에 먼저 보여준다","영상을 두 배로 길게 만든다","제목을 아주 작게 쓴다"],a:0,
+why:"처음 몇 초에 흥미를 끌어야 끝까지 봐요. 기획자는 보는 사람의 입장에서 순서를 정해요."},
+{id:"safe",n:"안전·공공",e:"🚒",c:"#d9382b",job:"소방관",type:"믿음직한 지킴이",jobs:["소방관","경찰관","공무원"],
+q:"수업 중 화재 경보가 울렸어요. 연기가 보이는 복도에서 어떻게 움직여야 할까요?",
+o:["가방부터 챙기느라 교실에 남는다","뛰어서 가장 먼저 나가려고 친구를 밀친다","침착하게 안내에 따라 몸을 낮추고 출구로 이동한다"],a:2,
+why:"연기는 위로 올라가서 낮은 자세가 안전해요. 안전 직업은 당황하지 않고 정해진 순서를 지키는 힘이 중요해요."}
+];
+const app=document.getElementById("app");
+let S;
+const init=()=>{S={pts:0,done:{},rate:{},cur:null,ans:null,ok:false,res:false}};init();
+const all=()=>Z.every(z=>S.done[z.id]);
+function head(){
+ const n=Object.keys(S.done).length;
+ return `<header><div><h1>직업 탐험대</h1><p>구역을 돌며 직업을 체험하고 배지를 모아요</p></div><div class="sc"><b>${S.pts}</b>점</div></header>
+ <div class="shelf" role="img" aria-label="배지 ${n}개 중 6개">${Z.map(z=>{const d=S.done[z.id];return `<span class="bd ${d||""}" style="--c:${z.c}" title="${z.n}">${d?z.e:""}</span>`}).join("")}</div>`;
+}
+function map(){
+ return `<p class="msg">구역마다 3라운드예요. 제한 시간 안에 빠르게 풀수록 보너스 점수! 2번 이상 성공하면 금배지를 받아요.</p><div class="grid">`+Z.map((z,i)=>{
+  const d=S.done[z.id];
+  return `<button class="zone ${d?"done":""}" style="--c:${z.c}" data-a="go" data-v="${i}"><span class="em">${z.e}</span><h3>${z.n}</h3><small>체험: ${z.job}</small><span class="st">${d?(d==="gold"?"금배지 획득":"은배지 획득"):"미션 시작"}</span></button>`}).join("")+`</div>`;
+}
+const X={
+sci:{p:"🎮 코인을 먹으면 점수가 올라가는 게임이에요. 코인을 3번 먹어 보고, 코드에서 잘못된 줄을 찾아 주세요."},
+care:{p:"🐶 진료실에 기운 없는 강아지가 왔어요. 검사 도구 3개를 눌러 단서를 모은 뒤 진단하세요.",t:[["🌡️ 체온계","체온 40.2도예요. 열이 높아요."],["🩺 청진기","심장과 호흡은 정상이에요."],["🗣️ 보호자에게 묻기","어제 쓰레기통을 뒤져서 뭔가 먹은 것 같대요."]],d:["음식 때문에 배탈이 나서 열이 난다","심장이 아파서 기운이 없다","그냥 심심해서 밥을 안 먹는다"],a:0},
+nat:{p:"🦆 학교 연못 물이 초록색으로 변했어요. 조사 도구 3개를 눌러 단서를 모은 뒤 원인을 찾으세요.",t:[["🧪 수질 측정","영양분이 평소보다 아주 많아요."],["🔬 현미경","초록색 조류가 엄청 많이 보여요."],["🧭 주변 조사","연못 옆 화단에 비료를 잔뜩 뿌렸어요."]],d:["비료가 흘러들어 조류가 폭발적으로 늘었다","누가 연못에 페인트를 쏟았다","물고기가 너무 많아서 물이 초록색이 되었다"],a:0},
+media:{p:"🎬 영상 편집 시간! 클립 3개를 시청자가 가장 오래 볼 순서로 눌러서 이어 붙이세요.",c:["인사와 자기소개","웃긴 하이라이트 장면","재료 설명"],g:[1,0,2]},
+safe:{p:"🚨 화재 경보가 울렸어요! 대피 행동 3가지를 올바른 순서대로 눌러 주세요.",c:["운동장에 모여 인원 확인","경보를 듣고 침착하게 안내 확인","몸을 낮추고 출구로 이동"],g:[1,2,0]},
+art:{p:"🎨 연한 노란 배경의 포스터예요. 슬라이더로 글씨 밝기를 조절해 잘 읽히게 만든 뒤 완성하세요."}
+};
+function rt(g){const c=g/255,l=c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4),a=BL+.05,b=l+.05;return Math.round(Math.max(a,b)/Math.min(a,b)*10)/10}
+function play(z){
+ const x=cur(z),m=S.m;let h="";
+ if(x.code){h=`<pre style="background:var(--bg);padding:10px;border-radius:10px;overflow:auto;margin:0 0 12px">${x.code.join("\n")}</pre><button class="opt" data-a="run">▶ 실행해 보기</button>`+(m.r?`<div class="fb no"><b>실행 결과</b> ${x.sym}</div><p class="msg">고쳐야 할 줄은?</p><div class="rate">${x.code.map((_,i)=>`<button class="opt" data-a="done" data-v="${i===x.bug?1:0}">${i+1}번 줄</button>`).join("")}</div>`:"")}else if(z.id==="sci"){const c=m.c||0;
+  h=`<p class="msg">점수: <b>${c?10:0}</b></p><button class="opt" data-a="coin">🪙 코인 먹기 (${c}/3)</button><pre style="background:var(--bg);padding:10px;border-radius:10px;overflow:auto;margin:0 0 12px">1  점수 = 0
+2  코인을 먹으면 → 점수 = 10
+3  화면에 점수를 보여준다</pre>`;
+  if(c>=3)h+=`<p class="msg">코인 3개를 먹었는데 점수가 10이에요. 고쳐야 할 줄은?</p><div class="rate">${[1,2,3].map(i=>`<button class="opt" data-a="done" data-v="${i===2?1:0}">${i}번 줄</button>`).join("")}</div>`;
+ }else if(x.t){
+  h=`<div class="rate">${x.t.map((t,i)=>`<button class="opt" data-a="tool" data-v="${i}">${t[0]}</button>`).join("")}</div><div style="height:10px"></div>`+x.t.map((t,i)=>m[i]?`<div class="fb"><b>${t[0]}</b> ${t[1]}</div>`:"").join("");
+  if(x.t.every((_,i)=>m[i]))h+=`<p style="margin:12px 0 8px"><b>원인은 무엇일까요?</b></p>`+x.d.map((t,i)=>`<button class="opt" data-a="done" data-v="${i===x.a?1:0}">${t}</button>`).join("");
+ }else if(x.c){const o=m.o||[];
+  h=`<p class="msg">타임라인: ${o.length?o.map(i=>`<b>${x.c[i]}</b>`).join(" → "):"아직 비어 있어요"}</p>`+x.c.map((t,i)=>`<button class="opt" data-a="ord" data-v="${i}" ${o.includes(i)?"disabled":""}>${t}</button>`).join("");
+  if(o.length===x.c.length)h+=`<div class="go"><button class="btn" data-a="done" data-v="${o.every((v,i)=>v===x.g[i])?1:0}">완성!</button></div>`;
+ }else{BL=lh(x.bg||"#fff3b0");TH=x.th||4.5;const g=m.g===undefined?(x.g0===undefined?255:x.g0):m.g,r=rt(g);
+  h=`<div id="pv" style="background:${x.bg||"#fff3b0"};border-radius:12px;padding:26px 16px;text-align:center;font-family:Jua,sans-serif;font-size:1.8rem;color:rgb(${g},${g},${g})">우리 반 체육대회<br><small style="font-size:1rem">5월 10일, 운동장</small></div><input id="sl" type="range" min="0" max="255" value="${g}" style="width:100%;margin:14px 0" aria-label="글씨 밝기"><p class="msg">대비 점수: <b id="cr">${r}</b> (${TH} 이상이면 성공)</p><div class="go"><button class="btn" id="fin" data-a="done" data-v="${r>=TH?1:0}">완성!</button></div>`;
+ }
+ return h;
+}
+app.addEventListener("input",e=>{if(e.target.id!=="sl")return;const g=+e.target.value,r=rt(g);S.m.g=g;document.getElementById("pv").style.color=`rgb(${g},${g},${g})`;document.getElementById("cr").textContent=r;document.getElementById("fin").dataset.v=r>=TH?1:0});
+const XX={
+sci:[{p:"🎮 이번엔 체력이 있는 게임이에요. 실행해서 증상을 보고 틀린 줄을 찾으세요.",code:["1  체력 = 3","2  적에게 맞으면 → 체력 = 체력 + 1","3  체력이 0이면 게임 오버"],sym:"적에게 맞을 때마다 체력이 늘어나요!",bug:1},
+{p:"⚔️ 마지막! 레벨업 시스템의 버그를 찾으세요.",code:["1  경험치 = 0","2  먬스터를 잡으면 → 경험치 = 경험치 + 5","3  경험치가 50이면 → 레벨 = 레벨 - 1"],sym:"경험치가 50이 되자 레벨이 오르지 않고 내려가요!",bug:2}],
+care:[{p:"🐱 눈물을 흘리는 고양이가 왔어요. 도구 3개로 단서를 모으세요.",t:[["🔦 눈 검사","눈이 빨간고 눈곱이 많아요."],["🌡️ 체온계","체온은 정상이에요."],["🗣️ 보호자에게 묻기","밥은 잘 먹고 눈을 자꾸 비비대요."]],d:["눈에 염증이 생겨 눈물과 눈곱이 난다","배탈이 나서 열이 난다","이빨이 아파서 눈물이 난다"],a:0},
+{p:"🐰 토끼가 풀을 안 먹고 점점 마르고 있어요. 도구 3개로 단서를 모으세요.",t:[["👄 입 검사","앞니가 너무 길게 자라 있어요."],["⚖️ 체중계","지난달보다 몸무게가 크게 줄었어요."],["🗣️ 보호자에게 묻기","딱딴한 건초 대신 부드러운 간식만 주었대요."]],d:["차여 간식 때문에 입이 너무 커졌다","앞니가 너무 자라 풀을 씨기 힘들어 살이 빠졌다","추위를 타서 몸이 줄었다"],a:1}],
+nat:[{p:"🌲 숲 나무들의 잎이 노랑게 변하고 있어요. 도구 3개로 단서를 모으세요.",t:[["🪨 토양 검사","흙이 매우 말라 있어요."],["🔍 잎 관찰","벌레 흔적은 없어요."],["🧭 주변 조사","최근 석 달간 비가 거의 오지 않았어요."]],d:["벌레가 잎을 갉아먹었다","가뭄으로 물이 부족해 잎이 노랬게 변했다","너무 추워서 잎이 변했다"],a:1},
+{p:"🐚 갯벌 조개가 해마다 줄고 있어요. 도구 3개로 단서를 모으세요.",t:[["📊 개체 수 조사","작년보다 조개가 절반만 남았어요."],["🧪 수질 측정","물은 깨끗하고 정상이에요."],["🧭 현장 관찰","어린 조개까지 많이 캐서 가는 사람들이 있어요."]],d:["물이 오염되었다","어린 조개까지 무분별하게 캐서 개체 수가 줄었다","조개가 다른 지역으로 이사갔다"],a:1}],
+media:[{p:"🎬 이번엔 클립 4개예요. 시청자가 끝까지 볼 순서로 이어 붙이세요.",c:["엔딩 인사와 구독 부탁","제목 자막과 소개","핵심 내용 설명","가장 놀라운 하이라이트 미리보기"],g:[3,1,2,0]},
+{p:"🎬 마지막! 클립 5개를 가장 재미있는 순서로 이어 붙이세요.",c:["엔딩 인사","본 내용 후반 (반전 장면)","하이라이트 미리보기","본 내용 전반","제목 자막과 소개"],g:[2,4,3,1,0]}],
+safe:[{p:"🌐 이번엔 지진이에요! 행동 4가지를 올바른 순서로 눌러 주세요.",c:["흔들림이 멈추면 방송 안내를 확인","운동장 중앙에 모여 대기","머리를 보호하며 계단으로 이동","책상 밑으로 들어가 머리 보호"],g:[3,0,2,1]},
+{p:"🔥 마지막! 화재 대피 행동 5가지를 올바른 순서로 눌러 주세요.",c:["운동장에 모여 인원 확인","건물 밖에서 119에 위치 신고","문을 열기 전에 손등으로 열 확인","경보음을 듣고 하던 일을 멈춤","몸을 낮추고 출구로 이동"],g:[3,2,4,0,1]}],
+art:[{p:"🌙 이번엔 짙은 남색 배경이에요. 글씨가 잘 안 보여요, 밝기를 조절하세요.",bg:"#1b2a4a",g0:40,th:4.5},{p:"🔥 마지막! 훨씬 선명한 7.0 이상을 목표로 해 보세요.",bg:"#ffe29a",g0:200,th:7}]
+};
+const LIM=[40,45,55];let TM,BL=.884,TH=4.5;
+function cur(z){return S.rd===0?X[z.id]:XX[z.id][S.rd-1]}
+function lh(hex){const n=parseInt(hex.slice(1),16),f=v=>{const c=v/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)}
+function fin(ok,to){clearInterval(TM);const L=LIM[S.rd],left=to?0:Math.max(0,L-(Date.now()-S.t0)/1000),bn=ok?Math.round(5*left/L):0;S.ans=1;S.ok=ok;S.cs+=ok?1:0;S.pts+=ok?10+bn:3;S.msg=to?"시간 초과! 도전 점수 +3점":ok?`성공! +${10+bn}점 (속도 보너스 ${bn})`:"아쉽아요. 도전 점수 +3점";render();fx(ok)}
+function timer(){clearInterval(TM);const b=document.getElementById("tb");if(!b)return;TM=setInterval(()=>{const L=LIM[S.rd],left=Math.max(0,L-(Date.now()-S.t0)/1000);b.style.width=left/L*100+"%";document.getElementById("tt").textContent=Math.ceil(left)+"초";if(left<=0)fin(false,true)},100)}
+function fx(ok){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;if(!ok){const p=document.querySelector(".panel");if(p)p.classList.add("shake");return}for(let i=0;i<26;i++){const s=document.createElement("span");s.className="cf";s.textContent=["🎉","✨","⭐","🎊"][i%4];s.style.left=Math.random()*96+"vw";s.style.animationDelay=Math.random()*.4+"s";document.body.appendChild(s);setTimeout(()=>s.remove(),2300)}}
+function mission(){
+ const z=Z[S.cur];
+ let h=`<div class="panel" style="--c:${z.c}"><button class="back" data-a="back">지도로 돌아가기</button><div style="height:14px"></div><span class="tag">${z.e} ${z.n}</span> <span class="tag" style="background:var(--ink)">라운드 ${S.rd+1}/3</span><h2>${z.job} 체험</h2>${S.ans===null?`<div class="tm"><i id="tb"></i><b id="tt"></b></div>`:""}<p class="q">${cur(z).p}</p>`;
+ if(S.ans===null){
+  h+=play(z);
+ }else if(S.rd<2){
+  h+=`<div class="fb ${S.ok?"":"no"}"><b>${S.msg}</b><br>${z.why}</div><div class="go"><button class="btn" data-a="next">다음 라운드 →</button></div>`;
+ }else{
+  h+=`<div class="fb ${S.ok?"":"no"}"><b>${S.msg}</b><br>${z.why}</div><div hidden><b>${S.ok?"정답이에요! +10점":"아쉬워요. 도전 점수 +3점"}</b><br>${z.why}</div>
+  <p style="margin:0 0 8px"><b>이 일, 얼마나 끌렸나요?</b></p>
+  <div class="rate"><button class="opt" data-a="rate" data-v="1">별로예요</button><button class="opt" data-a="rate" data-v="2">괜찮아요</button><button class="opt" data-a="rate" data-v="3">너무 재밌어요</button></div>`;
+ }
+ return h+`</div>`;
+}
+function radar(){
+ const cx=150,cy=135,R=88,pt=(i,r)=>{const a=(-90+60*i)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+ const ring=k=>Z.map((_,i)=>pt(i,R*k/3).join(",")).join(" ");
+ const poly=Z.map((z,i)=>pt(i,R*(S.rate[z.id]||0)/3).join(",")).join(" ");
+ return `<svg viewBox="0 0 300 270" width="100%" style="max-width:340px;margin:auto;display:block" role="img" aria-label="분야별 흥미 레이더 차트">
+ ${[1,2,3].map(k=>`<polygon points="${ring(k)}" fill="none" stroke="var(--line)"/>`).join("")}
+ ${Z.map((_,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,R)[0]}" y2="${pt(i,R)[1]}" stroke="var(--line)"/>`).join("")}
+ <polygon points="${poly}" fill="#3a6df0" fill-opacity=".35" stroke="#3a6df0" stroke-width="2.5"/>
+ ${Z.map((z,i)=>{const p=pt(i,R+26);return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" font-size="12">${z.e}</text><text x="${p[0]}" y="${p[1]+14}" text-anchor="middle" font-size="11">${z.n}</text>`}).join("")}
+ </svg>`;
+}
+function result(){
+ const rank=Z.map((z,i)=>({z,i,s:(S.rate[z.id]||0)*2+(S.done[z.id]==="gold"?1:0)})).sort((a,b)=>b.s-a.s||a.i-b.i);
+ const top=rank[0].z,sec=rank[1].z,gold=Z.filter(z=>S.done[z.id]==="gold").length;
+ return `<div class="res"><div class="panel" style="--c:${top.c}"><span class="tag">${top.e} 나의 탐험가 유형</span><h2>${top.type}</h2>
+ <p class="q">${top.n} 구역에서 가장 큰 흥미를 보였어요. 어울리는 직업을 먼저 살펴보세요.</p>
+ <b>추천 직업 3개</b><ul>${top.jobs.map(j=>`<li>${j}</li>`).join("")}</ul>
+ <p class="msg" style="margin-top:12px">다음으로 끌린 분야는 ${sec.e} ${sec.n}이에요. 두 분야가 만나는 직업도 찾아보세요.</p></div>
+ <div class="panel" style="--c:#3a6df0"><h2>나의 흥미 레이더</h2>${radar()}</div>
+ <div class="panel" style="--c:#e5a100"><h2>탐험 기록</h2><p class="q" style="margin-bottom:0">총점 <b>${S.pts}점</b> (전 구역 클리어 보너스 10점 포함)<br>금배지 ${gold}개, 은배지 ${6-gold}개</p></div>
+ <div class="go"><button class="btn" data-a="again">다시 탐험하기</button></div></div>`;
+}
+function render(k){
+ app.innerHTML=head()+(S.res?result():S.cur!==null?mission():map()+(all()?`<div class="go"><button class="btn" data-a="result">결과 보기</button></div>`:""));
+ if(!k)window.scrollTo(0,0);timer();
+}
+app.addEventListener("click",e=>{
+ const b=e.target.closest("[data-a]");if(!b)return;
+ const a=b.dataset.a,v=+b.dataset.v,z=S.cur!==null?Z[S.cur]:null;
+ if(a==="go"){S.cur=v;S.ans=null;S.m={};S.rd=0;S.cs=0;S.t0=Date.now()}
+ else if(a==="back"){S.cur=null;S.ans=null}
+ else if(a==="done"){fin(v===1);return}
+ else if(a==="next"){S.rd++;S.ans=null;S.m={};S.t0=Date.now()}
+ else if(a==="run"){S.m.r=1}
+ else if(a==="coin"){S.m.c=Math.min(3,(S.m.c||0)+1)}
+ else if(a==="tool"){S.m[v]=1}
+ else if(a==="ord"){(S.m.o=S.m.o||[]).push(v)}
+ else if(a==="rate"){S.rate[z.id]=v;S.done[z.id]=S.cs>=2?"gold":"silver";S.cur=null;S.ans=null;if(all()){S.pts+=10;S.res=true;fx(true)}}
+ else if(a==="result"){S.res=true}
+ else if(a==="again"){init()}
+ render(["coin","tool","ord","run"].includes(a));
+});
+render();
+</script>
+</body>
+</html>
